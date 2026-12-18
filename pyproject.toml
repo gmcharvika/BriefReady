@@ -4,13 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "briefready"
-version = "0.2.0"
-description = "Stage 1 ARFF parsing/auditing and Stage 2 ML training/evaluation for Promise+ requirements."
+version = "0.3.0"
+description = "Promise+ ARFF auditing, ML classification, and FastAPI hybrid requirements backend."
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 license = { text = "Proprietary (dataset CC BY 4.0)" }
-# Runtime backend inference dependencies (matches requirements-runtime.txt)
+# Runtime backend inference & API dependencies (kept separate from training deps)
 dependencies = [
+    "fastapi==0.168.3",
+    "uvicorn==0.58.0",
+    "pydantic==2.14.4",
+    "python-dotenv==1.2.4",
+    "google-genai==3.12.0",
     "scikit-learn==1.10.0",
     "joblib==1.6.0",
     "numpy==2.5.5",
@@ -27,6 +32,7 @@ train = [
 ]
 dev = [
     "pytest==9.2.0",
+    "httpx==0.29.0",
 ]
 
 [tool.setuptools.packages.find]

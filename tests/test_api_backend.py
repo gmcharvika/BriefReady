@@ -1,0 +1,466 @@
+"""Comprehensive Stage 3B tests using mocked Gemini responses only (0 live API calls)."""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+from typing import Any
+
+from fastapi.testclient import TestClient
+from google.genai import errors
+import pytest
+
+from briefready.api.app import create_app
+from briefready.config import Settings
+from briefready.preprocess import CLASS_LABELS
+from briefready.services.classifier import MLClassifierService
+from briefready.services.gemini_service import (
+    GeminiRequirementService,
+)
+
+FAKE_SECRET = "AIzaSyTEST_SECRET_NEVER_EXPOSE_987654321"
+
+
+class _FakeModels:
+    def __init__(self, handler: Any) -> None:
+        self._handler = handler
+        self.calls: list[dict[str, Any]] = []
+
+    def generate_content(self, **kwargs: Any) -> Any:
+        self.calls.append(kwargs)
+        return self._handler(**kwargs)
+
+
+class _FakeGenAIClient:
+    def __init__(self, handler: Any) -> None:
+        self.models = _FakeModels(handler)
+
+
+@pytest.fixture(scope="module")
+def shared_classifier() -> MLClassifierService:
+    svc = MLClassifierService(
+        model_path=Settings().model_path,
+        metadata_path=Settings().model_metadata_path,
+    )
+    svc.load()
+    return svc
+
+
+def _make_settings(**overrides: Any) -> Settings:
+    defaults: dict[str, Any] = {
+        "gemini_api_key": FAKE_SECRET,
+        "gemini_model": "gemini-3.5-flash-lite",
+        "gemini_timeout_seconds": 15.0,
+        "gemini_max_output_tokens": 2048,
+        "max_input_chars": 1000,
+        "max_clarify_answers": 10,
+        "max_corrections": 20,
+        "demo_mode": False,
+        "cors_origins": ("http://localhost:5173",),
+    }
+    defaults.update(overrides)
+    return Settings(**defaults)
+
+
+def _make_client(
+    classifier: MLClassifierService,
+    handler: Any = None,
+    **settings_overrides: Any,
+) -> tuple[TestClient, _FakeGenAIClient | None]:
+    cfg = _make_settings(**settings_overrides)
+    fake_genai = _FakeGenAIClient(handler) if handler is not None else None
+    gemini_svc = GeminiRequirementService(cfg, client=fake_genai)
+    app = create_app(settings=cfg, classifier=classifier, gemini_service=gemini_svc)
+    return TestClient(app), fake_genai
+
+
+class TestHealthAndModelInfo:
+    def test_health_never_exposes_api_key(self, shared_classifier: MLClassifierService) -> None:
+        client, _ = _make_client(shared_classifier)
+        assert FAKE_SECRET not in repr(client.app.state.settings)
+        res = client.get("/health")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["status"] == "ok"
+        assert body["model_loaded"] is True
+        assert body["gemini_configured"] is True
+        assert body["gemini_model"] == "gemini-3.5-flash-lite"
+        assert FAKE_SECRET not in res.text
+
+    def test_model_info_returns_all_12_classes_and_disclaimer(
+        self, shared_classifier: MLClassifierService
+    ) -> None:
+        client, _ = _make_client(shared_classifier)
+        res = client.get("/api/model-info")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["class_labels"] == list(CLASS_LABELS)
+        assert body["classifier_class"] == "LinearSVC"
+        assert "uncalibrated" in body["probability_disclaimer"].lower()
+        assert "held_out_test_metrics" in body["evaluation_results"]
+
+    def test_cors_allows_configured_origin_and_blocks_other(
+        self, shared_classifier: MLClassifierService
+    ) -> None:
+        client, _ = _make_client(shared_classifier, cors_origins=("http://localhost:5173",))
+        ok = client.options(
+            "/api/analyze",
+            headers={
+                "Origin": "http://localhost:5173",
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+        assert ok.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+        blocked = client.options(
+            "/api/analyze",
+            headers={
+                "Origin": "https://evil.example.com",
+                "Access-Control-Request-Method": "POST",
+            },
+        )
+        assert blocked.headers.get("access-control-allow-origin") is None
+
+    def test_wildcard_cors_rejected(self) -> None:
+        from briefready.config import _parse_origins
+
+        with pytest.raises(ValueError, match="Wildcard"):
+            _parse_origins("*")
+
+
+class TestAnalyzeValidationAndModes:
+    def test_validation_errors_on_short_and_blank_input(
+        self, shared_classifier: MLClassifierService
+    ) -> None:
+        client, _ = _make_client(shared_classifier)
+        res_short = client.post("/api/analyze", json={"project_description": "too short"})
+        assert res_short.status_code == 422
+        assert res_short.json()["error_code"] == "VALIDATION_ERROR"
+
+        res_blank = client.post("/api/analyze", json={"project_description": "            "})
+        assert res_blank.status_code == 422
+
+    def test_oversized_input_returns_413(self, shared_classifier: MLClassifierService) -> None:
+        client, _ = _make_client(shared_classifier, max_input_chars=50)
+        res = client.post("/api/analyze", json={"project_description": "A" * 60})
+        assert res.status_code == 413
+        assert res.json()["error_code"] == "INPUT_TOO_LARGE"
+
+    def test_demo_mode_clearly_labeled_as_simulated(
+        self, shared_classifier: MLClassifierService
+    ) -> None:
+        client, _ = _make_client(shared_classifier, gemini_api_key="")
+        text = (
+            "The system shall encrypt all user passwords using bcrypt. "
+            "The portal must be fast and scalable for growing traffic."
+        )
+        res = client.post("/api/analyze", json={"project_description": text, "mode": "demo"})
+        assert res.status_code == 200
+        body = res.json()
+        assert body["mode"] == "offline_demo"
+        assert body["is_simulated"] is True
+        assert "SIMULATED OFFLINE DEMO" in body["simulation_notice"]
+        assert body["ai_provider_model"] is None
+        assert len(body["requirements"]) == 2
+        assert body["summary"]["gap_count"] >= 2
+        for req in body["requirements"]:
+            assert req["ml_prediction"]["probabilities_available"] is False
+
+    def test_ml_only_mode_works_without_gemini(
+        self, shared_classifier: MLClassifierService
+    ) -> None:
+        client, _ = _make_client(shared_classifier, gemini_api_key="")
+        text = (
+            "The system shall encrypt stored passwords with bcrypt. "
+            "Users shall create and delete project tasks."
+        )
+        res = client.post("/api/analyze", json={"project_description": text, "mode": "ml_only"})
+        assert res.status_code == 200
+        body = res.json()
+        assert body["mode"] == "ml_only"
+        assert body["is_simulated"] is False
+        assert len(body["requirements"]) == 2
+        assert body["requirements"][0]["gemini_suggested_category"] is None
+        assert body["requirements"][0]["agreement_status"] == "ml_only"
+        assert body["requirements"][0]["needs_review"] is True
+
+
+class TestHybridVerificationAndGeminiMocking:
+    def test_live_analyze_detects_agreement_and_disagreement(
+        self, shared_classifier: MLClassifierService
+    ) -> None:
+        # First req: ML predicts SE, Gemini suggests SE -> agree
+        # Second req: ML predicts PE (2-second load), Gemini intentionally suggests US -> disagree!
+        mock_payload = {
+            "requirements": [
+                {
+                    "id": "REQ-001",
+                    "text": "The system shall encrypt all user passwords using bcrypt.",
+                    "source_excerpt": "encrypt all user passwords using bcrypt",
+                    "suggested_category": "SE",
+                    "extraction_rationale": "Explicit encryption requirement.",
+                    "status": "confirmed",
+                },
+                {
+                    "id": "REQ-002",
+                    "text": "The web portal shall load the dashboard page within 2 seconds for 95% of requests.",
+                    "source_excerpt": "load the dashboard page within 2 seconds",
+                    "suggested_category": "US",
+                    "extraction_rationale": "Affects user experience.",
+                    "status": "confirmed",
+                },
+            ],
+            "gaps": [
+                {
+                    "id": "GAP-001",
+                    "kind": "missing_info",
+                    "severity": "medium",
+                    "description": "Data retention period is not specified.",
+                    "source_excerpt": "",
+                    "related_requirement_ids": ["REQ-001"],
+                }
+            ],
+            "clarification_questions": [
+                {
+                    "id": "Q-001",
+                    "question": "What is the required data retention and deletion period?",
+                    "reason": "Needed for security/compliance completeness.",
+                    "related_requirement_ids": ["REQ-001"],
+                    "related_gap_ids": ["GAP-001"],
+                }
+            ],
+        }
+
+        def handler(**_kwargs: Any) -> Any:
+            return SimpleNamespace(text=json.dumps(mock_payload))
+
+        client, fake = _make_client(shared_classifier, handler=handler)
+        desc = (
+            "The system shall encrypt all user passwords using bcrypt. "
+            "The web portal shall load the dashboard page within 2 seconds for 95% of requests."
+        )
+        res = client.post("/api/analyze", json={"project_description": desc, "mode": "live"})
+        assert res.status_code == 200
+        body = res.json()
+
+        # Verify exactly one call and untrusted-data XML wrapping
+        assert fake is not None and len(fake.models.calls) == 1
+        sent_prompt = fake.models.calls[0]["contents"]
+        assert "<untrusted_project_description>" in sent_prompt
+        assert "</untrusted_project_description>" in sent_prompt
+        assert fake.models.calls[0]["model"] == "gemini-3.5-flash-lite"
+
+        assert body["mode"] == "live_gemini"
+        assert body["is_simulated"] is False
+        assert body["ai_provider_model"] == "gemini-3.5-flash-lite"
+        assert body["original_description"] == desc
+
+        r1, r2 = body["requirements"]
+        assert r1["ml_prediction"]["predicted_label"] == "SE"
+        assert r1["gemini_suggested_category"] == "SE"
+        assert r1["agreement_status"] == "agree"
+        assert r1["needs_review"] is False
+        assert r1["ml_prediction"]["probabilities_available"] is False
+
+        assert r2["ml_prediction"]["predicted_label"] == "PE"
+        assert r2["gemini_suggested_category"] == "US"
+        assert r2["agreement_status"] == "disagree"
+        assert r2["needs_review"] is True
+        assert "Needs Review" in r2["review_reason"]
+        assert body["summary"]["disagreement_count"] == 1
+        assert body["summary"]["needs_review_count"] == 1
+        assert body["unresolved_questions_count"] == 1
+
+    @pytest.mark.parametrize(
+        "bad_text",
+        [
+            "",
+            "{not valid json",
+            json.dumps(
+                {
+                    "requirements": [
+                        {
+                            "id": "REQ-001",
+                            "text": "Valid text.",
+                            "source_excerpt": "Valid",
+                            "suggested_category": "UNKNOWN_CAT",
+                        }
+                    ]
+                }
+            ),
+        ],
+    )
+    def test_invalid_gemini_structured_output_returns_502(
+        self, shared_classifier: MLClassifierService, bad_text: str
+    ) -> None:
+        client, _ = _make_client(
+            shared_classifier, handler=lambda **_kw: SimpleNamespace(text=bad_text)
+        )
+        res = client.post(
+            "/api/analyze",
+            json={"project_description": "The system shall allow user login.", "mode": "live"},
+        )
+        assert res.status_code == 502
+        assert res.json()["error_code"] == "GEMINI_INVALID_OUTPUT"
+
+    def test_missing_api_key_returns_503(self, shared_classifier: MLClassifierService) -> None:
+        client, _ = _make_client(shared_classifier, handler=None, gemini_api_key="")
+        res = client.post(
+            "/api/analyze",
+            json={"project_description": "The system shall allow user login.", "mode": "live"},
+        )
+        assert res.status_code == 503
+        assert res.json()["error_code"] == "GEMINI_NOT_CONFIGURED"
+        assert res.json()["ml_only_available"] is True
+
+    def test_auth_quota_and_network_errors_scrub_secrets(
+        self, shared_classifier: MLClassifierService
+    ) -> None:
+        def raise_auth(**_kw: Any) -> Any:
+            raise errors.APIError(
+                401,
+                {"error": {"status": "UNAUTHENTICATED", "message": f"Invalid key {FAKE_SECRET}"}},
+            )
+
+        client, fake = _make_client(shared_classifier, handler=raise_auth)
+        res = client.post(
+            "/api/analyze",
+            json={"project_description": "The system shall allow user login.", "mode": "live"},
+        )
+        assert res.status_code == 401
+        assert res.json()["error_code"] == "GEMINI_AUTH_ERROR"
+        assert FAKE_SECRET not in res.text
+        assert fake is not None and len(fake.models.calls) == 1
+
+        def raise_quota(**_kw: Any) -> Any:
+            raise errors.APIError(
+                429,
+                {"error": {"status": "RESOURCE_EXHAUSTED", "message": "Quota hit"}},
+            )
+
+        client_q, fake_q = _make_client(shared_classifier, handler=raise_quota)
+        res_q = client_q.post(
+            "/api/analyze",
+            json={"project_description": "The system shall allow user login.", "mode": "live"},
+        )
+        assert res_q.status_code == 429
+        assert res_q.json()["error_code"] == "GEMINI_QUOTA_EXCEEDED"
+        assert res_q.json()["retryable"] is True
+        assert fake_q is not None and len(fake_q.models.calls) == 1
+
+        def raise_net(**_kw: Any) -> Any:
+            raise TimeoutError(f"Timed out with {FAKE_SECRET}")
+
+        client_n, _ = _make_client(shared_classifier, handler=raise_net)
+        res_n = client_n.post(
+            "/api/analyze",
+            json={"project_description": "The system shall allow user login.", "mode": "live"},
+        )
+        assert res_n.status_code == 504
+        assert res_n.json()["error_code"] == "GEMINI_NETWORK_ERROR"
+        assert FAKE_SECRET not in res_n.text
+
+
+class TestClarificationWorkflow:
+    def test_clarify_preserves_ids_answers_overrides_and_unresolved_questions(
+        self, shared_classifier: MLClassifierService
+    ) -> None:
+        # Step 1: initial demo analyze
+        client, _ = _make_client(shared_classifier, gemini_api_key="")
+        desc = (
+            "The system shall encrypt all user passwords using bcrypt. "
+            "The portal shall be fast and reliable."
+        )
+        initial = client.post(
+            "/api/analyze", json={"project_description": desc, "mode": "demo"}
+        ).json()
+        assert len(initial["clarification_questions"]) >= 2
+        q_first = initial["clarification_questions"][0]["id"]
+        q_second = initial["clarification_questions"][1]["id"]
+
+        # Step 2: clarify with mocked Gemini omitting REQ-001 (verify preservation!)
+        def clarify_handler(**_kw: Any) -> Any:
+            return SimpleNamespace(
+                text=json.dumps(
+                    {
+                        "updated_requirements": [
+                            {
+                                "id": "REQ-002",
+                                "text": "The portal shall respond within 2 seconds for 95% of requests.",
+                                "source_excerpt": "portal shall be fast",
+                                "suggested_category": "PE",
+                                "extraction_rationale": "Updated from confirmed answer.",
+                                "status": "confirmed",
+                            }
+                        ],
+                        "remaining_gaps": [
+                            {
+                                "id": "GAP-002",
+                                "kind": "unspecified_constraint",
+                                "severity": "medium",
+                                "description": "Uptime target for reliable operation is still open.",
+                                "source_excerpt": "reliable",
+                                "related_requirement_ids": ["REQ-002"],
+                            }
+                        ],
+                        "follow_up_questions": [
+                            {
+                                "id": "Q-FOLLOWUP-1",
+                                "question": "What monthly uptime percentage is required?",
+                                "reason": "Still unspecified.",
+                                "related_requirement_ids": ["REQ-002"],
+                                "related_gap_ids": ["GAP-002"],
+                            }
+                        ],
+                    }
+                )
+            )
+
+        client_live, fake = _make_client(shared_classifier, handler=clarify_handler)
+        res = client_live.post(
+            "/api/clarify",
+            json={
+                "brief_id": initial["brief_id"],
+                "project_description": desc,
+                "requirements": initial["requirements"],
+                "gaps": initial["gaps"],
+                "clarification_questions": initial["clarification_questions"],
+                "answers": [
+                    {"question_id": q_first, "answer": "Response time must be under 2 seconds for p95."}
+                ],
+                "corrections": [
+                    {
+                        "requirement_id": "REQ-002",
+                        "corrected_category": "A",
+                        "reason": "Team tracks availability SLA alongside latency.",
+                    }
+                ],
+                "mode": "live",
+            },
+        )
+        assert res.status_code == 200
+        updated = res.json()
+        assert fake is not None and len(fake.models.calls) == 1
+        assert "<untrusted_input_json>" in fake.models.calls[0]["contents"]
+
+        assert updated["brief_id"] == initial["brief_id"]
+        assert updated["original_description"] == desc
+        ids = {r["id"] for r in updated["requirements"]}
+        assert ids == {"REQ-001", "REQ-002"}
+
+        req2 = next(r for r in updated["requirements"] if r["id"] == "REQ-002")
+        assert req2["user_corrected_category"] == "A"
+        assert req2["effective_category"] == "A"
+        assert req2["effective_category_name"] == "Availability"
+        assert req2["agreement_status"] == "user_override"
+        # Independent ML and Gemini predictions remain preserved!
+        assert req2["ml_prediction"]["predicted_label"] == "PE"
+        assert req2["gemini_suggested_category"] == "PE"
+
+        q_map = {q["id"]: q for q in updated["clarification_questions"]}
+        assert q_map[q_first]["status"] == "answered"
+        assert q_map[q_second]["status"] == "open"
+        assert q_map["Q-FOLLOWUP-1"]["status"] == "open"
+        assert updated["unresolved_questions_count"] >= 2
+        assert len(updated["confirmed_answers"]) == 1
+        assert len(updated["user_corrections"]) == 1

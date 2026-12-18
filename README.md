@@ -1,82 +1,92 @@
 # BriefReady
 
-Stage 1 (strict ARFF parsing & dataset audit) and Stage 2 (leakage-aware ML training, evaluation, and pipeline export) for 12-class software requirement classification on Promise+.
+Converts unstructured software project descriptions into structured, reviewable 12-class software requirements by combining **Gemini structured extraction** with an **independent Promise+ ML classifier** inside a modular FastAPI backend.
 
-> **Scope:** Stages 1 and 2 complete. No React frontend or FastAPI backend has been built yet.
+> **Scope:** Stages 1 (dataset audit), 2 (ML training/evaluation), 3A (Gemini API verification), and 3B (FastAPI backend & hybrid engine) are complete. React frontend (Stage 4) is not yet implemented.
 
 ## Repository Layout
 
 ```text
 data/
-  ATTRIBUTION.md                # CC BY 4.0 attribution and checksums for Promise+
+  ATTRIBUTION.md                # CC BY 4.0 attribution & checksums for Promise+
   raw/Promise+.arff             # Unmodified raw dataset (Zenodo record 12805484)
-  processed/
-    promise_plus_clean.csv      # Deduplicated, conflict-free dataset (n=3,560)
-    excluded_rows.csv           # Every removed duplicate/conflict row with reason
-    preprocessing_report.json   # Preprocessing counts, checksums, and policy
-    split_assignments.csv       # Deterministic project-disjoint train/test split
-    split_summary.json          # Leakage checks & fold coverage diagnostics
+  processed/                    # Clean CSV, excluded rows, split assignments
 models/
-  briefready_pipeline.joblib    # Fitted TF-IDF + classifier pipeline
+  briefready_pipeline.joblib    # Fitted TF-IDF + LinearSVC pipeline (unmodified)
   model_metadata.json           # Labels, deps, checksums, methodology, metrics
 notebooks/
   01_dataset_inspection_and_preprocessing.ipynb
   02_model_training_and_evaluation.ipynb
 reports/
-  dataset_audit.md              # Stage 1 audit & SBES 2024 Table 2 comparison
-  dataset_audit.json
-  model_evaluation.md           # Stage 2 CV comparison & held-out test report
-  model_evaluation.json
-  figures/
-    class_distribution.png
-    model_comparison.png
-    confusion_matrix.png
+  dataset_audit.{md,json}       # Stage 1 audit & Table 2 comparison
+  model_evaluation.{md,json}    # Stage 2 nested CV & held-out test metrics
+  figures/                      # Class distribution, CV comparison, confusion matrix
 scripts/
   run_stage1_audit.py           # Stage 1 read-only audit runner
-  run_stage2.py                 # Stage 2 preprocessing, CV, eval & export runner
-  build_notebooks.py            # Generates & executes both Jupyter notebooks
+  run_stage2.py                 # Stage 2 training/evaluation runner
+  build_notebooks.py            # Generates & executes Stage 2 notebooks
+  verify_gemini_api.py          # Stage 3A single minimal Gemini connectivity check
 src/briefready/
-  __init__.py
-  arff_parser.py                # Strict stdlib ARFF parser preserving original text
+  arff_parser.py                # Strict stdlib ARFF parser
   audit.py                      # Stage 1 dataset audit logic
   preprocess.py                 # Stage 2 deduplication & conflict exclusion
-  modeling.py                   # Project-disjoint split, nested CV, eval, export
+  modeling.py                   # Project-disjoint split, nested CV, predict helper
+  config.py                     # Server-side .env settings (secrets masked)
+  schemas.py                    # Pydantic request, response & Gemini schemas
+  services/
+    classifier.py               # Singleton joblib pipeline loader
+    gemini_service.py           # Single-attempt Gemini client + labeled demo mode
+    hybrid_engine.py            # Option B hybrid workflow orchestrator
+  api/
+    app.py                      # FastAPI app factory & endpoints
 tests/
-  test_arff_parser.py           # Stage 1 parser tests (30 tests)
+  test_arff_parser.py           # Stage 1 parser tests
   test_stage2_pipeline.py       # Stage 2 preprocessing, leakage & reload tests
-.env.example                    # Safe environment variable template
-pyproject.toml                  # Project metadata & optional dependency groups
-requirements-runtime.txt        # Minimal pinned deps for future backend inference
-requirements-train.txt          # Training, visualization & notebook deps
-requirements-dev.txt            # Test/dev deps (pytest)
-requirements.txt                # Full Stage 2 environment (-r train + -r dev)
+  test_api_backend.py           # Stage 3B mocked Gemini & FastAPI tests
+.env.example                    # Secret-free configuration template
+requirements-runtime.txt        # Minimal backend deployment dependencies
+requirements-train.txt          # Training, plotting & notebook dependencies
+requirements-dev.txt            # Testing dependencies (pytest, httpx)
+requirements.txt                # Combined dev environment
 ```
 
-## Reproducible Setup (Windows PowerShell)
+## Setup
 
 ```powershell
-C:\Users\charv\AppData\Local\Programs\Python\Python313\python.exe -m venv .venv
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+# Add your GEMINI_API_KEY in .env (never commit .env)
 ```
 
-For future backend deployment (inference only), install only `requirements-runtime.txt`.
+For deployment of the FastAPI backend only, install `requirements-runtime.txt`.
 
-## Run Pipeline & Verification
+## Start the FastAPI Backend Locally
 
 ```powershell
-# Stage 1 read-only dataset audit
-.\.venv\Scripts\python.exe scripts\run_stage1_audit.py
+.\.venv\Scripts\python.exe -m uvicorn briefready.api.app:app --app-dir src --host 127.0.0.1 --port 8000 --reload
+```
 
-# Stage 2 preprocessing, project-disjoint CV, held-out eval, charts & model export
-.\.venv\Scripts\python.exe scripts\run_stage2.py
+Interactive API documentation is available at:
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- ReDoc: `http://127.0.0.1:8000/redoc`
 
-# Regenerate & execute both reproducible Jupyter notebooks
-.\.venv\Scripts\python.exe scripts\build_notebooks.py
+## API Endpoints
 
-# Run full Stage 1 + Stage 2 test suite
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/health` | Server, ML model, and Gemini configuration status (no secrets) |
+| `GET` | `/api/model-info` | Metadata, 12 Promise+ categories, metrics, calibration disclaimer |
+| `POST` | `/api/analyze` | Extract atomic requirements, classify with ML, verify, identify gaps & questions (`mode`: `live`, `demo`, `ml_only`) |
+| `POST` | `/api/clarify` | Apply user answers and category corrections, preserving IDs & unresolved questions |
+
+## Verification Commands
+
+```powershell
+# Full test suite (Stage 1 + Stage 2 + mocked Stage 3B — zero live Gemini calls)
 .\.venv\Scripts\pytest.exe
 ```
 
 ## Dataset License & Attribution
 
-`data/raw/Promise+.arff` is sourced from [Zenodo record 12805484](https://zenodo.org/records/12805484) (`10.5281/zenodo.12805484`) under **CC BY 4.0**. Full attribution and checksums are documented in [`data/ATTRIBUTION.md`](data/ATTRIBUTION.md).
+`data/raw/Promise+.arff` is sourced from [Zenodo record 12805484](https://zenodo.org/records/12805484) (`10.5281/zenodo.12805484`) under **CC BY 4.0**. See [`data/ATTRIBUTION.md`](data/ATTRIBUTION.md).

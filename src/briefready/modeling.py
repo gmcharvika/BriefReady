@@ -19,11 +19,7 @@ import sys
 from typing import Any
 
 import joblib
-import matplotlib
 import numpy as np
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 from sklearn.dummy import DummyClassifier
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -310,6 +306,10 @@ def _plot_class_distribution(
     test_counts: dict[str, int],
     output_path: Path,
 ) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
     labels = list(CLASS_LABELS)
     x = np.arange(len(labels))
     width = 0.38
@@ -347,6 +347,10 @@ def _plot_class_distribution(
 
 
 def _plot_model_comparison(cv_results: dict[str, Any], selected_key: str, output_path: Path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
     keys = ["majority_baseline", "multinomial_nb", "logistic_regression", "linear_svc"]
     short_names = [
         "Majority\nBaseline",
@@ -413,6 +417,10 @@ def _plot_model_comparison(cv_results: dict[str, Any], selected_key: str, output
 def _plot_confusion_matrix(
     cm: np.ndarray, selected_name: str, output_path: Path
 ) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
     row_sums = cm.sum(axis=1, keepdims=True)
     cm_norm = np.divide(cm, row_sums, out=np.zeros_like(cm, dtype=float), where=row_sums != 0)
 
