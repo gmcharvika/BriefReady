@@ -1,0 +1,145 @@
+{
+  "raw_dataset": {
+    "path": "C:/Users/charv/Projects/BriefReady/data/raw/Promise+.arff",
+    "size_bytes": 559419,
+    "md5": "f9227908ff871ccf9a30f53aa61c921a",
+    "sha256": "9772c11732b93a3b03d96f07bfacaaa552992ea492cb020c98284c930dbf510a",
+    "record_count": 3677,
+    "missing_label_separator_count": 969,
+    "class_counts": {
+      "F": 2258,
+      "A": 71,
+      "L": 209,
+      "LF": 89,
+      "MN": 75,
+      "O": 157,
+      "PE": 163,
+      "SC": 95,
+      "SE": 237,
+      "US": 212,
+      "FT": 35,
+      "PO": 76
+    }
+  },
+  "normalization_rule": "Case-folded and whitespace-collapsed text used strictly for duplicate/conflict detection; original verbatim RequirementText is preserved in the processed CSV.",
+  "deduplication_policy": {
+    "same_label_duplicates": "Keep earliest occurrence by raw file line number; remove subsequent identical normalized text rows with the same label (including cross-project duplicates).",
+    "conflicting_labels": "Exclude ALL rows belonging to any normalized text group assigned more than one distinct class label."
+  },
+  "exclusions": {
+    "total_excluded_rows": 117,
+    "conflicting_label_groups": 4,
+    "conflicting_label_rows_excluded": 8,
+    "same_label_duplicate_groups": 105,
+    "same_label_duplicate_rows_removed": 109,
+    "cross_project_same_label_duplicate_groups": 85,
+    "conflict_details": [
+      {
+        "normalized_text": "the system shall provide a uniform look and feel between all the web pages.",
+        "labels": [
+          "LF",
+          "US"
+        ],
+        "project_ids": [
+          "46",
+          "67"
+        ],
+        "line_numbers": [
+          911,
+          2133
+        ],
+        "row_count": 2
+      },
+      {
+        "normalized_text": "the product shall be based on web and has to be run from a web server.",
+        "labels": [
+          "O",
+          "PE"
+        ],
+        "project_ids": [
+          "46",
+          "67"
+        ],
+        "line_numbers": [
+          914,
+          2122
+        ],
+        "row_count": 2
+      },
+      {
+        "normalized_text": "the system shall confirm all transactions with the customer’s web browser.",
+        "labels": [
+          "SE",
+          "US"
+        ],
+        "project_ids": [
+          "46",
+          "67"
+        ],
+        "line_numbers": [
+          922,
+          2117
+        ],
+        "row_count": 2
+      },
+      {
+        "normalized_text": "software accessibility – all systems and application source code shall be available to or on the systems that execute it.",
+        "labels": [
+          "MN",
+          "PO"
+        ],
+        "project_ids": [
+          "58",
+          "59"
+        ],
+        "line_numbers": [
+          1488,
+          1567
+        ],
+        "row_count": 2
+      }
+    ]
+  },
+  "processed_dataset": {
+    "path": "C:/Users/charv/Projects/BriefReady/data/processed/promise_plus_clean.csv",
+    "sha256": "66fb581646c2b81f10321e33c044ac6d4179bd15186e4a75c6706c1fc13a8e74",
+    "excluded_rows_path": "C:/Users/charv/Projects/BriefReady/data/processed/excluded_rows.csv",
+    "record_count": 3560,
+    "unique_normalized_texts": 3560,
+    "distinct_projects": 88,
+    "source_group_counts": {
+      "Industry": 1176,
+      "University": 1305,
+      "Unspecified": 1079
+    },
+    "class_counts": {
+      "F": 2184,
+      "A": 67,
+      "L": 209,
+      "LF": 88,
+      "MN": 72,
+      "O": 153,
+      "PE": 159,
+      "SC": 93,
+      "SE": 219,
+      "US": 206,
+      "FT": 35,
+      "PO": 75
+    },
+    "distinct_projects_per_class": {
+      "F": 62,
+      "A": 32,
+      "L": 12,
+      "LF": 21,
+      "MN": 21,
+      "O": 30,
+      "PE": 43,
+      "SC": 12,
+      "SE": 56,
+      "US": 33,
+      "FT": 12,
+      "PO": 14
+    }
+  },
+  "feature_policy": "ProjectID and source_group are retained strictly for leakage-aware splitting and error analysis; they are NEVER used as predictive model features."
+}

@@ -1,0 +1,117 @@
+{
+  "strategy": "StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)",
+  "group_column": "project_id",
+  "selected_fold_as_test": 1,
+  "target_test_ratio": 0.2,
+  "train_rows": 2858,
+  "train_ratio": 0.8028,
+  "test_rows": 702,
+  "test_ratio": 0.1972,
+  "train_projects": 69,
+  "test_projects": 19,
+  "shared_project_ids": 0,
+  "shared_normalized_texts": 0,
+  "all_classes_in_train": true,
+  "all_classes_in_test": true,
+  "train_class_counts": {
+    "F": 1773,
+    "A": 56,
+    "L": 197,
+    "LF": 74,
+    "MN": 61,
+    "O": 123,
+    "PE": 124,
+    "SC": 34,
+    "SE": 168,
+    "US": 177,
+    "FT": 30,
+    "PO": 41
+  },
+  "test_class_counts": {
+    "F": 411,
+    "A": 11,
+    "L": 12,
+    "LF": 14,
+    "MN": 11,
+    "O": 30,
+    "PE": 35,
+    "SC": 59,
+    "SE": 51,
+    "US": 29,
+    "FT": 5,
+    "PO": 34
+  },
+  "distinct_projects_per_class_total": {
+    "F": 62,
+    "A": 32,
+    "L": 12,
+    "LF": 21,
+    "MN": 21,
+    "O": 30,
+    "PE": 43,
+    "SC": 12,
+    "SE": 56,
+    "US": 33,
+    "FT": 12,
+    "PO": 14
+  },
+  "candidate_fold_diagnostics": [
+    {
+      "fold": 0,
+      "train_rows": 2775,
+      "test_rows": 785,
+      "test_ratio": 0.2205,
+      "train_projects": 72,
+      "test_projects": 16,
+      "missing_classes_in_train": [],
+      "missing_classes_in_test": [],
+      "valid_full_coverage": true
+    },
+    {
+      "fold": 1,
+      "train_rows": 2858,
+      "test_rows": 702,
+      "test_ratio": 0.1972,
+      "train_projects": 69,
+      "test_projects": 19,
+      "missing_classes_in_train": [],
+      "missing_classes_in_test": [],
+      "valid_full_coverage": true
+    },
+    {
+      "fold": 2,
+      "train_rows": 2926,
+      "test_rows": 634,
+      "test_ratio": 0.1781,
+      "train_projects": 72,
+      "test_projects": 16,
+      "missing_classes_in_train": [],
+      "missing_classes_in_test": [],
+      "valid_full_coverage": true
+    },
+    {
+      "fold": 3,
+      "train_rows": 2823,
+      "test_rows": 737,
+      "test_ratio": 0.207,
+      "train_projects": 66,
+      "test_projects": 22,
+      "missing_classes_in_train": [],
+      "missing_classes_in_test": [
+        "SC"
+      ],
+      "valid_full_coverage": false
+    },
+    {
+      "fold": 4,
+      "train_rows": 2858,
+      "test_rows": 702,
+      "test_ratio": 0.1972,
+      "train_projects": 73,
+      "test_projects": 15,
+      "missing_classes_in_train": [],
+      "missing_classes_in_test": [],
+      "valid_full_coverage": true
+    }
+  ]
+}

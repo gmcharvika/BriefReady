@@ -1,9 +1,4 @@
-# Minimal Stage 1 dependencies (Python 3.13.17 64-bit)
-# Runtime parser and audit modules use the Python standard library only.
-# Test dependencies (exact versions captured via `pip freeze`):
-colorama==0.4.6
-iniconfig==2.3.1
-packaging==26.4
-pluggy==1.7.0
-Pygments==2.21.0
-pytest==9.2.0
+# BriefReady full Stage 2 development environment
+# For future backend deployment, install only: requirements-runtime.txt
+-r requirements-train.txt
+-r requirements-dev.txt

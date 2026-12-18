@@ -4,14 +4,27 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "briefready"
-version = "0.1.0"
-description = "Stage 1 strict ARFF parsing and dataset auditing for Promise+ software requirements."
+version = "0.2.0"
+description = "Stage 1 ARFF parsing/auditing and Stage 2 ML training/evaluation for Promise+ requirements."
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 license = { text = "Proprietary (dataset CC BY 4.0)" }
-dependencies = []
+# Runtime backend inference dependencies (matches requirements-runtime.txt)
+dependencies = [
+    "scikit-learn==1.10.0",
+    "joblib==1.6.0",
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+]
 
 [project.optional-dependencies]
+train = [
+    "matplotlib==3.11.2",
+    "pandas==3.1.2",
+    "nbformat==5.11.1",
+    "nbclient==0.11.0",
+    "ipykernel==7.4.0",
+]
 dev = [
     "pytest==9.2.0",
 ]

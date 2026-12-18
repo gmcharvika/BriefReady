@@ -1,0 +1,172 @@
+{
+  "model_artifact": "C:/Users/charv/Projects/BriefReady/models/briefready_pipeline.joblib",
+  "selected_algorithm": "linear_svc",
+  "selected_algorithm_display_name": "Linear SVM (LinearSVC, balanced)",
+  "classifier_class": "LinearSVC",
+  "best_hyperparameters": {
+    "C": 2.0
+  },
+  "tfidf_parameters": {
+    "lowercase": true,
+    "ngram_range": [
+      1,
+      2
+    ],
+    "sublinear_tf": true,
+    "min_df": 1,
+    "strip_accents": null
+  },
+  "class_labels": [
+    "F",
+    "A",
+    "L",
+    "LF",
+    "MN",
+    "O",
+    "PE",
+    "SC",
+    "SE",
+    "US",
+    "FT",
+    "PO"
+  ],
+  "class_names": {
+    "F": "Functional",
+    "A": "Availability",
+    "L": "Legal",
+    "LF": "Look and Feel",
+    "MN": "Maintainability",
+    "O": "Operational",
+    "PE": "Performance",
+    "SC": "Scalability",
+    "SE": "Security",
+    "US": "Usability",
+    "FT": "Fault Tolerance",
+    "PO": "Portability"
+  },
+  "dependency_versions": {
+    "python": "3.13.17",
+    "architecture": "64bit",
+    "scikit-learn": "1.10.0",
+    "joblib": "1.6.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "pandas": "3.1.2",
+    "matplotlib": "3.11.2"
+  },
+  "dataset": {
+    "source": "Promise+ (Zenodo 12805484, CC BY 4.0)",
+    "raw_arff_md5": "f9227908ff871ccf9a30f53aa61c921a",
+    "raw_arff_sha256": "9772c11732b93a3b03d96f07bfacaaa552992ea492cb020c98284c930dbf510a",
+    "processed_csv": "C:/Users/charv/Projects/BriefReady/data/processed/promise_plus_clean.csv",
+    "processed_csv_sha256": "66fb581646c2b81f10321e33c044ac6d4179bd15186e4a75c6706c1fc13a8e74",
+    "raw_record_count": 3677,
+    "processed_record_count": 3560
+  },
+  "methodology": {
+    "split_strategy": "StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)",
+    "group_column": "project_id",
+    "features": "requirement_text only (TF-IDF fitted strictly inside training folds)",
+    "model_comparison_cv": "Nested StratifiedGroupKFold (outer=5, inner=3) on training partition only",
+    "selection_metric": "Macro F1-score",
+    "random_state": 42,
+    "probability_warning": "LinearSVC decision scores are uncalibrated margins and must NOT be displayed as probabilities or confidence percentages."
+  },
+  "evaluation_results": {
+    "validation_outer_cv_macro_f1_mean": 0.3303684590130607,
+    "validation_outer_cv_macro_f1_std": 0.05936805505268155,
+    "held_out_test_metrics": {
+      "accuracy": 0.6068376068376068,
+      "macro_precision": 0.45146282012865996,
+      "macro_recall": 0.3720137964156474,
+      "macro_f1": 0.3624679069177257,
+      "weighted_f1": 0.576468805459396
+    },
+    "held_out_test_per_class": {
+      "F": {
+        "category_name": "Functional",
+        "precision": 0.7189542483660131,
+        "recall": 0.8029197080291971,
+        "f1-score": 0.7586206896551724,
+        "support": 411
+      },
+      "A": {
+        "category_name": "Availability",
+        "precision": 0.4375,
+        "recall": 0.6363636363636364,
+        "f1-score": 0.5185185185185185,
+        "support": 11
+      },
+      "L": {
+        "category_name": "Legal",
+        "precision": 0.18181818181818182,
+        "recall": 0.3333333333333333,
+        "f1-score": 0.23529411764705882,
+        "support": 12
+      },
+      "LF": {
+        "category_name": "Look and Feel",
+        "precision": 0.7142857142857143,
+        "recall": 0.35714285714285715,
+        "f1-score": 0.47619047619047616,
+        "support": 14
+      },
+      "MN": {
+        "category_name": "Maintainability",
+        "precision": 0.07142857142857142,
+        "recall": 0.09090909090909091,
+        "f1-score": 0.08,
+        "support": 11
+      },
+      "O": {
+        "category_name": "Operational",
+        "precision": 0.4583333333333333,
+        "recall": 0.36666666666666664,
+        "f1-score": 0.4074074074074074,
+        "support": 30
+      },
+      "PE": {
+        "category_name": "Performance",
+        "precision": 0.7857142857142857,
+        "recall": 0.3142857142857143,
+        "f1-score": 0.4489795918367347,
+        "support": 35
+      },
+      "SC": {
+        "category_name": "Scalability",
+        "precision": 0.5,
+        "recall": 0.05084745762711865,
+        "f1-score": 0.09230769230769231,
+        "support": 59
+      },
+      "SE": {
+        "category_name": "Security",
+        "precision": 0.40963855421686746,
+        "recall": 0.6666666666666666,
+        "f1-score": 0.5074626865671642,
+        "support": 51
+      },
+      "US": {
+        "category_name": "Usability",
+        "precision": 0.3541666666666667,
+        "recall": 0.5862068965517241,
+        "f1-score": 0.44155844155844154,
+        "support": 29
+      },
+      "FT": {
+        "category_name": "Fault Tolerance",
+        "precision": 0.5,
+        "recall": 0.2,
+        "f1-score": 0.2857142857142857,
+        "support": 5
+      },
+      "PO": {
+        "category_name": "Portability",
+        "precision": 0.2857142857142857,
+        "recall": 0.058823529411764705,
+        "f1-score": 0.0975609756097561,
+        "support": 34
+      }
+    }
+  }
+}
