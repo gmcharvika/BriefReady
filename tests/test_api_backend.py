@@ -630,3 +630,106 @@ def test_prompt_limit_precedes_provider_call(shared_classifier):
     ]
     assert client.post("/api/clarify", json=payload).status_code == 413
     assert not fake.models.calls
+
+
+@pytest.mark.parametrize("status", [200, 307, 400, 429, 503])
+def test_serialized_gemini_analysis(shared_classifier, monkeypatch, status):
+    """Exercise the installed SDK down to HTTP serialization with a synthetic response."""
+    import httpx2
+
+    client, _ = _make_client(shared_classifier)
+    service = client.app.state.gemini_service
+    sdk = service._get_client()
+    transport = sdk._api_client._httpx_client
+    requests = []
+    text = "Students can reserve library books. Search should be fast."
+    result = {"requirements": [{
+        "id": "R1", "text": text, "source_excerpt": text, "suggested_category": "F"
+    }]}
+    error = {"error": {
+        "code": status, "status": "INVALID_ARGUMENT",
+        "message": f"Unknown name 'additional_properties': {FAKE_SECRET} {text}",
+        "details": [{"fieldViolations": [{
+            "field": "generation_config.response_schema.properties[0]",
+            "description": "private project content",
+        }]}, {"reason": FAKE_SECRET}],
+    }}
+
+    def intercept(request):
+        requests.append(request)
+        body = error if status != 200 else {
+            "candidates": [{"content": {"role": "model", "parts": [{"text": json.dumps(result)}]}}]
+        }
+        return httpx2.Response(
+            status, request=request,
+            headers={"location": "https://example.invalid/redirect"} if status == 307 else {},
+            stream=httpx2.ByteStream(json.dumps(body).encode()),
+        )
+
+    monkeypatch.setattr(transport, "_send_single_request", intercept)
+    try:
+        response = client.post("/api/analyze", json={"mode": "live", "project_description": text})
+    finally:
+        sdk.close()
+    assert len(requests) == 1
+    request = requests[0]
+    assert request.method == "POST"
+    assert request.url.host == "generativelanguage.googleapis.com"
+    assert request.url.path == "/v1/models/gemini-3.5-flash-lite:generateContent"
+    body = json.loads(request.content)
+    assert set(body) == {"contents", "systemInstruction", "generationConfig"}
+    config = body["generationConfig"]
+    schema = config.pop("responseSchema")
+    assert config == {"responseMimeType": "application/json", "temperature": 0, "maxOutputTokens": 2048}
+    assert "additional_properties" not in json.dumps(schema)
+    assert "additionalProperties" not in json.dumps(schema)
+    req = schema["properties"]["requirements"]["items"]
+    assert "suggested_category" in req["required"]
+    assert set(req["properties"]["suggested_category"]["enum"]) == set(CLASS_LABELS)
+    assert FAKE_SECRET not in response.text
+    if status == 200:
+        assert response.status_code == 200
+        assert response.json()["requirements"][0]["gemini_suggested_category"] == "F"
+    else:
+        assert response.status_code == {429: 429, 503: 504}.get(status, 502)
+        assert text not in response.text and "private project" not in response.text
+    if status == 400:
+        assert response.json()["error_code"] == "GEMINI_ERROR"
+        assert response.json()["details"] == {
+            "provider_http_status": 400, "provider_status": "INVALID_ARGUMENT",
+            "referenced_fields": ["additionalProperties", "responseSchema"],
+        }
+
+
+def test_unknown_provider_fields_are_not_forwarded(shared_classifier):
+    def handler(**kwargs):
+        raise errors.ClientError(400, {"error": {
+            "status": FAKE_SECRET, "message": "private unrecognized error",
+            "details": [{"reason": "API_KEY_INVALID", "metadata": {"key": FAKE_SECRET}}],
+        }})
+
+    client, _ = _make_client(shared_classifier, handler)
+    r = client.post("/api/analyze", json={"mode": "live", "project_description": DESCRIPTION})
+    assert r.status_code == 502
+    assert r.json()["details"] == {"provider_http_status": 400, "provider_reason": "API_KEY_INVALID"}
+    assert FAKE_SECRET not in r.text and "private" not in r.text
+
+
+def test_clarification_schema_keeps_strict_validation_local(shared_classifier):
+    configs = []
+
+    def handler(**kwargs):
+        configs.append(kwargs["config"])
+        return SimpleNamespace(text=json.dumps({"updated_requirements": [{
+            "id": "REQ-001", "text": DESCRIPTION, "source_excerpt": DESCRIPTION,
+            "suggested_category": "F", "unexpected": True,
+        }]}))
+
+    client, _ = _make_client(shared_classifier, handler)
+    brief = client.post("/api/analyze", json={"mode": "demo", "project_description": DESCRIPTION}).json()
+    r = client.post("/api/clarify", json={**_round_trip(brief), "mode": "live"})
+    assert r.status_code == 502 and r.json()["error_code"] == "GEMINI_INVALID_OUTPUT"
+    assert len(configs) == 1
+    schema = configs[0].response_schema
+    assert "additionalProperties" not in json.dumps(schema)
+    assert "updated_requirements" in schema["required"]

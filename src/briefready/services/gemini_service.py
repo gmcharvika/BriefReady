@@ -139,6 +139,57 @@ Rules:
 Return strictly valid JSON matching the requested schema."""
 
 
+def _developer_schema(model: type[GeminiExtractionPayload] | type[GeminiClarifyPayload]) -> dict:
+    """Keep extra='forbid' local. The SDK's Developer API guard misses false."""
+    schema = model.model_json_schema()
+    for node in (schema, *schema.get("$defs", {}).values()):
+        if node.get("additionalProperties") is False:
+            del node["additionalProperties"]
+    return schema
+
+
+def _provider_diagnostics(exc: errors.APIError) -> dict[str, Any]:
+    """Only emit known constants. Provider text can echo prompts, URLs or credentials."""
+    result: dict[str, Any] = {}
+    if type(exc.code) is int and 400 <= exc.code <= 599:
+        result["provider_http_status"] = exc.code
+    if exc.status in (
+        "INVALID_ARGUMENT", "FAILED_PRECONDITION", "PERMISSION_DENIED",
+        "UNAUTHENTICATED", "RESOURCE_EXHAUSTED", "NOT_FOUND", "INTERNAL",
+        "UNAVAILABLE", "DEADLINE_EXCEEDED", "OUT_OF_RANGE",
+    ):
+        result["provider_status"] = exc.status
+
+    error = exc.details.get("error", exc.details) if isinstance(exc.details, dict) else {}
+    details = error.get("details") if isinstance(error, dict) else None
+    # Match known fields even when the API uses snake_case instead of camelCase.
+    fields = set()
+    known = ("responseSchema", "responseMimeType", "maxOutputTokens", "temperature",
+             "systemInstruction", "additionalProperties", "propertyOrdering",
+             "minLength", "maxLength", "maxItems", "minItems", "pattern", "model")
+
+    def collect(text: Any) -> None:
+        if isinstance(text, str):
+            tokens = {word.replace("_", "").lower() for word in re.findall(r"[a-zA-Z0-9_]+", text)}
+            fields.update(field for field in known if field.lower() in tokens)
+
+    collect(exc.message)
+    for item in details if isinstance(details, list) else []:
+        if not isinstance(item, dict):
+            continue
+        if item.get("reason") in ("API_KEY_INVALID", "API_KEY_SERVICE_BLOCKED",
+                                  "SERVICE_DISABLED", "BILLING_DISABLED"):
+            result["provider_reason"] = item["reason"]
+        violations = item.get("fieldViolations")
+        for violation in violations if isinstance(violations, list) else []:
+            if isinstance(violation, dict):
+                collect(violation.get("field"))
+                collect(violation.get("description"))
+    if fields:
+        result["referenced_fields"] = sorted(fields)
+    return result
+
+
 class GeminiRequirementService:
     """Thin, single-attempt wrapper around the official `google-genai` SDK."""
 
@@ -167,6 +218,7 @@ class GeminiRequirementService:
             api_key=self._settings.gemini_api_key,
             http_options=types.HttpOptions(
                 retry_options=types.HttpRetryOptions(attempts=1),
+                client_args={"follow_redirects": False},
                 timeout=timeout_ms,
             ),
         )
@@ -175,21 +227,26 @@ class GeminiRequirementService:
     def _translate_api_error(self, exc: errors.APIError) -> GeminiProviderError:
         code = getattr(exc, "code", None)
         status = str(getattr(exc, "status", "") or "")
+        details = _provider_diagnostics(exc)
 
         if code in {401, 403} or status.upper() in {"UNAUTHENTICATED", "PERMISSION_DENIED"}:
             return GeminiAuthError(
                 "Gemini API authentication or permission failed.",
+                details=details,
             )
         if code == 429 or status.upper() == "RESOURCE_EXHAUSTED":
             return GeminiQuotaError(
                 "Gemini API free-tier quota or rate limit exceeded. No automatic retries were performed.",
+                details=details,
             )
         if code in {408, 503, 504}:
             return GeminiNetworkError(
                 "Gemini API timed out or is temporarily unavailable.",
+                details=details,
             )
         return GeminiProviderError(
             "Gemini could not process this request. Try offline mode.",
+            details=details,
         )
 
     def _call_structured(
@@ -212,7 +269,7 @@ class GeminiRequirementService:
                 config=types.GenerateContentConfig(
                     system_instruction=system_instruction,
                     response_mime_type="application/json",
-                    response_schema=schema_cls,
+                    response_schema=_developer_schema(schema_cls),
                     max_output_tokens=self._settings.gemini_max_output_tokens,
                     temperature=0.0,
                 ),
@@ -221,7 +278,7 @@ class GeminiRequirementService:
         except GeminiProviderError:
             raise
         except errors.APIError as exc:
-            raise self._translate_api_error(exc) from exc
+            raise self._translate_api_error(exc) from None
         except OSError as exc:
             raise GeminiNetworkError("Network error while contacting Gemini API.") from exc
         except Exception as exc:
