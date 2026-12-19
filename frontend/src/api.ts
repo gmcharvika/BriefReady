@@ -1,17 +1,8 @@
+import type { BriefResponse as Brief, CategoryCorrection as Correction, ConfirmedAnswer as Answer,
+  VerifiedRequirement as Requirement } from "./projectTypes";
+export type { Brief, Correction, Requirement };
+export type Code = Requirement["effective_category"];
 export type Mode = "demo" | "ml_only" | "live";
-export type Code =
-  | "F"
-  | "A"
-  | "L"
-  | "LF"
-  | "MN"
-  | "O"
-  | "PE"
-  | "SC"
-  | "SE"
-  | "US"
-  | "FT"
-  | "PO";
 export interface Health {
   status: "ok" | "degraded";
   model_loaded: boolean;
@@ -35,72 +26,7 @@ export interface Model {
   };
   probability_disclaimer: string;
 }
-export interface Requirement {
-  id: string;
-  text: string;
-  source_excerpt: string;
-  ml_prediction: {
-    predicted_label: Code;
-    predicted_name: string;
-    probabilities_available: false;
-    classifier: string;
-    calibration_note: string;
-  };
-  demo_suggested_category: Code | null;
-  gemini_suggested_category: Code | null;
-  user_corrected_category: Code | null;
-  user_correction_reason: string | null;
-  effective_category: Code;
-  effective_category_name: string;
-  agreement_status: "agree" | "disagree" | "ml_only" | "user_override";
-  needs_review: boolean;
-  review_reason: string | null;
-  status: "confirmed" | "tentative" | "needs_clarification";
-  extraction_rationale: string;
-}
-interface Answer {
-  question_id: string;
-  answer: string;
-}
-export interface Correction {
-  requirement_id: string;
-  corrected_category: Code;
-  reason?: string | null;
-}
-interface State {
-  brief_id: string;
-  requirements: Requirement[];
-  gaps: {
-    id: string;
-    description: string;
-    severity: string;
-    related_requirement_ids: string[];
-  }[];
-  clarification_questions: {
-    id: string;
-    question: string;
-    reason: string;
-    related_requirement_ids: string[];
-    related_gap_ids: string[];
-    status: "open" | "answered";
-    user_answer: string | null;
-  }[];
-}
-export interface Brief extends State {
-  original_description: string;
-  mode: "offline_demo" | "ml_only" | "live_gemini";
-  confirmed_answers: Answer[];
-  user_corrections: Correction[];
-  simulation_notice: string | null;
-  model_disclaimer: string;
-  unresolved_questions_count: number;
-  summary: {
-    total_requirements: number;
-    by_effective_category: Partial<Record<Code, number>>;
-    needs_review_count: number;
-    answered_questions_count: number;
-  };
-}
+type State = Pick<Brief, "brief_id" | "requirements" | "gaps" | "clarification_questions">;
 export interface Analyze {
   project_description: string;
   mode: Mode;
@@ -141,6 +67,9 @@ export function clarification(
   };
 }
 let demoCode = "";
+export function containsDemoCode(text: string) {
+  return demoCode.length === 43 && text.includes(demoCode);
+}
 export function setDemoCode(code: string) {
   demoCode = code;
 }

@@ -27,11 +27,8 @@ const examples = [
     text: "Local makers can publish products and track orders. Buyers must receive an email after payment. The store should be scalable and reliable. Pages must load in under two seconds on a mobile connection.",
   },
 ];
-export interface Draft {
-  name: string;
-  text: string;
-  mode: Mode;
-}
+import type { Draft } from "./projectTypes";
+export type { Draft };
 export function Workspace({
   draft,
   set,

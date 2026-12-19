@@ -1,0 +1,829 @@
+{
+  "$defs": {
+    "BriefResponse": {
+      "properties": {
+        "brief_id": {
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
+        },
+        "mode": {
+          "enum": [
+            "live_gemini",
+            "offline_demo",
+            "ml_only"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "is_simulated": {
+          "type": "boolean"
+        },
+        "simulation_notice": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 12000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ai_provider_model": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 12000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "original_description": {
+          "type": "string",
+          "maxLength": 12000,
+          "minLength": 10
+        },
+        "requirements": {
+          "items": {
+            "$ref": "#/$defs/VerifiedRequirement"
+          },
+          "type": "array",
+          "maxItems": 100,
+          "minItems": 1
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/GapIssue"
+          },
+          "type": "array",
+          "maxItems": 100
+        },
+        "clarification_questions": {
+          "items": {
+            "$ref": "#/$defs/ClarificationQuestion"
+          },
+          "type": "array",
+          "maxItems": 100
+        },
+        "confirmed_answers": {
+          "items": {
+            "$ref": "#/$defs/ConfirmedAnswer"
+          },
+          "type": "array",
+          "maxItems": 100
+        },
+        "user_corrections": {
+          "items": {
+            "$ref": "#/$defs/CategoryCorrection"
+          },
+          "type": "array",
+          "maxItems": 100
+        },
+        "unresolved_questions_count": {
+          "type": "integer"
+        },
+        "summary": {
+          "$ref": "#/$defs/BriefSummary"
+        },
+        "model_disclaimer": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "traceability_note": {
+          "type": "string",
+          "maxLength": 12000
+        }
+      },
+      "required": [
+        "brief_id",
+        "mode",
+        "is_simulated",
+        "simulation_notice",
+        "ai_provider_model",
+        "original_description",
+        "requirements",
+        "gaps",
+        "clarification_questions",
+        "confirmed_answers",
+        "user_corrections",
+        "unresolved_questions_count",
+        "summary",
+        "model_disclaimer",
+        "traceability_note"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "BriefSummary": {
+      "properties": {
+        "total_requirements": {
+          "type": "integer"
+        },
+        "by_effective_category": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object",
+          "maxProperties": 100
+        },
+        "needs_review_count": {
+          "type": "integer"
+        },
+        "disagreement_count": {
+          "type": "integer"
+        },
+        "user_override_count": {
+          "type": "integer"
+        },
+        "gap_count": {
+          "type": "integer"
+        },
+        "open_questions_count": {
+          "type": "integer"
+        },
+        "answered_questions_count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total_requirements",
+        "by_effective_category",
+        "needs_review_count",
+        "disagreement_count",
+        "user_override_count",
+        "gap_count",
+        "open_questions_count",
+        "answered_questions_count"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "CategoryCorrection": {
+      "properties": {
+        "requirement_id": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "type": "string"
+        },
+        "corrected_category": {
+          "enum": [
+            "F",
+            "A",
+            "L",
+            "LF",
+            "MN",
+            "O",
+            "PE",
+            "SC",
+            "SE",
+            "US",
+            "FT",
+            "PO"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "requirement_id",
+        "corrected_category",
+        "reason"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "ClarificationQuestion": {
+      "properties": {
+        "id": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "type": "string"
+        },
+        "question": {
+          "maxLength": 600,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 600,
+          "type": "string"
+        },
+        "related_requirement_ids": {
+          "items": {
+            "maxLength": 32,
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "type": "array"
+        },
+        "related_gap_ids": {
+          "items": {
+            "maxLength": 32,
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "answered"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "user_answer": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "question",
+        "reason",
+        "related_requirement_ids",
+        "related_gap_ids",
+        "status",
+        "user_answer"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "ConfirmedAnswer": {
+      "properties": {
+        "question_id": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "type": "string"
+        },
+        "answer": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "question_id",
+        "answer"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "Draft": {
+      "properties": {
+        "name": {
+          "maxLength": 100,
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 12000,
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "live",
+            "demo",
+            "ml_only"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        }
+      },
+      "required": [
+        "name",
+        "text",
+        "mode"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "GapIssue": {
+      "properties": {
+        "id": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "missing_info",
+            "ambiguity",
+            "contradiction",
+            "unspecified_constraint"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "severity": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "description": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "source_excerpt": {
+          "maxLength": 600,
+          "type": "string"
+        },
+        "related_requirement_ids": {
+          "items": {
+            "maxLength": 32,
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "severity",
+        "description",
+        "source_excerpt",
+        "related_requirement_ids"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "Identity": {
+      "properties": {
+        "uuid": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "apiId": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "type": "string"
+        },
+        "displayId": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "review": {
+          "enum": [
+            "pending",
+            "reviewed",
+            "approved"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        }
+      },
+      "required": [
+        "uuid",
+        "apiId",
+        "displayId",
+        "review"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "MLPrediction": {
+      "properties": {
+        "predicted_label": {
+          "enum": [
+            "F",
+            "A",
+            "L",
+            "LF",
+            "MN",
+            "O",
+            "PE",
+            "SC",
+            "SE",
+            "US",
+            "FT",
+            "PO"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "predicted_name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "classifier": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "probabilities_available": {
+          "const": false,
+          "type": "boolean"
+        },
+        "calibration_note": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "predicted_label",
+        "predicted_name",
+        "classifier",
+        "probabilities_available",
+        "calibration_note"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "PendingCorrection": {
+      "properties": {
+        "code": {
+          "enum": [
+            "F",
+            "A",
+            "L",
+            "LF",
+            "MN",
+            "O",
+            "PE",
+            "SC",
+            "SE",
+            "US",
+            "FT",
+            "PO"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "reason": {
+          "maxLength": 500,
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "reason"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "VerifiedRequirement": {
+      "properties": {
+        "id": {
+          "maxLength": 32,
+          "minLength": 1,
+          "pattern": "^\\S+$",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "source_excerpt": {
+          "maxLength": 600,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "ml_prediction": {
+          "$ref": "#/$defs/MLPrediction"
+        },
+        "demo_suggested_category": {
+          "anyOf": [
+            {
+              "enum": [
+                "F",
+                "A",
+                "L",
+                "LF",
+                "MN",
+                "O",
+                "PE",
+                "SC",
+                "SE",
+                "US",
+                "FT",
+                "PO"
+              ],
+              "type": "string",
+              "maxLength": 12000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gemini_suggested_category": {
+          "anyOf": [
+            {
+              "enum": [
+                "F",
+                "A",
+                "L",
+                "LF",
+                "MN",
+                "O",
+                "PE",
+                "SC",
+                "SE",
+                "US",
+                "FT",
+                "PO"
+              ],
+              "type": "string",
+              "maxLength": 12000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gemini_suggested_category_name": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "user_corrected_category": {
+          "anyOf": [
+            {
+              "enum": [
+                "F",
+                "A",
+                "L",
+                "LF",
+                "MN",
+                "O",
+                "PE",
+                "SC",
+                "SE",
+                "US",
+                "FT",
+                "PO"
+              ],
+              "type": "string",
+              "maxLength": 12000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "user_correction_reason": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_category": {
+          "enum": [
+            "F",
+            "A",
+            "L",
+            "LF",
+            "MN",
+            "O",
+            "PE",
+            "SC",
+            "SE",
+            "US",
+            "FT",
+            "PO"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "effective_category_name": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "agreement_status": {
+          "enum": [
+            "agree",
+            "disagree",
+            "user_override",
+            "ml_only"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "needs_review": {
+          "type": "boolean"
+        },
+        "review_reason": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "confirmed",
+            "tentative",
+            "needs_clarification"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "extraction_rationale": {
+          "maxLength": 500,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "source_excerpt",
+        "ml_prediction",
+        "demo_suggested_category",
+        "gemini_suggested_category",
+        "gemini_suggested_category_name",
+        "user_corrected_category",
+        "user_correction_reason",
+        "effective_category",
+        "effective_category_name",
+        "agreement_status",
+        "needs_review",
+        "review_reason",
+        "status",
+        "extraction_rationale"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "format": {
+      "const": "BriefReady Project",
+      "type": "string",
+      "maxLength": 12000
+    },
+    "schemaVersion": {
+      "const": 1,
+      "type": "integer"
+    },
+    "projectId": {
+      "type": "string",
+      "maxLength": 12000
+    },
+    "createdAt": {
+      "type": "string",
+      "maxLength": 12000
+    },
+    "updatedAt": {
+      "type": "string",
+      "maxLength": 12000
+    },
+    "name": {
+      "maxLength": 100,
+      "type": "string"
+    },
+    "draft": {
+      "$ref": "#/$defs/Draft"
+    },
+    "brief": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BriefResponse"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "initial": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BriefResponse"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "addedOriginals": {
+      "items": {
+        "$ref": "#/$defs/VerifiedRequirement"
+      },
+      "maxItems": 100,
+      "type": "array"
+    },
+    "identities": {
+      "items": {
+        "$ref": "#/$defs/Identity"
+      },
+      "maxItems": 100,
+      "type": "array"
+    },
+    "nextNumber": {
+      "type": "integer"
+    },
+    "resolvedGaps": {
+      "items": {
+        "$ref": "#/$defs/GapIssue"
+      },
+      "maxItems": 10000,
+      "type": "array"
+    },
+    "notes": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string",
+            "maxLength": 2000
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "type": "object",
+      "maxProperties": 100
+    },
+    "corrections": {
+      "additionalProperties": {
+        "$ref": "#/$defs/PendingCorrection"
+      },
+      "type": "object",
+      "maxProperties": 100
+    }
+  },
+  "required": [
+    "format",
+    "schemaVersion",
+    "projectId",
+    "createdAt",
+    "updatedAt",
+    "name",
+    "draft",
+    "brief",
+    "initial",
+    "addedOriginals",
+    "identities",
+    "nextNumber",
+    "resolvedGaps",
+    "notes",
+    "corrections"
+  ],
+  "type": "object",
+  "additionalProperties": false
+}
