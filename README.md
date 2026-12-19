@@ -52,18 +52,37 @@ tests/
 requirements-runtime.txt        # Minimal backend deployment dependencies
 requirements-train.txt          # Training, plotting & notebook dependencies
 requirements-dev.txt            # Testing dependencies (pytest, httpx)
-requirements.txt                # Combined dev environment
+requirements.txt                # Runtime entry for hosting
+requirements-full.txt           # Combined dev environment
 ```
 
 ## Setup
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-full.txt
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-For deployment of the FastAPI backend only, install `requirements-runtime.txt`.
+Use a 64-bit Python 3.13 interpreter (verified locally on 3.13.17). For inference alone install `requirements-runtime.txt`. The root `requirements.txt` includes only this file. Run `python -m pip check` inside the active environment. The dataset and trained pipeline are tracked. No download, training or notebook run is required after cloning.
+
+On Linux or macOS, start at the repository root with Python 3.13, Node 24 and npm 11 installed.
+
+```sh
+python3.13 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-full.txt
+python -m pip check
+npm --prefix frontend ci
+python -B scripts/test_offline.py
+python -m uvicorn briefready.api.app:create_app --factory --app-dir src --host 127.0.0.1 --port 8000
+```
+
+In another terminal run `npm --prefix frontend run dev`. The Chrome scripts currently use Windows virtual environment paths. Linux installation remains to be verified.
+
+## Hosted demo
+
+See [the private demo runbook](HOSTING.md) for GitHub, Vercel Hobby, shared quotas, the Render fallback and pending Linux checks. Hosted deployments use the offline entry point in `api/backend.py`. Local live mode is separate.
 
 ## Start the FastAPI Backend Locally
 
@@ -86,7 +105,7 @@ Set-Location frontend
 npm.cmd run dev
 ```
 
-Open [BriefReady](http://127.0.0.1:5173). The client uses `http://127.0.0.1:8000` by default. Set the public `VITE_API_BASE_URL` before starting Vite or building for a different API origin. Ensure the server allows the frontend origin. Never put credentials in Vite variables.
+Open [BriefReady](http://127.0.0.1:5173). The client uses `http://127.0.0.1:8000` by default. Set the public `VITE_API_BASE_URL` before starting the Vite development server for a different API origin. Production builds always use same-origin paths. Ensure the server allows the frontend origin. Never put credentials in Vite variables.
 
 - `src/main.tsx` coordinates project state, navigation, confirmations and cancellation. `src/api.ts` maps the four existing endpoints. Requests are explicit and submissions are never automatically retried. Cancelling locally may leave work running on the server.
 - `Workspace.tsx`, `Review.tsx` and `Questions.tsx` handle intake, classification and multi-round clarification. Demo suggestions are local rules. A correction changes the effective category. Approval is a separate local decision, cleared when the requirement changes. Project names and approvals are never sent to the API.
@@ -102,6 +121,7 @@ npm.cmd run lint
 npm.cmd run build
 npm.cmd test
 npm.cmd test -- --mock-live
+npm.cmd test -- --hosted
 ```
 
 The smoke test writes five sample-project screens at three viewport sizes to the ignored `frontend/screenshots/` directory. Reviews include approvals. Pending means no human review on this version. Changes to a requirement or its linked questions clear that review. The match rate compares ML to the indicated source only where a suggestion exists.
@@ -155,6 +175,8 @@ The isolated clarification tests construct a prior brief without calling analysi
 ```
 
 The runner removes inherited Google and Gemini settings, disables dotenv and third-party pytest plugin discovery, and blocks external Python socket connections. Windows asyncio needs local socket pairs. Tests use in-process HTTP clients, mocked provider responses and the saved model. No training or live API call is required.
+
+Stage 6 adds four hosted security tests (92 total). The hosted Chrome check requires a current production build and uses an in-process quota stub.
 
 Recovery baseline at `40c7098` passed 52 tests. The corrected suite passed **70 tests** on 64-bit Python 3.13.17, comprising 30 Stage 1, 7 Stage 2 and 33 backend cases. All four endpoints passed offline, including mocked analysis, disagreement review, answers, category corrections and refinement.
 

@@ -67,7 +67,7 @@ class MLClassifierService:
             class_names=meta.get("class_names", CLASS_NAMES),
             best_hyperparameters=meta["best_hyperparameters"],
             tfidf_parameters=meta["tfidf_parameters"],
-            dataset=meta["dataset"],
+            dataset={**meta["dataset"], "processed_csv": "data/processed/promise_plus_clean.csv"},
             methodology=meta["methodology"],
             evaluation_results=meta["evaluation_results"],
             dependency_versions=meta["dependency_versions"],

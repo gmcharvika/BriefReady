@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
@@ -68,9 +69,15 @@ def create_app(
     settings: Settings | None = None,
     classifier: MLClassifierService | None = None,
     gemini_service: GeminiRequirementService | None = None,
+    *, hosted: bool = False,
 ) -> FastAPI:
     """Create and configure the BriefReady FastAPI application."""
-    cfg = settings if settings is not None else load_settings()
+    hosted = hosted or "VERCEL" in os.environ or "RENDER" in os.environ
+    if hosted:
+        cfg = Settings(cors_origins=())
+        gemini_service = None
+    else:
+        cfg = settings if settings is not None else load_settings()
     clf = classifier if classifier is not None else MLClassifierService(
         model_path=cfg.model_path,
         metadata_path=cfg.model_metadata_path,
@@ -90,6 +97,7 @@ def create_app(
         yield
 
     application = FastAPI(
+        openapi_url=None if hosted else "/openapi.json",
         title=cfg.app_name,
         version=cfg.app_version,
         description=(
@@ -107,13 +115,18 @@ def create_app(
     application.state.engine = engine
 
     application.add_middleware(RequestSizeLimit)
-    application.add_middleware(
-        CORSMiddleware,
-        allow_origins=list(cfg.cors_origins),
-        allow_credentials=False,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "Accept"],
-    )
+    if hosted:
+        from .access import demo_access
+
+        application.middleware("http")(demo_access)
+    else:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(cfg.cors_origins),
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["Content-Type", "Accept"],
+        )
 
     @application.exception_handler(GeminiProviderError)
     async def _handle_gemini_error(_request: Request, exc: GeminiProviderError) -> JSONResponse:

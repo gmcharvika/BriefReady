@@ -140,7 +140,12 @@ export function clarification(
     mode: modeOf(b),
   };
 }
-const base = (
+let demoCode = "";
+export function setDemoCode(code: string) {
+  demoCode = code;
+}
+export class AccessRequired extends Error {}
+const base = import.meta.env.PROD ? "" : (
   import.meta.env.VITE_API_BASE_URL ?? "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
 async function request<T>(
@@ -149,16 +154,25 @@ async function request<T>(
   data?: Analyze | Clarify,
 ): Promise<T> {
   const res = await fetch(base + path, {
+    redirect: "error",
+    credentials: "omit",
+    headers: {
+      ...(data ? { "Content-Type": "application/json" } : {}),
+      ...(!base && demoCode ? { Authorization: "Bearer " + demoCode } : {}),
+    },
     signal: AbortSignal.any([signal, AbortSignal.timeout(135000)]),
     ...(data
       ? {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(data),
         }
       : {}),
   });
   const body = await res.json().catch(() => null);
+  if (!base && res.status === 401 && body?.error_code === "DEMO_ACCESS_REQUIRED") {
+    demoCode = "";
+    throw new AccessRequired("Enter a valid demo code.");
+  }
   if (!res.ok || !body)
     throw Error(
       body?.message ||

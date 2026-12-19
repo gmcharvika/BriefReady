@@ -39,3 +39,9 @@ This repository tracks the original, unmodified **Promise+** dataset file (`data
 - **No modifications have been made** to `data/raw/Promise+.arff`.
 - The file retains its original UTF-8 encoding, CRLF line endings, header comments (`%University={...}`, `%Industry={...}`), 969 rows missing the comma separator before the class label, 316 lines containing non-ASCII Unicode characters, and 37 rows containing legacy backslash sequences (`\91`–`\96`).
 - See [`reports/dataset_audit.md`](../reports/dataset_audit.md) for the complete read-only integrity check and documented discrepancy against Table 2 of the SBES 2024 paper.
+
+## BriefReady derivatives
+
+BriefReady parsed 3,677 records from the cited release. The cleaned CSV preserves the original requirement text. Case folding and whitespace normalization were used only for comparisons. The earliest occurrence was kept for equal labels (109 repeated rows removed). All eight rows in four conflicting groups were excluded. The result contains 3,560 records across 88 projects. Exclusion logs, project assignments, predictions, figures and evaluations are BriefReady work based on that release. The authors of Promise+ have not endorsed these results.
+
+Keep this credit, the source and license links and a description of changes with redistributed data or excerpts. The original and derived CSVs use explicit CRLF checkout rules for reproducible file checksums. Raw Git blobs may use LF. Use a Git checkout for byte comparisons.

@@ -1,4 +1,1 @@
-# BriefReady full Stage 2 development environment
-# For future backend deployment, install only: requirements-runtime.txt
--r requirements-train.txt
--r requirements-dev.txt
+-r requirements-runtime.txt

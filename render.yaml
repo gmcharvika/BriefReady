@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: briefready
+    runtime: docker
+    plan: free
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DEMO_ACCESS_SHA256
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false

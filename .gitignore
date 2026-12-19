@@ -49,3 +49,8 @@ desktop.ini
 *.log
 
 /frontend/screenshots/
+.vercel/
+.render/
+.envrc
+.npmrc
+*.tsbuildinfo

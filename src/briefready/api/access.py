@@ -1,0 +1,89 @@
+"""Private demo API. Only static assets may bypass authentication."""
+import hashlib
+import hmac
+import os
+import re
+
+import requests
+from fastapi import Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+
+from ..schemas import ErrorResponse
+
+# One atomic decision across workers. Windows start with the first accepted call.
+QUOTA = """
+for i,key in ipairs(KEYS) do
+  if tonumber(redis.call('GET',key) or '0') >= tonumber(ARGV[i]) then
+    return 0
+  end
+end
+for i,key in ipairs(KEYS) do
+  if redis.call('INCR',key) == 1 then
+    redis.call('EXPIRE',key,tonumber(ARGV[i+3]))
+  end
+end
+return 1
+"""
+
+
+def reserve(identity: str) -> bool:
+    url = os.getenv("UPSTASH_REDIS_REST_URL", "").rstrip("/")
+    token = os.getenv("UPSTASH_REDIS_REST_TOKEN", "")
+    if not re.fullmatch(r"https://[a-z0-9-]+[.]upstash[.]io", url) or not token:
+        raise ValueError("Quota service unavailable")
+    command = [
+        "EVAL", QUOTA, "3", "{briefready}:user:" + identity,
+        "{briefready}:minute", "{briefready}:day",
+        "20", "60", "500", "60", "60", "86400",
+    ]
+    with requests.Session() as session:
+        session.trust_env = False
+        response = session.post(
+            url, json=command, headers={"Authorization": "Bearer " + token},
+            timeout=(2, 3), allow_redirects=False,
+        )
+        if response.status_code != 200:
+            raise ValueError("Quota service unavailable")
+        result = response.json()
+        if type(result) is not dict or "error" in result or type(result.get("result")) is not int:
+            raise ValueError("Invalid quota decision")
+        if result["result"] not in (0, 1):
+            raise ValueError("Invalid quota decision")
+        return result["result"] == 1
+
+
+def deny(status, code, message):
+    error = ErrorResponse(error_code=code, message=message, retryable=status in (429, 503),
+                          ml_only_available=False, details={})
+    return JSONResponse(error.model_dump(), status_code=status, headers={"Cache-Control": "no-store"})
+
+
+async def demo_access(request: Request, call_next):
+    path = request.scope["path"]
+    if path in ("/", "/mark.svg", "/favicon.ico") or path.startswith("/assets/"):
+        return await call_next(request)
+    digests = os.getenv("DEMO_ACCESS_SHA256", "").split(",")
+    if not all(re.fullmatch("[a-f0-9]{64}", d) for d in digests):
+        return deny(503, "DEMO_UNAVAILABLE", "Demo access is unavailable.")
+    match = re.fullmatch(r"Bearer ([A-Za-z0-9_-]{43})", request.headers.get("authorization", ""))
+    digest = hashlib.sha256(match[1].encode()).hexdigest() if match else ""
+    if not any(hmac.compare_digest(digest, d) for d in digests):
+        return deny(401, "DEMO_ACCESS_REQUIRED", "Enter a valid demo code.")
+    if request.headers.get("sec-fetch-site") == "cross-site":
+        return deny(403, "ORIGIN_DENIED", "Use the demo site directly.")
+    if request.method == "POST":
+        if request.headers.get("content-type", "").split(";")[0].lower() != "application/json":
+            return deny(415, "JSON_REQUIRED", "Send JSON only.")
+        length = request.headers.get("content-length", "0")
+        if not re.fullmatch("[0-9]{1,8}", length) or int(length) > 512 * 1024:
+            return deny(413, "INPUT_TOO_LARGE", "Request exceeds 512 KiB.")
+    try:
+        allowed = await run_in_threadpool(reserve, hashlib.sha256(digest.encode()).hexdigest())
+    except (requests.RequestException, ValueError, OSError):
+        return deny(503, "DEMO_UNAVAILABLE", "Demo quota check unavailable.")
+    if not allowed:
+        return deny(429, "DEMO_LIMIT", "Demo quota reached. Please try later.")
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response

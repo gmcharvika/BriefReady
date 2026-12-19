@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 const env = { ...process.env, PYTHON_DOTENV_DISABLED: "1" };
+const hosted = process.argv.includes("--hosted");
 const mockLive = process.argv.includes("--mock-live");
 for (const key of Object.keys(env))
   if (/^(GOOGLE|GEMINI|VERTEX|CLOUDSDK)_/i.test(key)) delete env[key];
@@ -21,7 +22,15 @@ sys.addaudithook(offline_guard)
 from briefready.api.app import create_app
 from briefready.config import Settings
 from stage5f_fixture import mock_app
-app=mock_app() if sys.argv[1]=="mock" else create_app(Settings(cors_origins=('http://127.0.0.1:18752',)))
+if sys.argv[1]=="hosted":
+    import os,hashlib
+    sys.path.insert(0,"..")
+    os.environ.update(SERVE_FRONTEND="1", DEMO_ACCESS_SHA256=hashlib.sha256(b"x"*43).hexdigest())
+    from briefready.api import access
+    access.reserve=lambda identity: True
+    from api.backend import app
+else:
+    app=mock_app() if sys.argv[1]=="mock" else create_app(Settings(cors_origins=('http://127.0.0.1:18752',)))
 server=uvicorn.Server(uvicorn.Config(app,host="127.0.0.1",port=18751,log_level="warning"))
 def shutdown():
     sys.stdin.readline()
@@ -29,7 +38,7 @@ def shutdown():
 threading.Thread(target=shutdown,daemon=True).start()
 server.run()
 `,
-    mockLive ? "mock" : "offline",
+    hosted ? "hosted" : mockLive ? "mock" : "offline",
   ],
   { env, stdio: ["pipe", "inherit", "inherit"] },
 );
@@ -40,11 +49,28 @@ async function checkBrowser() {
     if (backend.exitCode !== null) throw Error("API startup failed");
     if (
       await fetch(api + "/health")
-        .then((r) => r.ok)
+        .then((r) => hosted ? r.status === 401 : r.ok)
         .catch(() => false)
     )
       break;
     await sleep(250);
+  }
+  if (hosted) {
+    browser = await chromium.launch({ channel: "chrome", headless: true });
+    const page = await browser.newPage();
+    await page.route("**/*", route =>
+      new URL(route.request().url()).origin === api ? route.continue() : route.abort());
+    await page.goto(api);
+    for (const code of ["wrong", "x".repeat(43)]) {
+      await page.getByLabel("Demo code").fill(code);
+      await page.getByRole("button", {name: "Open workspace"}).click();
+      if (code === "wrong") await page.getByText("Check your code", {exact:false}).waitFor();
+    }
+    await page.getByText("API connected", {exact:false}).first().waitFor();
+    await page.reload();
+    await page.getByLabel("Demo code").waitFor();
+    console.log("PASS: production same-origin access challenge, rejection, unlock and reload");
+    return;
   }
   assert.equal(
     (await (await fetch(api + "/health")).json()).live_gemini_enabled,

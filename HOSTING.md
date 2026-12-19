@@ -1,0 +1,64 @@
+# BriefReady private demo runbook
+
+Configuration only. These steps create remote resources and require separate owner authorization. Use synthetic projects. The static site, including Model Lab evaluation data, is public to anyone who can reach the site. The API requires a personal bearer code. This provides revocable invitations without user accounts. Anyone with a copy of a code shares its rights and quota.
+
+## Prepare the private repository
+
+1. In GitHub select **New repository** under the Vercel owner's personal account. Choose **BriefReady**, **Private** and leave initial files unchecked. Confirm that the owner's Git author email is verified on GitHub. Keep the existing history.
+2. From the project root, check that the worktree is clean and that the last command below prints nothing. Review tracked academic artifacts for local path metadata before inviting teammates. The public model response uses a relative path. The original records in the private repository are unchanged.
+
+   ```powershell
+   git status --short
+   git check-ignore .env .vercel/project.json
+   git ls-files .env
+   ```
+
+3. Only after push approval, replace OWNER and use Git Credential Manager or SSH. Never put credentials in a remote URL.
+
+   ```powershell
+   git remote add origin https://github.com/OWNER/BriefReady.git
+   git push -u origin main
+   ```
+
+4. Invite trusted teammates through **Settings > Collaborators**. Work on individual branches and open pull requests to main. Review changes including build scripts, dependency locks, model binaries and deployment settings. Run the README checks before merging. The owner should create the merge commit on main using their linked identity. [Vercel Hobby](https://vercel.com/docs/git) requires the Hobby owner's commit and excludes private organization repositories. Keep production secrets out of previews.
+
+## Prepare invitations and shared quotas
+
+1. Use a password manager to generate an independent **43-character random alphanumeric** code for each person. Keep codes in the manager and share privately. Run the following locally in an interactive terminal once per code. The input is hidden. Only the SHA-256 digest is printed.
+
+   ```powershell
+   .\.venv\Scripts\python.exe -c "import getpass,hashlib,re; c=getpass.getpass('Demo code '); assert re.fullmatch('[A-Za-z0-9_-]{43}',c); print(hashlib.sha256(c.encode()).hexdigest())"
+   ```
+
+2. In Upstash create one dedicated regional [Free Redis database](https://upstash.com/pricing/redis) near the function region. Leave automatic upgrades and eviction disabled. Use the HTTPS REST URL and standard write token from its REST panel. Stop if a paid plan is required. Keep the database private and separate from other projects.
+3. Set only these server variables in Production. Never prefix them with VITE or put them in the repository.
+
+   | Variable | Value |
+   | --- | --- |
+   | `DEMO_ACCESS_SHA256` | Lowercase digests joined by commas without spaces |
+   | `UPSTASH_REDIS_REST_URL` | Dedicated https://HOST.upstash.io endpoint |
+   | `UPSTASH_REDIS_REST_TOKEN` | Private REST write token |
+
+   Remove a digest and redeploy to revoke it. Protect or delete old deployment URLs too. For an urgent shutdown disable the deployment or revoke the Redis token. Never add Google credentials, live flags or an API base override. Keep Vercel's automatic system variables enabled.
+
+The hosted entry point skips dotenv, forces offline settings, disables API docs and CORS, checks the model digest before loading and limits numerical library threads. The browser keeps the code in memory until refresh and refuses redirects. Use HTTPS only. Do not log authorization headers, payloads or environment values.
+
+Unauthenticated requests fail before Redis. Every authenticated API call, including the two startup reads, uses one [Redis REST](https://upstash.com/docs/redis/features/restapi) Lua decision. The shared limits are 20 per code per minute, 60 total per minute and 500 total per 24 hours. Windows start at the first accepted request. Redis receives a pseudonymous identifier and counters only. Rejections return 429. Missing configuration or quota service failure returns 503. Denied traffic can still consume infrastructure and Redis commands. Monitor both free allowances. No automatic paid fallback is configured.
+
+## Vercel Hobby
+
+1. Use a personal Hobby account for this noncommercial demo. Connect the owning GitHub identity and grant the GitHub app access only to BriefReady. Choose **Add New > Project**, import BriefReady, use **Other**, root **./**, production branch **main** and Node **24.x**. Leave build and output overrides off. Leave install at default.
+2. The checked-in `vercel.json` runs `npm --prefix frontend ci && npm --prefix frontend run build` and publishes `frontend/dist`. The build imports `reports/model_evaluation.json` before API packaging. The [Python function](https://vercel.com/docs/functions/runtimes/python) uses Python 3.13, runtime pins, source and both model files. Rewrites send /health and /api/* to the same function. Do not set SERVE_FRONTEND on Vercel.
+3. For a locked first deployment leave the three variables unset. Only deploy after authorization. Open **Firewall > Rules** and create one [fixed-window rate limit](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting) matching path starting with `/api` OR equal to `/health`. Count by source IP, 60 requests per 60 seconds, deny excess requests. Publish the rule before adding the three Production variables in **Settings > Environment Variables** and redeploying the reviewed commit. Do not expose a preview with production credentials.
+4. Run the acceptance checks below before sharing a URL. Pause the project if any security check fails.
+
+## Render fallback
+
+Use only if necessary and separately authorized. In Render choose **New > Blueprint**, connect the private repository and select `render.yaml` on main. Confirm one **Free** Docker web service, automatic deployment off and no paid resources. Supply the same three variables when prompted. The multi-stage image serves the React build and API from one origin with one Uvicorn worker. Leave the HTTP health-check field blank for TCP checks because /health requires authorization. Use the same Redis database for shared quotas during any transition. Disable unused deployments. [Free services](https://render.com/docs/free) can sleep and have cold starts. Review edge abuse protection separately before sharing.
+
+## Acceptance checks still pending
+
+- On clean Linux verify Python 3.13 wheel resolution, runtime-only imports, native libraries, function bundle size, packaged model checksum and load, cold-start latency, peak memory under concurrent requests and free allowances. Build the Render image separately if needed.
+- Verify HTTPS, rewrites preserving the original ASGI path, no cached API responses, no public docs or model files, and 401 without an invitation on all four routes. Check direct function URLs too. Verify both live POST modes return 403 using a mock transport with outbound Gemini traffic blocked.
+- Verify the real Redis script across instances, expiration, 429 limits and failure-closed behavior on a separate test configuration. Confirm edge throttling, header redaction, old deployment restrictions and code revocation.
+- With synthetic input confirm offline health, Model Lab metrics, analysis, clarification, correction, export of unresolved items, print and reload. Use the README offline tests for local regression coverage. Local mocks do not establish platform behavior.

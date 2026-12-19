@@ -1,0 +1,15 @@
+**
+!requirements-runtime.txt
+!src/briefready/**
+!api/backend.py
+!models/*.joblib
+!models/model_metadata.json
+!reports/model_evaluation.json
+!frontend/package*.json
+!frontend/index.html
+!frontend/vite.config.js
+!frontend/tsconfig*.json
+!frontend/src/**
+!frontend/public/**
+**/__pycache__
+**/.env*

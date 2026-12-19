@@ -1,0 +1,4 @@
+data/raw/Promise+.arff text eol=crlf
+data/processed/*.csv text eol=crlf
+*.joblib binary
+*.png binary

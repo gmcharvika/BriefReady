@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import {
   api,
+  AccessRequired,
+  setDemoCode,
   clarification,
   modes,
   modeOf,
@@ -42,6 +44,7 @@ const pages = [
 ];
 const icons = [House, ListChecks, MessagesSquare, FileText, FlaskConical];
 function App() {
+  const [locked, lock] = useState(false);
   const [prompt, ask] = useState<{ message: string; proceed: () => void }>();
   const [page, P] = useState(0),
     [menu, M] = useState(false);
@@ -83,9 +86,11 @@ function App() {
           if (!h.model_loaded) E("Model unavailable.");
         }
       })
-      .catch(() => {
-        if (!c.signal.aborted)
-          E("Cannot connect to BriefReady. Check the local API server.");
+      .catch((err) => {
+        if (c.signal.aborted) return;
+        if (err instanceof AccessRequired) lock(true);
+        else E(import.meta.env.PROD && err instanceof Error && !(err instanceof TypeError)
+          ? err.message : "Cannot connect to BriefReady. Check the API server.");
       });
     return () => c.abort();
   }, [attempt]);
@@ -191,6 +196,7 @@ function App() {
       }
       B(result);
     } catch (e) {
+      if (e instanceof AccessRequired) lock(true);
       E(
         c.signal.aborted
           ? "Request cancelled locally. Server work may continue."
@@ -390,6 +396,28 @@ function App() {
             (model ? <Lab model={model} /> : <p>Model metadata required.</p>)}
         </div>
       </main>
+      {locked && (
+        <dialog
+          aria-labelledby="demo-title"
+          ref={(el) => { if (el && !el.open) el.showModal(); }}
+          onCancel={(e) => e.preventDefault()}
+        >
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            setDemoCode(String(new FormData(e.currentTarget).get("code")).trim());
+            lock(false);
+            E("");
+            R(attempt + 1);
+          }}>
+            <h2 id="demo-title">BriefReady private demo</h2>
+            {attempt > 0 && <p role="alert">Check your code and try again.</p>}
+            <label>Demo code
+              <input name="code" type="password" required autoComplete="off" maxLength={43} />
+            </label>
+            <button className="primary" type="submit">Open workspace</button>
+          </form>
+        </dialog>
+      )}
       {prompt && (
         <dialog
           aria-labelledby="confirm-title"
