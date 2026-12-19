@@ -2,11 +2,15 @@
 
 Converts unstructured software project descriptions into structured, reviewable 12-class software requirements by combining **Gemini structured extraction** with an **independent Promise+ ML classifier** inside a modular FastAPI backend.
 
-> **Scope:** Stages 1 (dataset audit), 2 (ML training/evaluation), 3A (Gemini API verification), and 3B (FastAPI backend & hybrid engine) are complete. React frontend (Stage 4) is not yet implemented.
+> **Scope:** Stages 1 (dataset audit), 2 (ML training/evaluation), 3A (Gemini API verification), and 3B (FastAPI backend & hybrid engine) are complete. Stage 4 adds the Atelier React workspace. Verified locally in offline modes only.
 
 ## Repository Layout
 
 ```text
+frontend/                       # React, TypeScript & Vite workspace
+  src/                          # Typed API client, pages and Atelier styles
+  public/                       # Original BriefReady mark and folio illustration
+  smoke.mjs                     # Offline integration test with installed Chrome
 data/
   ATTRIBUTION.md                # CC BY 4.0 attribution & checksums for Promise+
   raw/Promise+.arff             # Unmodified raw dataset (Zenodo record 12805484)
@@ -72,6 +76,34 @@ Run from the repository root using the existing Python 3.13 virtual environment.
 Interactive documentation
 - Swagger UI: `http://127.0.0.1:8000/docs`
 - ReDoc: `http://127.0.0.1:8000/redoc`
+
+## Start the Atelier frontend
+
+Leave the backend running. From the repository root in a second PowerShell terminal, use Node.js 24 and npm 11. Run `npm.cmd ci` inside `frontend` on a fresh checkout before the first start.
+
+```powershell
+Set-Location frontend
+npm.cmd run dev
+```
+
+Open [BriefReady](http://127.0.0.1:5173). The client uses `http://127.0.0.1:8000` by default. Set the public `VITE_API_BASE_URL` before starting Vite or building for a different API origin. Ensure the server allows the frontend origin. Never put credentials in Vite variables.
+
+- `src/main.tsx` coordinates project state, navigation, confirmations and cancellation. `src/api.ts` maps the four existing endpoints. Requests are explicit and submissions are never automatically retried. Cancelling locally may leave work running on the server.
+- `Workspace.tsx`, `Review.tsx` and `Questions.tsx` handle intake, classification and multi-round clarification. Demo suggestions are local rules. A correction changes the effective category. Approval is a separate local decision, cleared when the requirement changes. Project names and approvals are never sent to the API.
+- `Document.tsx` exports the last submitted brief, including unresolved items, independently of review filters. JSON wraps the original response with `projectName` and `sessionApprovals`. Save before refreshing or closing the tab. There is no server-side project storage, approval record or JSON import. Browser printing supports Save as PDF.
+- `Lab.tsx` combines model metadata with the repository evaluation report bundled at build time. Rebuild when evaluation artifacts change.
+
+### Frontend checks
+
+Run inside `frontend` with ports 5173 and 18751 free. The Windows smoke test uses the existing Python environment and installed Chrome through playwright-core. It starts isolated loopback servers with keyless settings, uses the saved classifier, and shuts the servers down afterwards.
+
+```powershell
+npm.cmd run lint
+npm.cmd run build
+npm.cmd test
+```
+
+Stage 4 passed ESLint, TypeScript, the Vite production build, the 70 backend tests and the Chrome smoke test. Browser checks include offline analysis, ML-only mode, correction, approval, filtering, answer revisions, unresolved exports, print rendering, errors, cancellation, keyboard navigation and mobile/tablet overflow checks. Live AI and public deployment remain unverified.
 
 ## API Endpoints
 
