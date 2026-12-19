@@ -48,13 +48,20 @@ class Settings:
     max_input_chars: int = 12000
     max_clarify_answers: int = 50
     max_corrections: int = 100
-    demo_mode: bool = False
+    live_gemini_enabled: bool = False
+    demo_mode: bool = True
     cors_origins: tuple[str, ...] = (
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     )
     model_path: Path = PROJECT_ROOT / "models" / "briefready_pipeline.joblib"
     model_metadata_path: Path = PROJECT_ROOT / "models" / "model_metadata.json"
+
+    def __post_init__(self) -> None:
+        if not 1 <= self.gemini_max_output_tokens <= 8192:
+            raise ValueError("GEMINI_MAX_OUTPUT_TOKENS must be between 1 and 8192.")
+        if not 0 < self.gemini_timeout_seconds <= 120:
+            raise ValueError("GEMINI_TIMEOUT_SECONDS must be positive and at most 120.")
 
     @property
     def gemini_configured(self) -> bool:
@@ -83,7 +90,8 @@ def load_settings(env_path: Path | None = None) -> Settings:
         max_input_chars=int(os.getenv("MAX_INPUT_CHARS", "12000")),
         max_clarify_answers=int(os.getenv("MAX_CLARIFY_ANSWERS", "50")),
         max_corrections=int(os.getenv("MAX_CORRECTIONS", "100")),
-        demo_mode=_parse_bool(os.getenv("DEMO_MODE"), default=False),
+        live_gemini_enabled=_parse_bool(os.getenv("LIVE_GEMINI_ENABLED")),
+        demo_mode=_parse_bool(os.getenv("DEMO_MODE"), default=True),
         cors_origins=_parse_origins(os.getenv("CORS_ORIGINS")),
         model_path=_resolve_repo_path(
             os.getenv("MODEL_PATH"),

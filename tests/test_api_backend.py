@@ -56,6 +56,7 @@ def _make_settings(**overrides: Any) -> Settings:
         "max_clarify_answers": 10,
         "max_corrections": 20,
         "demo_mode": False,
+        "live_gemini_enabled": True,
         "cors_origins": ("http://localhost:5173",),
     }
     defaults.update(overrides)
@@ -464,3 +465,168 @@ class TestClarificationWorkflow:
         assert updated["unresolved_questions_count"] >= 2
         assert len(updated["confirmed_answers"]) == 1
         assert len(updated["user_corrections"]) == 1
+
+
+DESCRIPTION = "The portal must be fast and secure."
+
+
+def _round_trip(brief):
+    return {
+        "brief_id": brief["brief_id"],
+        "project_description": brief["original_description"],
+        "requirements": brief["requirements"],
+        "gaps": brief["gaps"],
+        "clarification_questions": brief["clarification_questions"],
+        "confirmed_answers_history": brief["confirmed_answers"],
+        "mode": "demo",
+    }
+
+
+def test_default_server_is_offline_and_loads_saved_pipeline():
+    with TestClient(create_app(Settings())) as client:
+        health = client.get("/health").json()
+        assert health["model_loaded"] and not health["live_gemini_enabled"]
+        assert len(client.get("/api/model-info").json()["class_labels"]) == 12
+        brief = client.post("/api/analyze", json={"project_description": DESCRIPTION}).json()
+        assert brief["mode"] == "offline_demo"
+        assert brief["requirements"][0]["gemini_suggested_category"] is None
+        assert brief["requirements"][0]["demo_suggested_category"]
+        assert client.post("/api/clarify", json=_round_trip(brief)).status_code == 200
+
+
+def test_live_blocked_even_with_key_and_client(shared_classifier):
+    client, fake = _make_client(shared_classifier, lambda **kw: None, live_gemini_enabled=False)
+    base = {"project_description": DESCRIPTION}
+    brief = client.post("/api/analyze", json=base).json()
+    assert brief["mode"] == "offline_demo"
+    for path, payload in [("analyze", base), ("clarify", _round_trip(brief))]:
+        result = client.post("/api/" + path, json={**payload, "mode": "live", "live_gemini_enabled": True})
+        assert result.status_code == 403
+        assert result.json()["error_code"] == "LIVE_GEMINI_DISABLED"
+    assert client.post("/api/analyze", json={**base, "mode": "ml_only"}).status_code == 200
+    assert fake.models.calls == []
+
+
+def test_long_sentence_and_request_limits(shared_classifier):
+    client, _ = _make_client(shared_classifier, max_input_chars=12000)
+    text = "x" * 12000
+    brief = client.post("/api/analyze", json={"project_description": text, "mode": "demo"}).json()
+    assert brief["original_description"] == text
+    assert "".join(r["text"] for r in brief["requirements"]) == text
+    assert client.post("/api/clarify", json=_round_trip(brief)).status_code == 200
+    assert client.post("/api/analyze", json={"project_description": "x" * 530000}).status_code == 413
+    assert client.post("/api/analyze", json={
+        "project_description": "Send mail. " * 101, "mode": "demo"
+    }).status_code == 413
+    with pytest.raises(ValueError):
+        Settings(gemini_max_output_tokens=8193)
+
+
+@pytest.mark.parametrize("case", ["duplicate", "answer", "correction", "history", "count", "text"])
+def test_invalid_clarification_state(shared_classifier, case):
+    client, _ = _make_client(shared_classifier)
+    payload = _round_trip(client.post("/api/analyze", json={
+        "project_description": DESCRIPTION, "mode": "demo"
+    }).json())
+    if case == "duplicate":
+        payload["requirements"] *= 2
+    elif case in ("answer", "history"):
+        key = "answers" if case == "answer" else "confirmed_answers_history"
+        payload[key] = [{"question_id": "unknown", "answer": "yes"}]
+    elif case == "correction":
+        payload["corrections"] = [{"requirement_id": "unknown", "corrected_category": "F"}]
+    elif case == "count":
+        payload["clarification_questions"] *= 101
+    else:
+        payload["requirements"][0]["text"] = "X" * 1001
+    assert client.post("/api/clarify", json=payload).status_code == 422
+
+
+def test_multi_round_history_and_override(shared_classifier):
+    client, _ = _make_client(shared_classifier)
+    brief = client.post("/api/analyze", json={"project_description": DESCRIPTION, "mode": "demo"}).json()
+    initial = brief["requirements"][0]
+    for index, (qid, answer) in enumerate([("Q-001", "2 seconds"), ("Q-001", "1 second"), ("Q-002", "MFA")]):
+        payload = _round_trip(brief)
+        payload["answers"] = [{"question_id": qid, "answer": answer}]
+        if index == 0:
+            payload["corrections"] = [{"requirement_id": initial["id"], "corrected_category": "SE"}]
+        brief = client.post("/api/clarify", json=payload).json()
+        assert brief["original_description"] == DESCRIPTION
+        assert brief["requirements"][0]["effective_category"] == "SE"
+        assert brief["requirements"][0]["ml_prediction"] == initial["ml_prediction"]
+        if index < 2:
+            assert brief["requirements"][0]["status"] == "needs_clarification"
+    assert brief["unresolved_questions_count"] == 0
+    assert [a["answer"] for a in brief["confirmed_answers"]] == ["2 seconds", "1 second", "MFA"]
+    assert brief["clarification_questions"][0]["user_answer"] == "1 second"
+
+
+@pytest.mark.parametrize("case", ["empty", "duplicate", "dangling", "blank", "refine", "exception"])
+def test_bad_provider_responses(shared_classifier, case):
+    def handler(**kwargs):
+        if case == "exception":
+            raise RuntimeError("private diagnostic " + FAKE_SECRET)
+        item = {"id": "R1", "text": DESCRIPTION, "source_excerpt": DESCRIPTION, "suggested_category": "F"}
+        data = {"requirements": [item]}
+        if case == "duplicate":
+            data["requirements"].append(item)
+        elif case == "dangling":
+            data["clarification_questions"] = [{"id": "Q1", "question": "Why?", "related_requirement_ids": ["R2"]}]
+        elif case == "blank":
+            item["text"] = "   "
+        else:
+            data = {}
+        return SimpleNamespace(text=json.dumps(data))
+
+    client, fake = _make_client(shared_classifier, handler)
+    payload = {"project_description": DESCRIPTION}
+    path = "/api/analyze"
+    if case == "refine":
+        brief = client.post(path, json={**payload, "mode": "demo"}).json()
+        payload = _round_trip(brief)
+        path = "/api/clarify"
+    response = client.post(path, json={**payload, "mode": "live"})
+    assert response.status_code == 502
+    assert "private diagnostic" not in response.text and FAKE_SECRET not in response.text
+    assert fake.models.calls[0]["config"].max_output_tokens == 2048
+
+
+def test_mocked_analysis_through_refinement(shared_classifier):
+    text = "The web portal shall load the dashboard page within 2 seconds for 95% of requests."
+    item = {"id": "R1", "text": text, "source_excerpt": text, "suggested_category": "US"}
+    responses = iter([
+        {"requirements": [item], "gaps": [], "clarification_questions": [
+            {"id": "Q1", "question": "Which users?", "related_requirement_ids": ["R1"]}
+        ]},
+        {"updated_requirements": [{**item, "status": "confirmed", "suggested_category": "PE"}],
+         "remaining_gaps": [], "follow_up_questions": []},
+    ])
+    client, fake = _make_client(shared_classifier, lambda **kw: SimpleNamespace(text=json.dumps(next(responses))))
+    first = client.post("/api/analyze", json={"mode": "live", "project_description": text}).json()
+    assert first["requirements"][0]["agreement_status"] == "disagree"
+    payload = _round_trip(first)
+    payload.update(mode="live", answers=[{"question_id": "Q1", "answer": "Registered users"}],
+                   corrections=[{"requirement_id": "R1", "corrected_category": "A"}])
+    result = client.post("/api/clarify", json=payload).json()
+    assert result["original_description"] == text and result["brief_id"] == first["brief_id"]
+    assert result["confirmed_answers"] == payload["answers"]
+    assert result["unresolved_questions_count"] == 0
+    requirement = result["requirements"][0]
+    assert requirement["ml_prediction"]["predicted_label"] == "PE"
+    assert requirement["gemini_suggested_category"] == "PE"
+    assert requirement["effective_category"] == "A"
+    assert len(fake.models.calls) == 2
+
+
+def test_prompt_limit_precedes_provider_call(shared_classifier):
+    client, fake = _make_client(shared_classifier, lambda **kw: None)
+    brief = client.post("/api/analyze", json={"mode": "demo", "project_description": DESCRIPTION}).json()
+    payload = _round_trip(brief)
+    payload["mode"] = "live"
+    payload["requirements"] = [
+        {**brief["requirements"][0], "id": f"REQ-{i:03d}", "text": "x" * 1000}
+        for i in range(1, 71)
+    ]
+    assert client.post("/api/clarify", json=payload).status_code == 413
+    assert not fake.models.calls

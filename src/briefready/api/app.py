@@ -5,7 +5,8 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -43,6 +44,26 @@ def _error_json(
     return JSONResponse(status_code=status_code, content=payload.model_dump())
 
 
+class RequestSizeLimit:
+    """Count actual bytes before JSON parsing, including chunked requests."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        remaining = 512 * 1024
+
+        async def bounded_receive() -> Message:
+            nonlocal remaining
+            message = await receive()
+            remaining -= len(message.get("body", b""))
+            if remaining < 0:
+                raise HTTPException(413, "Request exceeds 512 KiB.")
+            return message
+
+        await self.app(scope, bounded_receive if scope["type"] == "http" else receive, send)
+
+
 def create_app(
     settings: Settings | None = None,
     classifier: MLClassifierService | None = None,
@@ -59,6 +80,7 @@ def create_app(
         classifier=clf,
         gemini=gemini,
         default_demo_mode=cfg.demo_mode,
+        live_enabled=cfg.live_gemini_enabled,
     )
 
     @asynccontextmanager
@@ -84,6 +106,7 @@ def create_app(
     application.state.gemini_service = gemini
     application.state.engine = engine
 
+    application.add_middleware(RequestSizeLimit)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=list(cfg.cors_origins),
@@ -137,7 +160,8 @@ def create_app(
             model_loaded=clf.is_loaded,
             gemini_configured=gemini.is_configured,
             gemini_model=cfg.gemini_model,
-            demo_mode_default=cfg.demo_mode,
+            demo_mode_default=cfg.demo_mode or not cfg.live_gemini_enabled,
+            live_gemini_enabled=cfg.live_gemini_enabled,
             version=cfg.app_version,
         )
 
@@ -162,6 +186,7 @@ def create_app(
         "/api/analyze",
         response_model=BriefResponse,
         responses={
+            403: {"model": ErrorResponse},
             401: {"model": ErrorResponse},
             413: {"model": ErrorResponse},
             422: {"model": ErrorResponse},
@@ -197,6 +222,7 @@ def create_app(
         "/api/clarify",
         response_model=BriefResponse,
         responses={
+            403: {"model": ErrorResponse},
             401: {"model": ErrorResponse},
             413: {"model": ErrorResponse},
             422: {"model": ErrorResponse},
@@ -240,6 +266,3 @@ def create_app(
         return engine.clarify(payload)
 
     return application
-
-
-app = create_app()

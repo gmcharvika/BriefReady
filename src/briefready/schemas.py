@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 RequirementCategory = Literal[
     "F", "A", "L", "LF", "MN", "O", "PE", "SC", "SE", "US", "FT", "PO"
@@ -20,43 +20,65 @@ RequestMode = Literal["live", "demo", "ml_only"]
 ResponseMode = Literal["live_gemini", "offline_demo", "ml_only"]
 
 
+ItemId = Annotated[str, Field(min_length=1, max_length=32, pattern=r"^\S+$")]
+
+
+def unique_ids(items, field="id") -> set[str]:
+    ids = {getattr(item, field) for item in items}
+    if len(ids) != len(items):
+        raise ValueError(f"Duplicate {field}.")
+    return ids
+
+
+def check_links(requirements, gaps, questions, *, previous_ids=(), historical=False):
+    req_ids = unique_ids(requirements).union(previous_ids)
+    gap_ids = unique_ids(gaps)
+    unique_ids(questions)
+    for item in [*gaps, *questions]:
+        if not req_ids.issuperset(item.related_requirement_ids):
+            raise ValueError("Unknown linked requirement.")
+    # Prior questions can refer to gaps removed in an earlier clarification.
+    if not historical and any(not gap_ids.issuperset(q.related_gap_ids) for q in questions):
+        raise ValueError("Unknown linked gap.")
+
+
 class MLPrediction(BaseModel):
     """Independent prediction produced by the local Stage 2 ML pipeline."""
 
     predicted_label: RequirementCategory
-    predicted_name: str
-    classifier: str
-    probabilities_available: bool = False
-    calibration_note: str
+    predicted_name: str = Field(min_length=1, max_length=100, pattern=r"\S")
+    classifier: str = Field(min_length=1, max_length=100, pattern=r"\S")
+    probabilities_available: Literal[False] = False
+    calibration_note: str = Field(min_length=1, max_length=1000, pattern=r"\S")
 
 
 class GapIssue(BaseModel):
     """Missing info, ambiguity, contradiction, or unspecified constraint."""
 
-    id: str = Field(..., min_length=1, max_length=32)
+    id: ItemId
     kind: GapKind
     severity: GapSeverity
-    description: str = Field(..., min_length=1, max_length=1000)
+    description: str = Field(..., min_length=1, max_length=1000, pattern=r"\S")
     source_excerpt: str = Field(default="", max_length=600)
-    related_requirement_ids: list[str] = Field(default_factory=list)
+    related_requirement_ids: list[ItemId] = Field(default_factory=list, max_length=100)
 
 
 class ClarificationQuestion(BaseModel):
     """Contextual clarification question linked to requirements or gaps."""
 
-    id: str = Field(..., min_length=1, max_length=32)
-    question: str = Field(..., min_length=1, max_length=600)
+    id: ItemId
+    question: str = Field(..., min_length=1, max_length=600, pattern=r"\S")
     reason: str = Field(default="", max_length=600)
-    related_requirement_ids: list[str] = Field(default_factory=list)
-    related_gap_ids: list[str] = Field(default_factory=list)
+    related_requirement_ids: list[ItemId] = Field(default_factory=list, max_length=100)
+    related_gap_ids: list[ItemId] = Field(default_factory=list, max_length=100)
     status: QuestionStatus = "open"
-    user_answer: str | None = None
+    user_answer: str | None = Field(default=None, min_length=1, max_length=2000, pattern=r"\S")
 
 
 class ConfirmedAnswer(BaseModel):
     """Explicit user answer attached to a clarification question."""
 
-    question_id: str = Field(..., min_length=1, max_length=32)
+    question_id: ItemId
     answer: str = Field(..., min_length=1, max_length=2000)
 
     @field_validator("answer")
@@ -71,7 +93,7 @@ class ConfirmedAnswer(BaseModel):
 class CategoryCorrection(BaseModel):
     """Explicit user override for a requirement's category."""
 
-    requirement_id: str = Field(..., min_length=1, max_length=32)
+    requirement_id: ItemId
     corrected_category: RequirementCategory
     reason: str | None = Field(default=None, max_length=500)
 
@@ -84,9 +106,9 @@ class GeminiExtractedRequirement(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    id: str = Field(..., min_length=1, max_length=32)
-    text: str = Field(..., min_length=1, max_length=1000)
-    source_excerpt: str = Field(..., min_length=1, max_length=600)
+    id: ItemId
+    text: str = Field(..., min_length=1, max_length=1000, pattern=r"\S")
+    source_excerpt: str = Field(..., min_length=1, max_length=600, pattern=r"\S")
     suggested_category: RequirementCategory
     extraction_rationale: str = Field(default="", max_length=500)
     status: RequirementStatus = "tentative"
@@ -95,22 +117,22 @@ class GeminiExtractedRequirement(BaseModel):
 class GeminiGapItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str = Field(..., min_length=1, max_length=32)
+    id: ItemId
     kind: GapKind
     severity: GapSeverity
-    description: str = Field(..., min_length=1, max_length=1000)
+    description: str = Field(..., min_length=1, max_length=1000, pattern=r"\S")
     source_excerpt: str = Field(default="", max_length=600)
-    related_requirement_ids: list[str] = Field(default_factory=list)
+    related_requirement_ids: list[ItemId] = Field(default_factory=list, max_length=100)
 
 
 class GeminiQuestionItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str = Field(..., min_length=1, max_length=32)
-    question: str = Field(..., min_length=1, max_length=600)
+    id: ItemId
+    question: str = Field(..., min_length=1, max_length=600, pattern=r"\S")
     reason: str = Field(default="", max_length=600)
-    related_requirement_ids: list[str] = Field(default_factory=list)
-    related_gap_ids: list[str] = Field(default_factory=list)
+    related_requirement_ids: list[ItemId] = Field(default_factory=list, max_length=100)
+    related_gap_ids: list[ItemId] = Field(default_factory=list, max_length=100)
 
 
 class GeminiExtractionPayload(BaseModel):
@@ -118,9 +140,9 @@ class GeminiExtractionPayload(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    requirements: list[GeminiExtractedRequirement] = Field(default_factory=list)
-    gaps: list[GeminiGapItem] = Field(default_factory=list)
-    clarification_questions: list[GeminiQuestionItem] = Field(default_factory=list)
+    requirements: list[GeminiExtractedRequirement] = Field(min_length=1, max_length=100)
+    gaps: list[GeminiGapItem] = Field(default_factory=list, max_length=100)
+    clarification_questions: list[GeminiQuestionItem] = Field(default_factory=list, max_length=100)
 
 
 class GeminiClarifyPayload(BaseModel):
@@ -128,9 +150,9 @@ class GeminiClarifyPayload(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    updated_requirements: list[GeminiExtractedRequirement] = Field(default_factory=list)
-    remaining_gaps: list[GeminiGapItem] = Field(default_factory=list)
-    follow_up_questions: list[GeminiQuestionItem] = Field(default_factory=list)
+    updated_requirements: list[GeminiExtractedRequirement] = Field(min_length=1, max_length=100)
+    remaining_gaps: list[GeminiGapItem] = Field(default_factory=list, max_length=100)
+    follow_up_questions: list[GeminiQuestionItem] = Field(default_factory=list, max_length=100)
 
 
 # --- Public API Request / Response Schemas ---
@@ -139,21 +161,22 @@ class GeminiClarifyPayload(BaseModel):
 class VerifiedRequirement(BaseModel):
     """Hybrid requirement preserving independent ML, Gemini, and user labels."""
 
-    id: str
-    text: str
-    source_excerpt: str
+    id: ItemId
+    text: str = Field(min_length=1, max_length=1000, pattern=r"\S")
+    source_excerpt: str = Field(min_length=1, max_length=600, pattern=r"\S")
     ml_prediction: MLPrediction
+    demo_suggested_category: RequirementCategory | None = None
     gemini_suggested_category: RequirementCategory | None = None
-    gemini_suggested_category_name: str | None = None
+    gemini_suggested_category_name: str | None = Field(default=None, max_length=100)
     user_corrected_category: RequirementCategory | None = None
-    user_correction_reason: str | None = None
+    user_correction_reason: str | None = Field(default=None, max_length=500)
     effective_category: RequirementCategory
-    effective_category_name: str
+    effective_category_name: str = Field(min_length=1, max_length=100, pattern=r"\S")
     agreement_status: AgreementStatus
     needs_review: bool
-    review_reason: str | None = None
+    review_reason: str | None = Field(default=None, max_length=1000)
     status: RequirementStatus = "tentative"
-    extraction_rationale: str = ""
+    extraction_rationale: str = Field(default="", max_length=500)
 
 
 class AnalyzeRequest(BaseModel):
@@ -176,18 +199,36 @@ class AnalyzeRequest(BaseModel):
         return value
 
 
-class ClarifyRequest(BaseModel):
+class ClarifyRequest(AnalyzeRequest):
     """Input payload for POST /api/clarify preserving original state & IDs."""
 
-    brief_id: str | None = Field(default=None, max_length=64)
-    project_description: str = Field(..., min_length=10, max_length=12000)
-    requirements: list[VerifiedRequirement] = Field(..., min_length=1)
-    gaps: list[GapIssue] = Field(default_factory=list)
-    clarification_questions: list[ClarificationQuestion] = Field(default_factory=list)
-    answers: list[ConfirmedAnswer] = Field(default_factory=list)
-    corrections: list[CategoryCorrection] = Field(default_factory=list)
-    confirmed_answers_history: list[ConfirmedAnswer] = Field(default_factory=list)
-    mode: RequestMode | None = None
+    brief_id: str | None = Field(default=None, min_length=1, max_length=64)
+    requirements: list[VerifiedRequirement] = Field(..., min_length=1, max_length=100)
+    gaps: list[GapIssue] = Field(default_factory=list, max_length=100)
+    clarification_questions: list[ClarificationQuestion] = Field(default_factory=list, max_length=100)
+    answers: list[ConfirmedAnswer] = Field(default_factory=list, max_length=100)
+    corrections: list[CategoryCorrection] = Field(default_factory=list, max_length=100)
+    confirmed_answers_history: list[ConfirmedAnswer] = Field(default_factory=list, max_length=100)
+
+    @model_validator(mode="after")
+    def validate_references(self):
+        check_links(self.requirements, self.gaps, self.clarification_questions, historical=True)
+        questions = {q.id for q in self.clarification_questions}
+        requirements = {r.id for r in self.requirements}
+        if not questions.issuperset(unique_ids(self.answers, "question_id")) or any(
+            a.question_id not in questions for a in self.confirmed_answers_history
+        ):
+            raise ValueError("Answer references an unknown question.")
+        recorded = {a.question_id for a in self.confirmed_answers_history}
+        recovered = sum(
+            q.status == "answered" and q.user_answer is not None and q.id not in recorded
+            for q in self.clarification_questions
+        )
+        if len(self.confirmed_answers_history) + recovered + len(self.answers) > 100:
+            raise ValueError("Answer history exceeds 100 entries.")
+        if not requirements.issuperset(unique_ids(self.corrections, "requirement_id")):
+            raise ValueError("Correction references an unknown requirement.")
+        return self
 
 
 class BriefSummary(BaseModel):
@@ -226,6 +267,7 @@ class HealthResponse(BaseModel):
     model_loaded: bool
     gemini_configured: bool
     gemini_model: str
+    live_gemini_enabled: bool
     demo_mode_default: bool
     version: str
 

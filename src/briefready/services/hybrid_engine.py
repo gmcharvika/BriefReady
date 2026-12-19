@@ -21,6 +21,7 @@ from ..schemas import (
 from .classifier import MLClassifierService
 from .gemini_service import (
     GeminiRequirementService,
+    LiveDisabledError,
     extract_offline_demo,
     split_atomic_statements,
 )
@@ -58,15 +59,19 @@ class HybridRequirementsEngine:
         gemini: GeminiRequirementService,
         *,
         default_demo_mode: bool = False,
+        live_enabled: bool = False,
     ) -> None:
+        self._live_enabled = live_enabled
         self._classifier = classifier
         self._gemini = gemini
         self._default_demo_mode = default_demo_mode
 
     def resolve_mode(self, requested: RequestMode | None) -> RequestMode:
+        if requested == "live" and not self._live_enabled:
+            raise LiveDisabledError()
         if requested is not None:
             return requested
-        return "demo" if self._default_demo_mode else "live"
+        return "demo" if self._default_demo_mode or not self._live_enabled else "live"
 
     def _build_verified_requirement(
         self,
@@ -77,6 +82,7 @@ class HybridRequirementsEngine:
         gemini_category: str | None,
         status: str,
         rationale: str,
+        demo_category: str | None = None,
         user_corrected_category: str | None = None,
         user_correction_reason: str | None = None,
     ) -> VerifiedRequirement:
@@ -120,6 +126,7 @@ class HybridRequirementsEngine:
             text=text,
             source_excerpt=source_excerpt,
             ml_prediction=ml_pred,
+            demo_suggested_category=demo_category,
             gemini_suggested_category=gemini_category,  # type: ignore[arg-type]
             gemini_suggested_category_name=gemini_name,
             user_corrected_category=user_corrected_category,  # type: ignore[arg-type]
@@ -195,7 +202,8 @@ class HybridRequirementsEngine:
                     req_id=item.id,
                     text=item.text,
                     source_excerpt=item.source_excerpt,
-                    gemini_category=item.suggested_category,
+                    gemini_category=None if is_simulated else item.suggested_category,
+                    demo_category=item.suggested_category if is_simulated else None,
                     status=item.status,
                     rationale=item.extraction_rationale,
                 )
@@ -234,9 +242,15 @@ class HybridRequirementsEngine:
         answer_map: dict[str, ConfirmedAnswer] = {
             a.question_id: a for a in req.confirmed_answers_history
         }
+        history = list(req.confirmed_answers_history)
+        for question in req.clarification_questions:
+            if question.status == "answered" and question.user_answer and question.id not in answer_map:
+                previous = ConfirmedAnswer(question_id=question.id, answer=question.user_answer)
+                history.append(previous)
+                answer_map[question.id] = previous
         for ans in req.answers:
             answer_map[ans.question_id] = ans
-        all_answers = list(answer_map.values())
+        history.extend(req.answers)
 
         # Merge explicit user category corrections.
         correction_map: dict[str, CategoryCorrection] = {
@@ -275,7 +289,7 @@ class HybridRequirementsEngine:
                 original_description=req.project_description,
                 current_requirements=req.requirements,
                 open_gaps=req.gaps,
-                confirmed_answers=all_answers,
+                confirmed_answers=list(answer_map.values()),
                 questions=updated_questions,
             )
             response_mode: ResponseMode = "live_gemini"
@@ -310,6 +324,7 @@ class HybridRequirementsEngine:
                             text=old_req.text,
                             source_excerpt=old_req.source_excerpt,
                             gemini_category=old_req.gemini_suggested_category,
+                            demo_category=old_req.demo_suggested_category,
                             status=old_req.status,
                             rationale=old_req.extraction_rationale,
                             user_corrected_category=override_cat,
@@ -318,12 +333,9 @@ class HybridRequirementsEngine:
                     )
 
             remaining_gaps = [GapIssue(**g.model_dump()) for g in payload.remaining_gaps]
-            existing_q_ids = {q.id for q in updated_questions}
-            for fq in payload.follow_up_questions:
-                if fq.id not in existing_q_ids:
-                    updated_questions.append(
-                        ClarificationQuestion(**fq.model_dump(), status="open", user_answer=None)
-                    )
+            updated_questions.extend(
+                ClarificationQuestion(**fq.model_dump()) for fq in payload.follow_up_questions
+            )
         else:
             # Deterministic local update for demo or ml_only mode (zero Gemini calls).
             response_mode = "offline_demo" if mode_key == "demo" else "ml_only"
@@ -338,12 +350,16 @@ class HybridRequirementsEngine:
                     answered_req_ids.update(q.related_requirement_ids)
                     answered_gap_ids.update(q.related_gap_ids)
 
+            pending = {
+                rid for q in updated_questions if q.status == "open"
+                for rid in q.related_requirement_ids
+            }
             new_requirements = []
             for old_req in req.requirements:
                 override_cat, override_reason = prior_overrides.get(old_req.id, (None, None))
                 updated_status = (
                     "confirmed"
-                    if old_req.id in answered_req_ids
+                    if old_req.id in answered_req_ids and old_req.id not in pending
                     else old_req.status
                 )
                 new_requirements.append(
@@ -352,6 +368,7 @@ class HybridRequirementsEngine:
                         text=old_req.text,
                         source_excerpt=old_req.source_excerpt,
                         gemini_category=old_req.gemini_suggested_category,
+                        demo_category=old_req.demo_suggested_category,
                         status=updated_status,
                         rationale=old_req.extraction_rationale,
                         user_corrected_category=override_cat,
@@ -381,7 +398,7 @@ class HybridRequirementsEngine:
             requirements=new_requirements,
             gaps=remaining_gaps,
             clarification_questions=updated_questions,
-            confirmed_answers=all_answers,
+            confirmed_answers=history,
             user_corrections=all_corrections,
             unresolved_questions_count=summary.open_questions_count,
             summary=summary,
