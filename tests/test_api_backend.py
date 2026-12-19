@@ -679,8 +679,9 @@ def test_serialized_gemini_analysis(shared_classifier, monkeypatch, status):
     body = json.loads(request.content)
     assert set(body) == {"contents", "systemInstruction", "generationConfig"}
     config = body["generationConfig"]
-    schema = config.pop("responseSchema")
-    assert config == {"responseMimeType": "application/json", "temperature": 0, "maxOutputTokens": 2048}
+    schema = config.pop("responseJsonSchema")
+    assert config == {"responseMimeType": "application/json", "maxOutputTokens": 2048}
+    _assert_structural_schema(schema)
     assert "additional_properties" not in json.dumps(schema)
     assert "additionalProperties" not in json.dumps(schema)
     req = schema["properties"]["requirements"]["items"]
@@ -698,6 +699,7 @@ def test_serialized_gemini_analysis(shared_classifier, monkeypatch, status):
         assert response.json()["details"] == {
             "provider_http_status": 400, "provider_status": "INVALID_ARGUMENT",
             "referenced_fields": ["additionalProperties", "responseSchema"],
+            "diagnostic_signals": ["UNKNOWN_FIELD"],
         }
 
 
@@ -730,6 +732,74 @@ def test_clarification_schema_keeps_strict_validation_local(shared_classifier):
     r = client.post("/api/clarify", json={**_round_trip(brief), "mode": "live"})
     assert r.status_code == 502 and r.json()["error_code"] == "GEMINI_INVALID_OUTPUT"
     assert len(configs) == 1
-    schema = configs[0].response_schema
+    schema = configs[0].response_json_schema
+    _assert_structural_schema(schema)
+    assert configs[0].response_schema is None
+    assert configs[0].temperature is None
     assert "additionalProperties" not in json.dumps(schema)
     assert "updated_requirements" in schema["required"]
+
+
+def _assert_structural_schema(node):
+    assert set(node) <= {"properties", "type", "items", "required", "enum"}
+    if node["type"] == "object":
+        assert set(node["required"]) == set(node["properties"])
+        for child in node["properties"].values():
+            _assert_structural_schema(child)
+    elif node["type"] == "array":
+        _assert_structural_schema(node["items"])
+    else:
+        assert node["type"] == "string"
+
+
+@pytest.mark.parametrize(("message", "signal", "field"), [
+    ("The specified schema produces a constraint that has too many states for serving.",
+     "SCHEMA_COMPLEXITY", "response_json_schema"),
+    ("Parameter is not supported for this model", "UNSUPPORTED_PARAMETER", "temperature"),
+    ("Unknown name in field", "UNKNOWN_FIELD", "top_k"),
+    ("Required field is missing", "MISSING_REQUIRED", "related_requirement_ids"),
+])
+def test_sanitized_rejection_signals(shared_classifier, message, signal, field):
+    def reject(**kwargs):
+        raise errors.ClientError(400, {"error": {
+            "status": "INVALID_ARGUMENT",
+            "message": "Private project text " + FAKE_SECRET,
+            "details": [{"field_violations": [{
+                "field": "generation_config." + field,
+                "description": message + " https://example.invalid/?key=" + FAKE_SECRET,
+            }]}],
+        }})
+
+    client, fake = _make_client(shared_classifier, reject)
+    response = client.post("/api/analyze", json={"mode": "live", "project_description": DESCRIPTION})
+    assert response.status_code == 502 and len(fake.models.calls) == 1
+    details = response.json()["details"]
+    assert details["diagnostic_signals"] == [signal]
+    assert field.replace("_", "").lower() in {
+        name.replace("_", "").lower() for name in details["referenced_fields"]
+    }
+    for private in (message, "Private project text", FAKE_SECRET, "example.invalid"):
+        assert private not in response.text
+
+
+@pytest.mark.parametrize("case", ["list", "nested_list", "length", "blank", "category"])
+def test_local_validation_after_schema_projection(shared_classifier, case):
+    item = {"id": "R1", "text": DESCRIPTION, "source_excerpt": DESCRIPTION,
+            "suggested_category": "F"}
+    payload = {"requirements": [item]}
+    if case == "list":
+        payload["requirements"] = [dict(item, id=f"R{i}") for i in range(101)]
+    elif case == "nested_list":
+        payload["clarification_questions"] = [
+            {"id": "Q1", "question": "When?", "related_requirement_ids": ["R1"] * 101}
+        ]
+    elif case == "length":
+        item["text"] = "a" * 1001
+    elif case == "blank":
+        item["text"] = "  "
+    else:
+        item["suggested_category"] = "UNKNOWN"
+    client, fake = _make_client(shared_classifier, lambda **kw: SimpleNamespace(text=json.dumps(payload)))
+    response = client.post("/api/analyze", json={"mode": "live", "project_description": DESCRIPTION})
+    assert response.status_code == 502 and len(fake.models.calls) == 1
+    assert response.json()["error_code"] == "GEMINI_INVALID_OUTPUT"

@@ -140,12 +140,29 @@ Return strictly valid JSON matching the requested schema."""
 
 
 def _developer_schema(model: type[GeminiExtractionPayload] | type[GeminiClarifyPayload]) -> dict:
-    """Keep extra='forbid' local. The SDK's Developer API guard misses false."""
+    """Project the two nonrecursive payloads onto Gemini's structural JSON subset.
+
+    Bounded nested arrays expand the provider's constrained decoding grammar.
+    Keep bounds, regexes, defaults and extra-field checks in model_validate().
+    """
     schema = model.model_json_schema()
-    for node in (schema, *schema.get("$defs", {}).values()):
-        if node.get("additionalProperties") is False:
-            del node["additionalProperties"]
-    return schema
+
+    def project(node: dict) -> dict:
+        if "$ref" in node:
+            node = schema["$defs"][node["$ref"].split("/")[-1]]
+        result = {"type": node["type"]}
+        if "properties" in node:
+            result["properties"] = {k: project(v) for k, v in node["properties"].items()}
+            # Empty lists and strings can express absent optional details without
+            # branching on every optional key. Local defaults remain unchanged.
+            result["required"] = list(node["properties"])
+        if "items" in node:
+            result["items"] = project(node["items"])
+        if "enum" in node:
+            result["enum"] = node["enum"]
+        return result
+
+    return project(schema)
 
 
 def _provider_diagnostics(exc: errors.APIError) -> dict[str, Any]:
@@ -164,14 +181,31 @@ def _provider_diagnostics(exc: errors.APIError) -> dict[str, Any]:
     details = error.get("details") if isinstance(error, dict) else None
     # Match known fields even when the API uses snake_case instead of camelCase.
     fields = set()
-    known = ("responseSchema", "responseMimeType", "maxOutputTokens", "temperature",
+    known = ("responseSchema", "responseJsonSchema", "responseMimeType", "maxOutputTokens",
+             "temperature", "topP", "topK", "candidateCount", "thinkingBudget",
              "systemInstruction", "additionalProperties", "propertyOrdering",
-             "minLength", "maxLength", "maxItems", "minItems", "pattern", "model")
+             "minLength", "maxLength", "maxItems", "minItems", "pattern", "model",
+             "enum", "anyOf", "oneOf", "requirements", "updated_requirements",
+             "gaps", "remaining_gaps", "clarification_questions", "follow_up_questions",
+             "related_requirement_ids", "related_gap_ids", "suggested_category")
+    signals: set[str] = set()
+    patterns = {
+        "SCHEMA_COMPLEXITY": r"too many states|too many branches|too complex|too deeply nested|"
+                             r"(?:schema|grammar|nesting depth|state machine).{0,60}exceeds",
+        "UNKNOWN_FIELD": r"unknown (?:name|field)|cannot find field",
+        "UNSUPPORTED_PARAMETER": r"not supported|unsupported|not allowed|deprecated",
+        "INVALID_JSON": r"invalid json payload|malformed json",
+        "OUT_OF_RANGE": r"out of range|must be between",
+        "MISSING_REQUIRED": r"missing required|required field|field is required",
+        "INVALID_API_KEY": r"api key not valid|invalid api key",
+        "MODEL_UNAVAILABLE": r"model.{0,80}(?:not found|not available)",
+    }
 
     def collect(text: Any) -> None:
         if isinstance(text, str):
             tokens = {word.replace("_", "").lower() for word in re.findall(r"[a-zA-Z0-9_]+", text)}
-            fields.update(field for field in known if field.lower() in tokens)
+            fields.update(field for field in known if field.replace("_", "").lower() in tokens)
+            signals.update(k for k, pattern in patterns.items() if re.search(pattern, text, re.I))
 
     collect(exc.message)
     for item in details if isinstance(details, list) else []:
@@ -180,13 +214,15 @@ def _provider_diagnostics(exc: errors.APIError) -> dict[str, Any]:
         if item.get("reason") in ("API_KEY_INVALID", "API_KEY_SERVICE_BLOCKED",
                                   "SERVICE_DISABLED", "BILLING_DISABLED"):
             result["provider_reason"] = item["reason"]
-        violations = item.get("fieldViolations")
+        violations = item.get("fieldViolations", item.get("field_violations"))
         for violation in violations if isinstance(violations, list) else []:
             if isinstance(violation, dict):
                 collect(violation.get("field"))
                 collect(violation.get("description"))
     if fields:
         result["referenced_fields"] = sorted(fields)
+    if signals:
+        result["diagnostic_signals"] = sorted(signals)
     return result
 
 
@@ -258,6 +294,12 @@ class GeminiRequirementService:
     ) -> Any:
         if not self._settings.live_gemini_enabled:
             raise LiveDisabledError()
+        system_instruction += (
+            "\nInclude every field. Return at least one requirement. Use empty lists for"
+            " absent gaps, questions or links. Keep each list to at most 100 entries."
+            " Keep IDs within 32 characters, requirement text within 1000, excerpts and"
+            " questions within 600, and rationales within 500. Do not invent missing details."
+        )
         # Local byte budget avoids an additional provider token-count request.
         if len((system_instruction + user_prompt).encode("utf-8")) > 65536:
             raise InputLimitError("AI input exceeds 64 KiB. Shorten the brief or use offline mode.")
@@ -269,9 +311,8 @@ class GeminiRequirementService:
                 config=types.GenerateContentConfig(
                     system_instruction=system_instruction,
                     response_mime_type="application/json",
-                    response_schema=_developer_schema(schema_cls),
+                    response_json_schema=_developer_schema(schema_cls),
                     max_output_tokens=self._settings.gemini_max_output_tokens,
-                    temperature=0.0,
                 ),
             )
             raw_text = getattr(response, "text", None)
