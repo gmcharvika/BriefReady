@@ -125,17 +125,12 @@ nav {
   display: none;
 }
 small {
-  text-transform: uppercase;
-  letter-spacing: 1.55px;
+  text-transform: none;
+  letter-spacing: 0;
   font:
     600 11px/1.5 "DM Sans Variable",
     sans-serif;
   color: #606454;
-}
-.links small {
-  display: block;
-  margin: 58px 14px 16px;
-  color: #aca8af;
 }
 nav button {
   justify-content: flex-start;
@@ -166,23 +161,6 @@ nav button:last-child {
 nav b {
   margin-left: auto;
 }
-.signature {
-  margin: auto 12px 0;
-  color: #d5d0db;
-}
-.signature small {
-  color: #c0bcca;
-}
-.lines {
-  height: 68px;
-  background: repeating-linear-gradient(
-    120deg,
-    transparent 0 7px,
-    #79757e 7px 8px
-  );
-  clip-path: polygon(0 85%, 42% 0, 70% 65%, 100% 20%, 100% 100%, 0 100%);
-  margin-bottom: 18px;
-}
 sub {
   display: block;
   font-size: 12px;
@@ -190,9 +168,7 @@ sub {
   line-height: 1.6;
   color: var(--muted);
 }
-.signature sub {
-  color: inherit;
-}
+
 .top,
 footer,
 .actions {
@@ -211,7 +187,7 @@ footer,
 .top b {
   color: var(--ink);
 }
-.top span:last-child:before {
+.top > span:last-child:before {
   content: "";
   display: inline-block;
   width: 8px;
@@ -234,12 +210,6 @@ header {
   position: relative;
   padding-right: 220px;
   margin-bottom: 36px;
-}
-.art {
-  position: absolute;
-  right: 0;
-  top: 0;
-  width: 207px;
 }
 h1,
 h2 {
@@ -351,12 +321,6 @@ footer {
 .example:hover > svg {
   transform: translate(2px, -2px);
 }
-.notice {
-  font-size: 13px;
-  border-left: 3px solid #8ba873;
-  padding-left: 12px;
-  margin-bottom: 28px;
-}
 .alert,
 .warn {
   color: #963b2d;
@@ -388,33 +352,6 @@ footer {
 .filters input {
   padding-left: 40px;
 }
-.rows button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  border-top: 1px solid var(--line);
-  padding: 20px;
-  font-weight: 450;
-}
-.rows button[aria-pressed="true"] {
-  background: #e7ecd9;
-  box-shadow: inset 4px 0 #67844d;
-}
-.rows button div {
-  font-size: 16px;
-  margin: 12px 0;
-}
-strong {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  padding: 3px 8px;
-  margin-left: 10px;
-  font-size: 12px;
-  border-radius: 4px;
-}
 .panel,
 .question,
 article,
@@ -444,7 +381,6 @@ summary {
   cursor: pointer;
 }
 blockquote {
-  border-left: 2px solid #8ba873;
   margin: 12px 0;
   padding-left: 12px;
   font-size: 14px;
@@ -594,7 +530,7 @@ dialog svg {
     padding: 8px;
     margin: 0 0 0 auto;
   }
-  .signature,
+
   .links {
     display: none;
   }
@@ -689,7 +625,7 @@ dialog svg {
   nav,
   .top,
   .tools,
-  .notice,
+  .saved,
   .alert {
     display: none;
   }

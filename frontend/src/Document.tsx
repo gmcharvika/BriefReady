@@ -11,35 +11,76 @@ export function Document({
   brief: b,
   name,
   approved,
+  reviewed,
+  original,
 }: {
   brief: Brief;
   name: string;
   approved: string[];
+  reviewed: string[];
+  original: Brief;
 }) {
   const title = modes[modeOf(b)] + " · " + b.brief_id;
+  const records = b.requirements.map((r) => {
+    const source = original.requirements.find((x) => x.id === r.id) || r;
+    const links = b.clarification_questions
+      .filter((q) => q.related_requirement_ids.includes(r.id))
+      .map((q) => ({
+        id: q.id,
+        question: q.question,
+        status: q.status,
+        answer: q.user_answer,
+        history: b.confirmed_answers
+          .filter((a) => a.question_id === q.id)
+          .map((a) => a.answer),
+      }));
+    return {
+      id: r.id,
+      original: source,
+      current: r,
+      links,
+      reviewed: reviewed.includes(r.id),
+      approved: approved.includes(r.id),
+    };
+  });
   const sections: [string, string[][]][] = [
     [
       "Project overview",
       [
         [b.original_description],
         [
-          b.simulation_notice ||
-            "Gemini extraction with independent ML classification.",
-          b.model_disclaimer,
+          b.mode === "offline_demo"
+            ? "Simulated extraction and category suggestions. Classification uses the trained ML model without a Gemini cross-check."
+            : b.mode === "ml_only"
+              ? "Local sentence splitting and independent ML classification."
+              : "Gemini extraction with independent ML classification.",
+          "Model labels are uncalibrated. Submitted criteria and model matches do not imply human approval.",
         ],
       ],
     ],
     ...["Functional requirements", "Non-functional requirements"].map(
       (heading, i): [string, string[][]] => [
         heading,
-        b.requirements
-          .filter((r) => (r.effective_category === "F") === (i === 0))
-          .map((r) => [
+        records
+          .filter(
+            ({ current: r }) => (r.effective_category === "F") === (i === 0),
+          )
+          .map(({ current: r, original: source, links, reviewed }) => [
             r.id + " · " + r.effective_category_name,
-            r.text,
-            "Source · " + r.source_excerpt,
-            "ML " +
-              r.ml_prediction.predicted_label +
+            source.text === source.source_excerpt
+              ? "Original source: " + source.text
+              : source.text,
+            ...(source.text !== r.text ? ["Updated wording · " + r.text] : []),
+            source.text !== source.source_excerpt
+              ? "Original source: " + source.source_excerpt
+              : "",
+            ...links.map((q) =>
+              q.answer
+                ? "Confirmed criterion · " + q.id + " · " + q.answer
+                : "Open clarification · " + q.id + " · " + q.question,
+            ),
+            "ML · " +
+              r.ml_prediction.predicted_name +
               " / " +
               (r.demo_suggested_category
                 ? "Demo " + r.demo_suggested_category
@@ -47,7 +88,27 @@ export function Document({
                   ? "Gemini " + r.gemini_suggested_category
                   : "No suggestion") +
               " · " +
-              comparison(r),
+              (r.demo_suggested_category
+                ? r.demo_suggested_category === r.ml_prediction.predicted_label
+                  ? "Demo match"
+                  : "Demo disagreement"
+                : comparison(r)),
+            ...(source.ml_prediction.predicted_label !==
+              r.ml_prediction.predicted_label ||
+            source.gemini_suggested_category !== r.gemini_suggested_category
+              ? [
+                  "Initial ML · " +
+                    source.ml_prediction.predicted_label +
+                    " / Initial suggestion · " +
+                    (source.gemini_suggested_category ||
+                      source.demo_suggested_category ||
+                      "None"),
+                ]
+              : []),
+            r.user_corrected_category
+              ? "User correction · " + r.user_corrected_category
+              : "",
+            reviewed ? "Reviewed" : "Pending review",
             "Backend status · " +
               r.status.replaceAll("_", " ") +
               (r.needs_review ? " · Needs review" : "") +
@@ -55,14 +116,19 @@ export function Document({
               (approved.includes(r.id)
                 ? "Human approved (session)"
                 : "No human approval"),
-            r.review_reason || "",
+            r.agreement_status === "ml_only" ? "" : r.review_reason || "",
           ]),
       ],
     ),
     [
-      "Confirmed answers",
-      b.confirmed_answers.map((a) => [
-        a.question_id +
+      "Answer history",
+      b.confirmed_answers.map((a, i) => [
+        (b.confirmed_answers
+          .slice(i + 1)
+          .some((x) => x.question_id === a.question_id)
+          ? "Previous · "
+          : "Current · ") +
+          a.question_id +
           " · " +
           b.clarification_questions.find((q) => q.id === a.question_id)
             ?.question,
@@ -118,7 +184,12 @@ export function Document({
             download(
               file + ".json",
               JSON.stringify(
-                { projectName: name, sessionApprovals: approved, brief: b },
+                {
+                  projectName: name,
+                  sessionApprovals: approved,
+                  requirementRecords: records,
+                  brief: b,
+                },
                 null,
                 2,
               ),
@@ -144,7 +215,21 @@ export function Document({
             {!items.length && <p>None</p>}
             {items.map((group, i) => (
               <div className="entry" key={i}>
-                {group.map((line, j) => line && <p key={j}>{line}</p>)}
+                {group.map(
+                  (line, j) =>
+                    line && (
+                      <p
+                        className={
+                          line.startsWith("Confirmed criterion")
+                            ? "criterion"
+                            : ""
+                        }
+                        key={j}
+                      >
+                        {line}
+                      </p>
+                    ),
+                )}
               </div>
             ))}
           </section>

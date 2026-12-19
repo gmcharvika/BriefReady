@@ -90,18 +90,20 @@ Open [BriefReady](http://127.0.0.1:5173). The client uses `http://127.0.0.1:8000
 
 - `src/main.tsx` coordinates project state, navigation, confirmations and cancellation. `src/api.ts` maps the four existing endpoints. Requests are explicit and submissions are never automatically retried. Cancelling locally may leave work running on the server.
 - `Workspace.tsx`, `Review.tsx` and `Questions.tsx` handle intake, classification and multi-round clarification. Demo suggestions are local rules. A correction changes the effective category. Approval is a separate local decision, cleared when the requirement changes. Project names and approvals are never sent to the API.
-- `Document.tsx` exports the last submitted brief, including unresolved items, independently of review filters. JSON wraps the original response with `projectName` and `sessionApprovals`. Save before refreshing or closing the tab. There is no server-side project storage, approval record or JSON import. Browser printing supports Save as PDF.
+- `Document.tsx` exports the last submitted brief, including unresolved items, independently of review filters. JSON wraps the original response with `projectName`, `sessionApprovals` and `requirementRecords` (original and current requirements, linked questions, answers and review state). Save before refreshing or closing the tab. There is no server-side project storage, approval record or JSON import. Browser printing supports Save as PDF.
 - `Lab.tsx` combines model metadata with the repository evaluation report bundled at build time. Rebuild when evaluation artifacts change.
 
 ### Frontend checks
 
-Run inside `frontend` with ports 5173 and 18751 free. The Windows smoke test uses the existing Python environment and installed Chrome through playwright-core. It starts isolated loopback servers with keyless settings, uses the saved classifier, and shuts the servers down afterwards.
+Run inside `frontend` with ports 18752 and 18751 free. The Windows smoke test uses the existing Python environment and installed Chrome through playwright-core. It starts isolated loopback servers with keyless settings, uses the saved classifier, and shuts the servers down afterwards.
 
 ```powershell
 npm.cmd run lint
 npm.cmd run build
 npm.cmd test
 ```
+
+The smoke test writes five sample-project screens at three viewport sizes to the ignored `frontend/screenshots/` directory. Reviews include approvals. Pending means no human review on this version. Changes to a requirement or its linked questions clear that review. The match rate compares ML to the indicated source only where a suggestion exists.
 
 Stage 4 passed ESLint, TypeScript, the Vite production build, the 70 backend tests and the Chrome smoke test. Browser checks include offline analysis, ML-only mode, correction, approval, filtering, answer revisions, unresolved exports, print rendering, errors, cancellation, keyboard navigation and mobile/tablet overflow checks. Live AI and public deployment remain unverified.
 

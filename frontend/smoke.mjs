@@ -17,7 +17,7 @@ import sys,threading,uvicorn
 sys.path.insert(0,'../src')
 from briefready.api.app import create_app
 from briefready.config import Settings
-server=uvicorn.Server(uvicorn.Config(create_app(Settings()),host="127.0.0.1",port=18751,log_level="warning"))
+server=uvicorn.Server(uvicorn.Config(create_app(Settings(cors_origins=('http://127.0.0.1:18752',))),host="127.0.0.1",port=18751,log_level="warning"))
 def shutdown():
     sys.stdin.readline()
     server.should_exit=True
@@ -46,7 +46,7 @@ try {
   );
   server = await createServer({
     define: { "import.meta.env.VITE_API_BASE_URL": JSON.stringify(api) },
-    server: { host: "127.0.0.1", port: 5173, strictPort: true },
+    server: { host: "127.0.0.1", port: 18752, strictPort: true },
   });
   await server.listen();
   browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -65,7 +65,7 @@ try {
     delay = false;
   await p.route("**/*", async (route) => {
     const req = route.request();
-    if (![api, "http://127.0.0.1:5173"].includes(new URL(req.url()).origin))
+    if (![api, "http://127.0.0.1:18752"].includes(new URL(req.url()).origin))
       return route.abort();
     if (req.url().startsWith(api)) {
       if (offline) return route.abort();
@@ -84,13 +84,24 @@ try {
   const btn = (name) => p.getByRole("button", { name });
   const see = async (text) =>
     p.getByText(text, { exact: false }).first().waitFor();
-  await p.goto("http://127.0.0.1:5173", { waitUntil: "domcontentloaded" });
+  await p.goto("http://127.0.0.1:18752", { waitUntil: "domcontentloaded" });
   await see("Cannot connect");
   offline = false;
   await btn("Reconnect").click();
   await see("API connected");
   await p.evaluate(() => document.fonts.ready);
-  await p.screenshot({ path: "dist/workspace.png" });
+  await p.evaluate(() => window.scrollTo(0, 0));
+  const capture = async (name) => {
+    await p.evaluate(() => document.fonts.ready);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await sleep(300);
+    await p.screenshot({
+      path: "screenshots/" + name + ".png",
+      fullPage: true,
+    });
+  };
+  assert.equal(await p.evaluate(() => window.devicePixelRatio), 1);
+  await capture("workspace");
   assert(
     await p
       .locator("option[value=live]")
@@ -101,7 +112,23 @@ try {
   assert(await btn("Model lab").evaluate((b) => b === document.activeElement));
   await btn("Campus library").click();
   await btn("Analyze Requirements").click();
-  await see("Requirements review");
+  await see("5 extracted");
+  await p.locator(".rows button").nth(2).click();
+  await capture("requirements");
+  assert.equal(
+    await btn("Export brief").evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    ),
+    "rgb(191, 234, 100)",
+  );
+  await p.getByLabel("Answer Q-001").fill("Initial target");
+  await btn("Save answer").click();
+  await see("1 answer saved");
+  await btn("Workspace").click();
+  await btn("Analyze Requirements").click();
+  await btn("Continue").click();
+  await see("5 extracted");
+  await p.locator(".rows button").nth(2).click();
   const search = p.getByRole("searchbox");
   await search.fill("no-match");
   await see("No matches");
@@ -112,20 +139,32 @@ try {
   await p.locator("[name=code]").selectOption("US");
   await btn("Apply correction").click();
   await see("User correction · Usability");
-  await p.getByLabel("Review status").selectOption({ label: "User corrected" });
-  await p.getByLabel("Filter category").selectOption("US");
+  await btn("Corrected (").click();
+  await p.getByLabel("Filter category").press("Enter");
+  await p.locator(".category button").filter({ hasText: "Usability" }).click();
   assert.equal(await p.locator(".rows button").count(), 1);
+  await btn("Mark reviewed").click();
   await btn("Approve requirement").click();
+  await see("1 reviewed");
+  await btn("Reset").click();
+  assert.equal(await p.locator(".rows button").count(), 5);
+  await p.locator(".rows button").first().click();
+  await btn("Approve requirement").click();
+  await see("2 reviewed");
   await btn("Clarifications").first().click();
   await p.locator(".question textarea").first().fill("Under two seconds");
   await btn("Skip for now").last().click();
   await btn("Submit answers").click();
-  await see("Answer 1");
+  await see("1 answer saved");
+  await capture("clarifications");
+  await btn("Revise answer").click();
   await p.locator(".question textarea").first().fill("Under one second");
   await btn("Submit answers").click();
-  await see("Answer 2");
+  await see("Saved answer · Under one second");
   await btn("Final brief").first().click();
   await p.locator("article").waitFor();
+  await see("Confirmed criterion · Q-001 · Under one second");
+  await capture("final-brief");
   const before = posts;
   for (const fmt of ["JSON", "Markdown"]) {
     const download = p.waitForEvent("download");
@@ -143,7 +182,12 @@ try {
       const data = JSON.parse(contents);
       assert.equal(data.brief.unresolved_questions_count, 1);
       assert.equal(data.brief.user_corrections.length, 1);
-      assert.equal(data.sessionApprovals.length, 1);
+      assert.deepEqual(data.sessionApprovals, ["REQ-001"]);
+      assert.deepEqual(
+        data.requirementRecords.find((r) => r.id === "REQ-003").links[0]
+          .history,
+        ["Under two seconds", "Under one second"],
+      );
     }
   }
   await p.emulateMedia({ media: "print" });
@@ -154,7 +198,8 @@ try {
   await btn("Model lab").click();
   await see("60.68%");
   await see("36.25%");
-  assert.equal(await p.locator("td").count(), 144);
+  assert.equal(await p.locator(".matrix").first().locator("td").count(), 144);
+  await capture("model-lab");
   for (const width of [820, 390]) {
     await p.setViewportSize({ width, height: 844 });
     for (const page of [
@@ -167,6 +212,7 @@ try {
       await btn("Toggle navigation").click();
       await p.locator("nav .links").getByRole("button", { name: page }).click();
       await sleep(250);
+      await capture(width + "-" + page.replace(" ", "-"));
       assert(
         await p.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

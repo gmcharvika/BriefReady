@@ -54,13 +54,11 @@ export function Workspace({
   return (
     <>
       <header>
-        <small>01 / Project intake</small>
         <h1>Project workspace</h1>
         <p>
           Describe your software project to extract and classify its
           requirements.
         </p>
-        <img className="art" src="/folio.svg" alt="" />
       </header>
       <form
         className="columns"

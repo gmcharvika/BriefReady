@@ -27,14 +27,21 @@ export function Lab({ model: m }: { model: Model }) {
         s.train_class_counts[c] + s.test_class_counts[c],
       ] as const,
   );
-  const labels = e.confusion_matrix_labels;
+  const labels = e.confusion_matrix_labels as typeof m.class_labels;
+  const describe = (i: number, j: number, n: number) =>
+    "Actual " +
+    m.class_names[labels[i]] +
+    ", predicted " +
+    m.class_names[labels[j]] +
+    ", count " +
+    n;
+
   return (
     <div className="lab">
-      <small>Evaluation / Promise+</small>
       <h1>Model lab</h1>
       <p>
-        TF-IDF + {m.classifier_class} · {m.class_labels.length} requirement
-        categories
+        Promise+ · TF-IDF + {m.classifier_class} · {m.class_labels.length}{" "}
+        requirement categories
       </p>
       <div className="metrics">
         {[
@@ -62,28 +69,46 @@ export function Lab({ model: m }: { model: Model }) {
             held-out test used {s.test_rows} records from {s.test_projects}{" "}
             different projects.
           </p>
+          <div className="split" aria-hidden="true">
+            <span style={{ width: pct(s.train_ratio) }} />
+          </div>
+          <div className="actions">
+            <b>Train · {pct(s.train_ratio)}</b>
+            <b>Test · {pct(s.test_ratio)}</b>
+          </div>
           <h2>Model comparison</h2>
           <p>Mean macro F1 · nested group-aware validation</p>
           {bars.map((x) => (
             <div key={x.display_name}>
-              {x.display_name} · {pct(x.outer_cv_summary.macro_f1.mean)}
-              <meter min="0" max="1" value={x.outer_cv_summary.macro_f1.mean} />
+              <div className="modelbar">
+                <span>{x.display_name}</span>
+                <b>{pct(x.outer_cv_summary.macro_f1.mean)}</b>
+              </div>
+              <meter
+                aria-label={x.display_name}
+                min="0"
+                max="1"
+                value={x.outer_cv_summary.macro_f1.mean}
+              />
             </div>
           ))}
         </section>
         <section>
           <h2>Class distribution</h2>
-          {counts.map(([name, n]) => (
-            <div className="bar" key={name}>
-              {name}
-              <meter
-                min="0"
-                max={Math.max(...counts.map((x) => x[1]))}
-                value={n}
-              />
-              {n}
-            </div>
-          ))}
+          {counts
+            .sort((a, b) => b[1] - a[1])
+            .map(([name, n]) => (
+              <div className="bar" key={name}>
+                {name}
+                <meter
+                  aria-label={name}
+                  min="0"
+                  max={Math.max(...counts.map((x) => x[1]))}
+                  value={n}
+                />
+                {n}
+              </div>
+            ))}
         </section>
       </div>
       <h2>Confusion matrix</h2>
@@ -112,6 +137,8 @@ export function Lab({ model: m }: { model: Model }) {
                 {row.map((n, j) => (
                   <td
                     key={j}
+                    title={describe(i, j, n)}
+                    aria-label={describe(i, j, n)}
                     style={{
                       backgroundColor:
                         "rgba(139,168,115," +
@@ -134,7 +161,47 @@ export function Lab({ model: m }: { model: Model }) {
       <p>
         {m.class_labels.map((c) => c + " · " + m.class_names[c]).join(" / ")}
       </p>
+      <h2>Per-class performance</h2>
+      <p>
+        Held-out test · Support is the number of actual examples in each class.
+      </p>
+      <div className="matrix" tabIndex={0}>
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1</th>
+              <th>Support</th>
+            </tr>
+          </thead>
+          <tbody>
+            {labels.map((c) => {
+              const v = e.per_class[c];
+              return (
+                <tr key={c}>
+                  <th>{v.category_name}</th>
+                  <td>{pct(v.precision)}</td>
+                  <td>{pct(v.recall)}</td>
+                  <td>{pct(v["f1-score"])}</td>
+                  <td>{v.support}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       <h2>Reading the results</h2>
+      <p>
+        Functional requirements account for{" "}
+        {pct(
+          (s.train_class_counts.F + s.test_class_counts.F) /
+            m.dataset.processed_record_count,
+        )}{" "}
+        of all cleaned records. Classes with few test examples can show large
+        score changes from just one misclassification.
+      </p>
       <p>
         Frequent classes have more influence on accuracy. Macro F1 gives each
         category equal weight. Inspect rare labels and source evidence even when

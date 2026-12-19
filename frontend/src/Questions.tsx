@@ -1,31 +1,25 @@
 import type { Brief } from "./api";
-import { ArrowRight } from "lucide-react";
+
 export function Questions({
   brief: b,
   notes,
   set,
   save,
-  next,
 }: {
   brief: Brief;
   notes: Record<string, string | null>;
   set: (v: Record<string, string | null>) => void;
   save: () => void;
-  next: () => void;
 }) {
   const count = Object.values(notes).filter((v) => v?.trim()).length;
   return (
     <>
-      <small>03 / Refinement</small>
       <h1>Clarifications</h1>
       <div className="actions">
         <p>
           {b.unresolved_questions_count} open ·{" "}
           {b.summary.answered_questions_count} answered
         </p>
-        <button disabled={count > 0} onClick={next}>
-          Final brief <ArrowRight />
-        </button>
       </div>
       <div className="columns">
         <div>
@@ -38,20 +32,37 @@ export function Questions({
                 {q.id} / {q.status} · {q.related_requirement_ids.join(", ")}
               </small>
               <h3>{q.question}</h3>
-              <p>{q.reason}</p>
-              {b.requirements
-                .filter((r) => q.related_requirement_ids.includes(r.id))
-                .map((r) => (
-                  <blockquote key={r.id}>{r.text}</blockquote>
-                ))}
-              {b.confirmed_answers
-                .filter((a) => a.question_id === q.id)
-                .map((a, i) => (
-                  <p key={i}>
-                    <b>Answer {i + 1}</b> · {a.answer}
+              {q.user_answer ? (
+                <>
+                  <p>
+                    <b>Saved answer</b> · {q.user_answer}
                   </p>
-                ))}
-              {notes[q.id] === null ? (
+                  <details>
+                    <summary>Answer history</summary>
+                    {b.confirmed_answers
+                      .filter((a) => a.question_id === q.id)
+                      .map((a, i) => (
+                        <p key={i}>
+                          Answer {i + 1} · {a.answer}
+                        </p>
+                      ))}
+                  </details>
+                </>
+              ) : (
+                <>
+                  <p>{q.reason}</p>
+                  {b.requirements
+                    .filter((r) => q.related_requirement_ids.includes(r.id))
+                    .map((r) => (
+                      <blockquote key={r.id}>{r.text}</blockquote>
+                    ))}
+                </>
+              )}
+              {q.user_answer && notes[q.id] == null ? (
+                <button onClick={() => set({ ...notes, [q.id]: "" })}>
+                  Revise answer
+                </button>
+              ) : notes[q.id] === null ? (
                 <button onClick={() => set({ ...notes, [q.id]: "" })}>
                   Answer now
                 </button>

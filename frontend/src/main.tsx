@@ -1,11 +1,13 @@
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  PanelsTopLeft,
+  House,
   ListChecks,
   MessagesSquare,
   FileText,
-  ChartNoAxesColumn,
+  FlaskConical,
+  Folder,
+  ChevronRight,
   Menu,
   X,
   LoaderCircle,
@@ -29,6 +31,7 @@ import { Lab } from "./Lab";
 import "@fontsource-variable/dm-sans/index.css";
 import "@fontsource-variable/newsreader/index.css";
 import "./style.css";
+import "./atelier.css";
 
 const pages = [
   "Workspace",
@@ -37,13 +40,7 @@ const pages = [
   "Final brief",
   "Model lab",
 ];
-const icons = [
-  PanelsTopLeft,
-  ListChecks,
-  MessagesSquare,
-  FileText,
-  ChartNoAxesColumn,
-];
+const icons = [House, ListChecks, MessagesSquare, FileText, FlaskConical];
 function App() {
   const [prompt, ask] = useState<{ message: string; proceed: () => void }>();
   const [page, P] = useState(0),
@@ -52,6 +49,9 @@ function App() {
   const [name, N] = useState(""),
     [brief, B] = useState<Brief>(),
     [approved, A] = useState<string[]>([]);
+  const [reviewed, setReviewed] = useState<string[]>([]);
+  const [original, setOriginal] = useState<Brief>();
+  const [notice, setNotice] = useState("");
   const [notes, T] = useState<Record<string, string | null>>({});
   const [health, H] = useState<Health>(),
     [model, L] = useState<Model>();
@@ -67,8 +67,9 @@ function App() {
   );
   function go(i: number) {
     P(i);
+    setNotice("");
     M(false);
-    E("");
+    if (ready) E("");
     window.scrollTo(0, 0);
     main.current?.focus();
   }
@@ -110,7 +111,14 @@ function App() {
       return;
     }
     const c = (controller.current = new AbortController());
-    W(update ? "Updating brief" : "Analyzing requirements");
+    setNotice("");
+    W(
+      update
+        ? data.answers.length
+          ? "Saving answers and updating your brief"
+          : "Applying correction"
+        : "Analyzing requirements",
+    );
     E("");
     try {
       const result = await api.submit(c.signal, data);
@@ -137,15 +145,48 @@ function App() {
         N(draft.name.trim());
         T({});
         A([]);
+        setReviewed([]);
+        setOriginal(result);
         go(1);
       } else {
-        if (data.answers.length) T({});
-        A((ids) =>
-          ids.filter(
-            (id) =>
-              JSON.stringify(brief?.requirements.find((r) => r.id === id)) ===
-              JSON.stringify(result.requirements.find((r) => r.id === id)),
+        setOriginal((initial) =>
+          initial
+            ? {
+                ...initial,
+                requirements: [
+                  ...initial.requirements,
+                  ...result.requirements.filter(
+                    (r) => !initial.requirements.some((x) => x.id === r.id),
+                  ),
+                ],
+              }
+            : result,
+        );
+        const saved = data.answers.map((a) => a.question_id);
+        T((prev) =>
+          Object.fromEntries(
+            Object.entries(prev).filter(([id]) => !saved.includes(id)),
           ),
+        );
+        const unchanged = (id: string) => {
+          const version = (b: Brief | undefined) =>
+            JSON.stringify([
+              b?.requirements.find((r) => r.id === id),
+              b?.clarification_questions.filter((q) =>
+                q.related_requirement_ids.includes(id),
+              ),
+            ]);
+          return version(brief) === version(result);
+        };
+        A((ids) => ids.filter(unchanged));
+        setReviewed((ids) => ids.filter(unchanged));
+        setNotice(
+          (saved.length
+            ? saved.length +
+              " answer" +
+              (saved.length === 1 ? "" : "s") +
+              " saved"
+            : "Correction saved") + ". Your brief has been updated.",
         );
       }
       B(result);
@@ -185,7 +226,10 @@ function App() {
           </button>
         </div>
         <div className="links">
-          <small>Project</small>
+          <div className="project">
+            <Folder />
+            {name || draft.name || "New project"}
+          </div>
           {pages.map((label, i) => {
             const Icon = icons[i];
             return (
@@ -204,25 +248,38 @@ function App() {
             );
           })}
         </div>
-        <div className="signature">
-          <div className="lines" />
-          <small>BriefReady {health && " / v" + health.version}</small>
-          <sub>Requirements analysis</sub>
-        </div>
       </nav>
       <main ref={main} tabIndex={-1}>
         <div className="top">
           <span>
             {page === 4 ? "Evaluation" : page === 0 ? "Project space" : name}{" "}
-            &nbsp; / &nbsp; <b>{pages[page]}</b>
+            <ChevronRight /> <b>{pages[page]}</b>
           </span>
-          <span className={ready ? "online" : ""}>
-            {ready
-              ? "API connected"
-              : error
-                ? "API unavailable"
-                : "Connecting…"}
-          </span>
+          {page > 0 && page < 4 ? (
+            <div className="actions">
+              <span className="modepill">
+                {modes[mode]} ·{" "}
+                {mode === "demo"
+                  ? "Simulated"
+                  : mode === "live"
+                    ? "Gemini"
+                    : "Local classifier"}
+              </span>
+              {page !== 3 && (
+                <button className="primary" onClick={() => go(3)}>
+                  Export brief
+                </button>
+              )}
+            </div>
+          ) : (
+            <span className={ready ? "online" : ""}>
+              {ready
+                ? "API connected"
+                : error
+                  ? "API unavailable"
+                  : "Connecting…"}
+            </span>
+          )}
         </div>
         <div className="content" key={page}>
           {error && (
@@ -244,17 +301,20 @@ function App() {
               )}
             </div>
           )}
-          {page > 0 && page < 4 && (
-            <div className="notice">
-              {modes[mode]} ·{" "}
-              {mode === "demo"
-                ? "Simulated extraction / trained ML"
-                : mode === "live"
-                  ? "Gemini / trained ML"
-                  : "Local classifier"}
-              {answers.length > 0 &&
-                " · Pending answers excluded until submitted"}
+          {notice && (
+            <div
+              role="status"
+              className="saved"
+              ref={(el) => el?.scrollIntoView({ block: "nearest" })}
+            >
+              {notice} <button onClick={() => go(3)}>View updated brief</button>
+              <button aria-label="Dismiss" onClick={() => setNotice("")}>
+                <X />
+              </button>
             </div>
+          )}
+          {answers.length > 0 && page > 0 && page < 4 && (
+            <p>Pending answers excluded until submitted.</p>
           )}
           {page === 0 && (
             <Workspace
@@ -280,13 +340,31 @@ function App() {
               brief={brief}
               model={model}
               approved={approved}
-              toggle={(id) =>
+              reviewed={reviewed}
+              mark={(id) =>
+                setReviewed((ids) =>
+                  ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
+                )
+              }
+              notes={notes}
+              note={(id, v) => T({ ...notes, [id]: v })}
+              save={(id) =>
+                send(
+                  clarification(
+                    brief,
+                    answers.filter((a) => a.question_id === id),
+                    [],
+                  ),
+                )
+              }
+              toggle={(id) => {
+                setReviewed((ids) => (ids.includes(id) ? ids : [...ids, id]));
                 A(
                   approved.includes(id)
                     ? approved.filter((x) => x !== id)
                     : [...approved, id],
-                )
-              }
+                );
+              }}
               correct={(c) => send(clarification(brief, [], [c]))}
               next={() => go(2)}
             />
@@ -297,11 +375,16 @@ function App() {
               notes={notes}
               set={T}
               save={() => send(clarification(brief, answers, []))}
-              next={() => go(3)}
             />
           )}
           {brief && page === 3 && (
-            <Document brief={brief} name={name} approved={approved} />
+            <Document
+              original={original || brief}
+              reviewed={reviewed}
+              brief={brief}
+              name={name}
+              approved={approved}
+            />
           )}
           {page === 4 &&
             (model ? <Lab model={model} /> : <p>Model metadata required.</p>)}
@@ -315,7 +398,6 @@ function App() {
           }}
           onCancel={() => ask(undefined)}
         >
-          <small>BriefReady / Workspace</small>
           <h2 id="confirm-title">Confirm changes</h2>
           <p>{prompt.message}</p>
           <div className="actions">

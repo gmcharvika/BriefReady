@@ -1,47 +1,132 @@
-import { useState } from "react";
-import { ArrowRight, Check, Search } from "lucide-react";
+import { useState, useRef } from "react";
 import {
-  comparison,
-  conflict,
+  ArrowRight,
+  Check,
+  Search,
+  ChevronDown,
+  CircleCheck,
+  CircleAlert,
+  RotateCcw,
+} from "lucide-react";
+import {
   type Brief,
   type Model,
   type Requirement,
   type Code,
   type Correction,
 } from "./api";
+
+function Category({
+  b,
+  m,
+  value,
+  change,
+}: {
+  b: Brief;
+  m: Model;
+  value: string;
+  change: (code: string) => void;
+}) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  function close() {
+    if (menu.current) {
+      menu.current.open = false;
+      menu.current.querySelector("summary")?.focus();
+    }
+  }
+  return (
+    <details
+      className="category"
+      ref={menu}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget))
+          e.currentTarget.open = false;
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") close();
+      }}
+    >
+      <summary aria-label="Filter category">
+        {value
+          ? value + " · " + m.class_names[value as Code]
+          : "All categories"}{" "}
+        <ChevronDown />
+      </summary>
+      <div>
+        {["", ...m.class_labels].map((c) => (
+          <button
+            key={c}
+            aria-pressed={value === c}
+            onClick={() => {
+              change(c);
+              close();
+            }}
+          >
+            <em>{c || "All"}</em>
+            {c ? m.class_names[c as Code] : "All categories"}{" "}
+            <b>
+              {c
+                ? b.summary.by_effective_category[c as Code] || 0
+                : b.requirements.length}
+            </b>
+            {value === c && <Check />}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+const suggestion = (r: Requirement) =>
+  r.gemini_suggested_category || r.demo_suggested_category;
+const differs = (r: Requirement) =>
+  !!suggestion(r) && suggestion(r) !== r.ml_prediction.predicted_label;
 export function Review({
   brief: b,
   model: m,
   approved,
+  reviewed,
   toggle,
+  mark,
   correct,
   next,
+  notes,
+  note,
+  save,
 }: {
   brief: Brief;
   model: Model;
   approved: string[];
+  reviewed: string[];
   toggle: (id: string) => void;
+  mark: (id: string) => void;
   correct: (c: Correction) => void;
   next: () => void;
+  notes: Record<string, string | null>;
+  note: (id: string, v: string | null) => void;
+  save: (id: string) => void;
 }) {
   const [query, Q] = useState(""),
     [category, C] = useState(""),
-    [filter, F] = useState("All statuses"),
+    [filter, F] = useState("All"),
     [id, select] = useState("");
+  const all = b.requirements,
+    comparable = all.filter(suggestion),
+    disagreements = comparable.filter(differs).length;
   const filters: Record<string, (r: Requirement) => boolean> = {
-    "All statuses": () => true,
-    "Needs review": (r) => r.needs_review,
-    "Models disagree": conflict,
-    "Models agree": (r) => !!r.gemini_suggested_category && !conflict(r),
-    "User corrected": (r) => !!r.user_corrected_category,
-    "Human approved": (r) => approved.includes(r.id),
-    "Awaiting approval": (r) => !approved.includes(r.id),
+    All: () => true,
+    "Needs review": (r) =>
+      !reviewed.includes(r.id) && (r.needs_review || differs(r)),
+    Disagree: differs,
+    Matched: (r) => !!suggestion(r) && !differs(r),
+    Corrected: (r) => !!r.user_corrected_category,
+    Approved: (r) => approved.includes(r.id),
+    Pending: (r) => !reviewed.includes(r.id),
     "Open questions": (r) =>
       b.clarification_questions.some(
         (q) => q.status === "open" && q.related_requirement_ids.includes(r.id),
       ),
   };
-  const rows = b.requirements.filter(
+  const rows = all.filter(
     (r) =>
       (!category || category === r.effective_category) &&
       filters[filter](r) &&
@@ -50,112 +135,214 @@ export function Review({
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
-  const current = rows.find((r) => id === r.id) || rows[0];
+  const r = rows.find((r) => id === r.id) || rows[0];
   const n = b.summary.by_effective_category.F || 0;
+  const matched = comparable.length - disagreements;
+  const code = (c: Code) => (
+    <span className="tag">
+      <em>{c}</em> {m.class_names[c]}
+    </span>
+  );
   return (
     <>
-      <small>02 / Classification</small>
-      <h1>Requirements review</h1>
-      <div className="actions">
-        <p>
-          {n} functional · {b.summary.total_requirements - n} non-functional ·{" "}
-          {b.summary.needs_review_count} need review
-        </p>
-        <button onClick={next}>
-          Clarifications <ArrowRight />
-        </button>
-      </div>
-      <div className="filters">
-        <label>
-          <Search />
-          <input
-            type="search"
-            aria-label="Search requirements"
-            placeholder="Search text or ID"
-            value={query}
-            onChange={(e) => Q(e.target.value)}
-          />
-        </label>
-        <select
-          aria-label="Filter category"
-          value={category}
-          onChange={(e) => C(e.target.value)}
-        >
-          <option value="">All categories</option>
-          {m.class_labels.map((c) => (
-            <option key={c} value={c}>
-              {m.class_names[c]}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Review status"
-          value={filter}
-          onChange={(e) => F(e.target.value)}
-        >
-          {Object.keys(filters).map((x) => (
-            <option key={x}>{x}</option>
-          ))}
-        </select>
-      </div>
-      <div className="columns review">
-        <div className="rows">
-          {rows.length === 0 && (
-            <p>No matches. Change the filters or search.</p>
-          )}
-          {rows.map((r) => (
-            <button
-              key={r.id}
-              aria-pressed={current === r}
-              onClick={() => select(r.id)}
-            >
-              <small>{r.id}</small>
-              <strong>{r.effective_category_name}</strong>
-              <div>{r.text}</div>
-              <sub className={conflict(r) ? "warn" : ""}>
-                ML · {r.ml_prediction.predicted_label} &nbsp; / &nbsp;{" "}
-                {comparison(r)} {r.user_corrected_category && " · Corrected"}{" "}
-                {approved.includes(r.id) && " · Human approved"}
-              </sub>
-            </button>
-          ))}
+      <h1>Requirements</h1>
+      <div className="summary">
+        <div className="actions">
+          <b>
+            {all.length} extracted &nbsp; / &nbsp;{" "}
+            <span className={disagreements ? "warn" : ""}>
+              {disagreements} disagreement{disagreements === 1 ? "" : "s"}
+            </span>
+          </b>
+          <span>
+            {n} functional · {all.length - n} non-functional
+          </span>
         </div>
-        {current && (
+        {comparable.length > 0 && (
+          <div className="track">
+            <progress
+              aria-label="Matching categories"
+              value={matched}
+              max={comparable.length}
+            />
+            {b.mode === "offline_demo" ? "ML vs demo" : "ML vs Gemini"} ·{" "}
+            {Math.round((100 * matched) / comparable.length)}% matched
+          </div>
+        )}
+        <div className="actions">
+          <span>
+            {reviewed.length} reviewed (including {approved.length} approved) ·{" "}
+            {all.length - reviewed.length} pending review
+          </span>
+          <button onClick={next}>
+            Clarifications <ArrowRight />
+          </button>
+        </div>
+      </div>
+      <div className="review">
+        <div>
+          <div className="filters">
+            <label>
+              <Search />
+              <input
+                type="search"
+                aria-label="Search requirements"
+                placeholder="Search requirements…"
+                value={query}
+                onChange={(e) => Q(e.target.value)}
+              />
+            </label>
+            <Category b={b} m={m} value={category} change={C} />
+            <button
+              disabled={!category && !query && filter === "All"}
+              onClick={() => {
+                C("");
+                Q("");
+                F("All");
+              }}
+            >
+              <RotateCcw /> Reset
+            </button>
+          </div>
+          <div className="segments" role="group" aria-label="Review status">
+            {Object.keys(filters).map((x) => (
+              <button key={x} aria-pressed={filter === x} onClick={() => F(x)}>
+                {x} ({all.filter(filters[x]).length})
+              </button>
+            ))}
+          </div>
+          <div className="rows">
+            <div className="row">
+              <span>ID</span>
+              <span>Requirement</span>
+              <span>ML / suggestion</span>
+              <span>Review</span>
+            </div>
+            {!rows.length && <p>No matches. Change the filters or search.</p>}
+            {rows.map((x) => (
+              <button
+                className="row"
+                key={x.id}
+                aria-pressed={r === x}
+                onClick={() => select(x.id)}
+              >
+                <span>{x.id}</span>
+                <span>{x.text}</span>
+                <span>
+                  {code(x.ml_prediction.predicted_label)}
+                  {differs(x) && (
+                    <span className="warn">{code(suggestion(x)!)}</span>
+                  )}
+                  {x.user_corrected_category && (
+                    <sub>Corrected → {x.user_corrected_category}</sub>
+                  )}
+                </span>
+                <span>
+                  {differs(x) ? (
+                    <span className="warn">
+                      <CircleAlert /> Disagree
+                    </span>
+                  ) : suggestion(x) ? (
+                    <span className="good">
+                      <CircleCheck /> Matched
+                    </span>
+                  ) : (
+                    "ML only"
+                  )}
+                  <sub>
+                    {approved.includes(x.id)
+                      ? "Approved"
+                      : reviewed.includes(x.id)
+                        ? "Reviewed"
+                        : x.needs_review
+                          ? "Needs review"
+                          : "Pending"}
+                  </sub>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {r && (
           <aside
-            className="panel"
-            key={
-              current.id +
-              current.effective_category +
-              (current.user_correction_reason ?? "")
-            }
+            className="inspector"
+            key={r.id + r.effective_category + (r.user_correction_reason ?? "")}
           >
-            <small>{current.id} / Review</small>
-            <h3>{current.effective_category_name}</h3>
-            <p>ML prediction · {current.ml_prediction.predicted_name}</p>
-            <p>
-              {current.gemini_suggested_category
-                ? "Gemini · " + m.class_names[current.gemini_suggested_category]
-                : current.demo_suggested_category
-                  ? "Demo rule · " +
-                    m.class_names[current.demo_suggested_category]
-                  : "No second prediction"}
-            </p>
-            <p className={conflict(current) ? "warn" : ""}>
-              {current.review_reason}{" "}
-              {current.user_corrected_category &&
-                "User correction · " + current.effective_category_name}
-            </p>
-            <details>
+            <div className="actions">
+              <h2>{r.id}</h2>
+              {reviewed.includes(r.id) ? (
+                <b className="good">
+                  {approved.includes(r.id) ? "Human approved" : "Reviewed"}
+                </b>
+              ) : (
+                (r.needs_review || differs(r)) && (
+                  <b className="warn">Needs review</b>
+                )
+              )}
+            </div>
+            <div className="pair">
+              ML prediction {code(r.ml_prediction.predicted_label)}
+            </div>
+            {suggestion(r) && (
+              <div className="pair">
+                {r.demo_suggested_category ? "Demo" : "Gemini"} suggestion{" "}
+                {code(suggestion(r)!)}
+              </div>
+            )}
+            {r.user_corrected_category && (
+              <div className="pair">
+                User correction · {r.effective_category_name}
+                <em>{r.user_corrected_category}</em>
+              </div>
+            )}
+            <details open>
               <summary>Source evidence</summary>
-              <blockquote>{current.source_excerpt}</blockquote>
-              <p>{current.extraction_rationale}</p>
+              <blockquote>{r.source_excerpt}</blockquote>
             </details>
+            {b.clarification_questions
+              .filter((q) => q.related_requirement_ids.includes(r.id))
+              .map((q) => (
+                <div key={q.id}>
+                  <b>
+                    {q.id} · {q.question}
+                  </b>
+                  {q.user_answer ? (
+                    <p>{q.user_answer}</p>
+                  ) : notes[q.id] === null ? (
+                    <button onClick={() => note(q.id, "")}>Answer now</button>
+                  ) : (
+                    <>
+                      <textarea
+                        aria-label={"Answer " + q.id}
+                        rows={2}
+                        placeholder="Type your answer…"
+                        maxLength={2000}
+                        value={notes[q.id] ?? ""}
+                        onChange={(e) => note(q.id, e.target.value)}
+                      />
+                      <div className="actions">
+                        <button onClick={() => note(q.id, null)}>Skip</button>
+                        <button
+                          className="primary"
+                          disabled={
+                            !notes[q.id]?.trim() ||
+                            b.confirmed_answers.length >= 100
+                          }
+                          onClick={() => save(q.id)}
+                        >
+                          Save answer
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 const data = new FormData(e.currentTarget);
                 correct({
-                  requirement_id: current.id,
+                  requirement_id: r.id,
                   corrected_category: data.get("code") as Code,
                   reason: String(data.get("reason")).trim() || null,
                 });
@@ -163,10 +350,10 @@ export function Review({
             >
               <label>
                 Correct category
-                <select name="code" defaultValue={current.effective_category}>
+                <select name="code" defaultValue={r.effective_category}>
                   {m.class_labels.map((c) => (
                     <option key={c} value={c}>
-                      {m.class_names[c]}
+                      {c} · {m.class_names[c]}
                     </option>
                   ))}
                 </select>
@@ -175,23 +362,28 @@ export function Review({
                 aria-label="Correction reason"
                 name="reason"
                 maxLength={500}
-                defaultValue={current.user_correction_reason || ""}
+                defaultValue={r.user_correction_reason || ""}
                 placeholder="Reason (optional)"
               />
-              <button className="primary">Apply correction</button>
+              <button>Apply correction</button>
             </form>
-            <button
-              aria-pressed={approved.includes(current.id)}
-              onClick={() => toggle(current.id)}
-            >
-              <Check />
-              {approved.includes(current.id)
-                ? "Revoke approval"
-                : "Approve requirement"}
-            </button>
+            <div className="actions">
+              <button
+                disabled={approved.includes(r.id)}
+                onClick={() => mark(r.id)}
+              >
+                {reviewed.includes(r.id) ? "Undo review" : "Mark reviewed"}
+              </button>
+              <button className="primary" onClick={() => toggle(r.id)}>
+                <Check />
+                {approved.includes(r.id)
+                  ? "Revoke approval"
+                  : "Approve requirement"}
+              </button>
+            </div>
             <sub>
-              Human approval applies to this version in this tab only. Model
-              agreement is not approval.
+              Review and approval apply only to this version in this tab.
+              Matching labels do not measure accuracy.
             </sub>
           </aside>
         )}
