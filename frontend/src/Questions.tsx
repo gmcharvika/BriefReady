@@ -1,11 +1,13 @@
 import type { Brief } from "./api";
 
 export function Questions({
+  displayIds,
   brief: b,
   notes,
   set,
   save,
 }: {
+  displayIds: Map<string, string>;
   brief: Brief;
   notes: Record<string, string | null>;
   set: (v: Record<string, string | null>) => void;
@@ -29,7 +31,10 @@ export function Questions({
           {b.clarification_questions.map((q) => (
             <section className="question" key={q.id}>
               <small>
-                {q.id} / {q.status} · {q.related_requirement_ids.join(", ")}
+                {q.id} / {q.status} ·{" "}
+                {q.related_requirement_ids
+                  .map((id) => displayIds.get(id) ?? id)
+                  .join(", ")}
               </small>
               <h3>{q.question}</h3>
               {q.user_answer ? (

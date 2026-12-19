@@ -1,62 +1,109 @@
-import { containsDemoCode, modeOf, type Analyze, type Brief, type Clarify } from "./api";
+import {
+  containsDemoCode,
+  modeOf,
+  type Analyze,
+  type Brief,
+  type Clarify,
+} from "./api";
 import schema from "./project.schema.json";
 import { names, type Project, type VerifiedRequirement } from "./projectTypes";
 
 export const fileLimit = 4 * 1024 * 1024;
 const invalid = "Invalid project data. Check the file or use an earlier copy.";
 const oversized = "This project exceeds 4 MiB. Choose a smaller project file.";
-const stale = "The project changed during the request. Your current work is unchanged.";
+const stale =
+  "The project changed during the request. Your current work is unchanged.";
 function check(ok: unknown, message = invalid): asserts ok {
   if (!ok) throw Error(message);
 }
 
 // Interpret only the closed, generated schema vocabulary. No runtime code generation.
 type Rule = {
-  $ref?: string; type?: string; const?: unknown; enum?: string[]; anyOf?: Rule[];
-  properties?: Record<string, Rule>; additionalProperties?: Rule | false;
-  items?: Rule; pattern?: string; minLength?: number; maxLength?: number;
-  minItems?: number; maxItems?: number; maxProperties?: number;
+  $ref?: string;
+  type?: string;
+  const?: unknown;
+  enum?: string[];
+  anyOf?: Rule[];
+  properties?: Record<string, Rule>;
+  additionalProperties?: Rule | false;
+  items?: Rule;
+  pattern?: string;
+  minLength?: number;
+  maxLength?: number;
+  minItems?: number;
+  maxItems?: number;
+  maxProperties?: number;
 };
 const defs: Record<string, Rule> = schema.$defs as Record<string, Rule>;
-const safeKey = (key: string) => !Object.hasOwn(Object.prototype, key) && key !== "prototype";
+const safeKey = (key: string) =>
+  !Object.hasOwn(Object.prototype, key) && key !== "prototype";
 function matches(value: unknown, rule: Rule): boolean {
   if (rule.$ref) return matches(value, defs[rule.$ref.slice(8)]);
   if (rule.anyOf) return rule.anyOf.some((r) => matches(value, r));
   if ("const" in rule) return value === rule.const;
   switch (rule.type) {
-    case "null": return value === null;
-    case "boolean": return typeof value === "boolean";
-    case "integer": return Number.isSafeInteger(value);
+    case "null":
+      return value === null;
+    case "boolean":
+      return typeof value === "boolean";
+    case "integer":
+      return Number.isSafeInteger(value);
     case "string": {
       if (typeof value !== "string" || value.length > 24000) return false;
       const n = Array.from(value).length;
-      return n >= (rule.minLength ?? 0) && n <= (rule.maxLength ?? 12000)
-        && (!rule.enum || rule.enum.includes(value))
-        && (!rule.pattern || new RegExp(rule.pattern, "u").test(value));
+      return (
+        n >= (rule.minLength ?? 0) &&
+        n <= (rule.maxLength ?? 12000) &&
+        (!rule.enum || rule.enum.includes(value)) &&
+        (!rule.pattern || new RegExp(rule.pattern, "u").test(value))
+      );
     }
     case "array":
-      return Array.isArray(value) && value.length >= (rule.minItems ?? 0)
-        && value.length <= (rule.maxItems ?? 100) && !!rule.items
-        && value.every((v) => matches(v, rule.items!));
+      return (
+        Array.isArray(value) &&
+        value.length >= (rule.minItems ?? 0) &&
+        value.length <= (rule.maxItems ?? 100) &&
+        !!rule.items &&
+        value.every((v) => matches(v, rule.items!))
+      );
     case "object": {
-      if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+      if (!value || typeof value !== "object" || Array.isArray(value))
+        return false;
       const entries = Object.entries(value);
       const props = rule.properties;
-      if (props) return entries.length === Object.keys(props).length
-        && entries.every(([k, v]) => Object.hasOwn(props, k) && matches(v, props[k]));
+      if (props)
+        return (
+          entries.length === Object.keys(props).length &&
+          entries.every(
+            ([k, v]) => Object.hasOwn(props, k) && matches(v, props[k]),
+          )
+        );
       const extra = rule.additionalProperties;
-      return !!extra && entries.length <= (rule.maxProperties ?? 100)
-        && entries.every(([k, v]) => safeKey(k) && matches(v, extra));
+      return (
+        !!extra &&
+        entries.length <= (rule.maxProperties ?? 100) &&
+        entries.every(([k, v]) => safeKey(k) && matches(v, extra))
+      );
     }
-    default: return false;
+    default:
+      return false;
   }
 }
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const uuid =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const display = (n: number) => "REQ-" + String(n).padStart(3, "0");
 function unique(ids: string[]) {
   const values = new Set(ids);
-  check(values.size === ids.length && ids.every((id) => safeKey(id) && !/\s/u.test(id) && [...id].every((ch) => ch.charCodeAt(0) >= 32)));
+  check(
+    values.size === ids.length &&
+      ids.every(
+        (id) =>
+          safeKey(id) &&
+          !/\s/u.test(id) &&
+          [...id].every((ch) => ch.charCodeAt(0) >= 32),
+      ),
+  );
   return values;
 }
 function links(ids: string[], valid: Set<string>) {
@@ -68,18 +115,41 @@ function provenance(r: VerifiedRequirement, mode: Brief["mode"]) {
   const ml = r.ml_prediction.predicted_label;
   const ai = r.gemini_suggested_category;
   const user = r.user_corrected_category;
-  check((mode === "live_gemini") === !!ai && (mode === "offline_demo") === !!r.demo_suggested_category);
-  check(r.ml_prediction.predicted_name === names[ml] &&
-    r.gemini_suggested_category_name === (ai ? names[ai] : null) &&
-    r.effective_category === (user ?? ml) && r.effective_category_name === names[r.effective_category]);
-  check(r.agreement_status === (user ? "user_override" : !ai ? "ml_only" : ml === ai ? "agree" : "disagree"));
-  check(r.needs_review === (r.status === "needs_clarification" || (!user && ai !== ml)));
+  check(
+    (mode === "live_gemini") === !!ai &&
+      (mode === "offline_demo") === !!r.demo_suggested_category,
+  );
+  check(
+    r.ml_prediction.predicted_name === names[ml] &&
+      r.gemini_suggested_category_name === (ai ? names[ai] : null) &&
+      r.effective_category === (user ?? ml) &&
+      r.effective_category_name === names[r.effective_category],
+  );
+  check(
+    r.agreement_status ===
+      (user
+        ? "user_override"
+        : !ai
+          ? "ml_only"
+          : ml === ai
+            ? "agree"
+            : "disagree"),
+  );
+  check(
+    r.needs_review ===
+      (r.status === "needs_clarification" || (!user && ai !== ml)),
+  );
 }
 
 function validateBrief(b: Brief, archived: Brief["gaps"] = []) {
-  check(b.original_description.trim().length >= 10 && b.brief_id.trim() &&
-    b.is_simulated === (b.mode === "offline_demo") &&
-    (b.mode === "live_gemini" ? b.ai_provider_model?.trim() : b.ai_provider_model === null));
+  check(
+    b.original_description.trim().length >= 10 &&
+      b.brief_id.trim() &&
+      b.is_simulated === (b.mode === "offline_demo") &&
+      (b.mode === "live_gemini"
+        ? b.ai_provider_model?.trim()
+        : b.ai_provider_model === null),
+  );
   const req = unique(b.requirements.map((r) => r.id));
   const gaps = [...b.gaps, ...archived];
   const gapIds = unique(gaps.map((g) => g.id));
@@ -93,65 +163,127 @@ function validateBrief(b: Brief, archived: Brief["gaps"] = []) {
   for (const q of b.clarification_questions) {
     links(q.related_requirement_ids, req);
     links(q.related_gap_ids, gapIds);
-    check(q.user_answer === (latest.get(q.id) ?? null) && (q.status === "answered") === latest.has(q.id));
+    check(
+      q.user_answer === (latest.get(q.id) ?? null) &&
+        (q.status === "answered") === latest.has(q.id),
+    );
   }
-  links(b.user_corrections.map((c) => c.requirement_id), req);
+  links(
+    b.user_corrections.map((c) => c.requirement_id),
+    req,
+  );
   const counts = new Map<string, number>();
   for (const r of b.requirements) {
     provenance(r, b.mode);
-    const correction = b.user_corrections.find((c) => c.requirement_id === r.id);
-    check((correction?.corrected_category ?? null) === r.user_corrected_category &&
-      (correction?.reason ?? null) === r.user_correction_reason);
-    counts.set(r.effective_category, (counts.get(r.effective_category) ?? 0) + 1);
+    const correction = b.user_corrections.find(
+      (c) => c.requirement_id === r.id,
+    );
+    check(
+      (correction?.corrected_category ?? null) === r.user_corrected_category &&
+        (correction?.reason ?? null) === r.user_correction_reason,
+    );
+    counts.set(
+      r.effective_category,
+      (counts.get(r.effective_category) ?? 0) + 1,
+    );
   }
   const s = b.summary;
-  check(s.total_requirements === req.size && s.gap_count === b.gaps.length &&
-    s.answered_questions_count === latest.size && s.open_questions_count === questions.size - latest.size &&
-    b.unresolved_questions_count === s.open_questions_count && s.user_override_count === b.user_corrections.length &&
-    s.disagreement_count === b.requirements.filter((r) => r.agreement_status === "disagree").length &&
-    s.needs_review_count === b.requirements.filter((r) => r.needs_review).length &&
-    counts.size === Object.keys(s.by_effective_category).length &&
-    [...counts].every(([code, n]) => s.by_effective_category[code] === n));
+  check(
+    s.total_requirements === req.size &&
+      s.gap_count === b.gaps.length &&
+      s.answered_questions_count === latest.size &&
+      s.open_questions_count === questions.size - latest.size &&
+      b.unresolved_questions_count === s.open_questions_count &&
+      s.user_override_count === b.user_corrections.length &&
+      s.disagreement_count ===
+        b.requirements.filter((r) => r.agreement_status === "disagree")
+          .length &&
+      s.needs_review_count ===
+        b.requirements.filter((r) => r.needs_review).length &&
+      counts.size === Object.keys(s.by_effective_category).length &&
+      [...counts].every(([code, n]) => s.by_effective_category[code] === n),
+  );
 }
 
 export function emptyProject(): Project {
   const now = new Date().toISOString();
   return {
-    format: "BriefReady Project", schemaVersion: 1, projectId: crypto.randomUUID(),
-    createdAt: now, updatedAt: now, name: "", draft: { name: "", text: "", mode: "demo" },
-    brief: null, initial: null, addedOriginals: [], resolvedGaps: [],
-    nextNumber: 1, identities: [], notes: {}, corrections: {},
+    format: "BriefReady Project",
+    schemaVersion: 1,
+    projectId: crypto.randomUUID(),
+    createdAt: now,
+    updatedAt: now,
+    name: "",
+    draft: { name: "", text: "", mode: "demo" },
+    brief: null,
+    initial: null,
+    addedOriginals: [],
+    resolvedGaps: [],
+    nextNumber: 1,
+    identities: [],
+    notes: {},
+    corrections: {},
   };
 }
 
 function sameSource(first: Brief, current: Brief) {
-  check(first.brief_id === current.brief_id && first.mode === current.mode &&
-    first.original_description === current.original_description);
+  check(
+    first.brief_id === current.brief_id &&
+      first.mode === current.mode &&
+      first.original_description === current.original_description,
+  );
   for (const old of first.requirements)
-    check(current.requirements.find((r) => r.id === old.id)?.source_excerpt === old.source_excerpt);
+    check(
+      current.requirements.find((r) => r.id === old.id)?.source_excerpt ===
+        old.source_excerpt,
+    );
   for (const old of first.clarification_questions) {
     const q = current.clarification_questions.find((v) => v.id === old.id);
-    check(q && q.question === old.question && q.reason === old.reason &&
-      JSON.stringify(q.related_requirement_ids) === JSON.stringify(old.related_requirement_ids) &&
-      JSON.stringify(q.related_gap_ids) === JSON.stringify(old.related_gap_ids));
+    check(
+      q &&
+        q.question === old.question &&
+        q.reason === old.reason &&
+        JSON.stringify(q.related_requirement_ids) ===
+          JSON.stringify(old.related_requirement_ids) &&
+        JSON.stringify(q.related_gap_ids) ===
+          JSON.stringify(old.related_gap_ids),
+    );
   }
 }
 
 export function validate(value: unknown): asserts value is Project {
   check(matches(value, schema as Rule));
   const p = value as Project;
-  check([p.createdAt, p.updatedAt].every((t) => Number.isFinite(Date.parse(t)) &&
-    new Date(t).toISOString() === t));
+  check(
+    [p.createdAt, p.updatedAt].every(
+      (t) => Number.isFinite(Date.parse(t)) && new Date(t).toISOString() === t,
+    ),
+  );
   const uuids = [p.projectId, ...p.identities.map((r) => r.uuid)];
   unique(uuids);
-  check(uuids.every((id) => uuid.test(id)) && p.nextNumber > p.identities.length && p.nextNumber < 1e9);
+  check(
+    uuids.every((id) => uuid.test(id)) &&
+      p.nextNumber > p.identities.length &&
+      p.nextNumber < 1e9,
+  );
   const req = unique(p.identities.map((i) => i.apiId));
-  p.identities.forEach((i, j) => check(i.displayId === display(p.nextNumber - req.size + j)));
+  p.identities.forEach((i, j) =>
+    check(i.displayId === display(p.nextNumber - req.size + j)),
+  );
   links(Object.keys(p.corrections), req);
-  links(Object.keys(p.notes), new Set(p.brief?.clarification_questions.map((q) => q.id)));
+  links(
+    Object.keys(p.notes),
+    new Set(p.brief?.clarification_questions.map((q) => q.id)),
+  );
   if (!p.brief) {
-    check(!p.initial && !req.size && !p.addedOriginals.length && !p.resolvedGaps.length &&
-      !p.name && p.nextNumber === 1);
+    check(
+      !p.initial &&
+        !req.size &&
+        !p.addedOriginals.length &&
+        !p.resolvedGaps.length &&
+        !p.name &&
+        p.nextNumber === 1,
+    );
     return;
   }
   const b = p.brief;
@@ -160,22 +292,42 @@ export function validate(value: unknown): asserts value is Project {
   validateBrief(b, p.resolvedGaps);
   sameSource(p.initial, b);
   const knownGaps = new Set([...p.resolvedGaps, ...b.gaps].map((g) => g.id));
-  links(p.initial.gaps.map((g) => g.id), knownGaps);
+  links(
+    p.initial.gaps.map((g) => g.id),
+    knownGaps,
+  );
   const first = [...p.initial.requirements, ...p.addedOriginals];
   check(req.size === b.requirements.length && first.length === req.size);
-  links(first.map((r) => r.id), req);
+  links(
+    first.map((r) => r.id),
+    req,
+  );
   for (const r of first) {
     provenance(r, b.mode);
-    check(b.requirements.find((v) => v.id === r.id)?.source_excerpt === r.source_excerpt);
+    check(
+      b.requirements.find((v) => v.id === r.id)?.source_excerpt ===
+        r.source_excerpt,
+    );
   }
-  check(!p.initial.confirmed_answers.length && !p.initial.user_corrections.length);
+  check(
+    !p.initial.confirmed_answers.length && !p.initial.user_corrections.length,
+  );
+}
+
+function checkSafeText(text: string) {
+  check(
+    !containsDemoCode(text) &&
+      !/AIza[\w-]{35}|Bearer\s+[\w.-]{16,}|(?:api[_-]?key|access[_-]?token)\s*[:=]\s*[\w.-]{12,}/i.test(
+        text,
+      ),
+    "Possible credential in project text. Remove it before saving.",
+  );
 }
 
 export function serialize(p: Project) {
   validate(p);
   const text = JSON.stringify(p);
-  check(!containsDemoCode(text) && !/AIza[\w-]{35}|Bearer\s+[\w.-]{16,}|(?:api[_-]?key|access[_-]?token)\s*[:=]\s*[\w.-]{12,}/i.test(text),
-    "Possible credential in project text. Remove it before saving.");
+  checkSafeText(text);
   check(new Blob([text]).size <= fileLimit, oversized);
   return text;
 }
@@ -184,29 +336,59 @@ export async function openFile(file: Blob): Promise<Project> {
   check(file.size <= fileLimit, oversized);
   let value: unknown;
   try {
-    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()));
+    value = JSON.parse(
+      new TextDecoder("utf-8", { fatal: true }).decode(
+        await file.arrayBuffer(),
+      ),
+    );
   } catch {
-    throw Error("Cannot read this file. Choose a valid BriefReady project JSON file.");
+    throw Error(
+      "Cannot read this file. Choose a valid BriefReady project JSON file.",
+    );
   }
-  check(value && typeof value === "object" && "format" in value && value.format === "BriefReady Project",
-    "Choose a .briefready.json project. A final brief export cannot restore your workspace.");
-  check("schemaVersion" in value && value.schemaVersion === 1,
-    "Unsupported project version. Open it with a compatible version of BriefReady.");
+  check(
+    value &&
+      typeof value === "object" &&
+      "format" in value &&
+      value.format === "BriefReady Project",
+    "Choose a .briefready.json project. A final brief export cannot restore your workspace.",
+  );
+  check(
+    "schemaVersion" in value && value.schemaVersion === 1,
+    "Unsupported project version. Open it with a compatible version of BriefReady.",
+  );
   validate(value);
+  checkSafeText(JSON.stringify(value));
   return value;
 }
 
 function reviewContent(b: Brief, id: string) {
-  return JSON.stringify([b.requirements.find((r) => r.id === id),
-    b.clarification_questions.filter((q) => q.related_requirement_ids.includes(id)),
-    b.gaps.filter((g) => g.related_requirement_ids.includes(id))]);
+  return JSON.stringify([
+    b.requirements.find((r) => r.id === id),
+    b.clarification_questions.filter((q) =>
+      q.related_requirement_ids.includes(id),
+    ),
+    b.gaps.filter((g) => g.related_requirement_ids.includes(id)),
+  ]);
 }
 
 // Each edit replaces the immutable project object. Never merge into a later head.
-export function accept(current: Project, submitted: Project, data: Analyze | Clarify, result: Brief): Project {
+export function accept(
+  current: Project,
+  submitted: Project,
+  data: Analyze | Clarify,
+  result: Brief,
+): Project {
   check(current === submitted, stale);
-  check(matches(result, defs.BriefResponse), "Incomplete response. Your previous work is unchanged.");
-  check(result.original_description === data.project_description && modeOf(result) === data.mode, stale);
+  check(
+    matches(result, defs.BriefResponse),
+    "Incomplete response. Your previous work is unchanged.",
+  );
+  check(
+    result.original_description === data.project_description &&
+      modeOf(result) === data.mode,
+    stale,
+  );
   const update = "brief_id" in data;
   const prior = update ? current.brief : null;
   const notes = update ? { ...current.notes } : {};
@@ -216,30 +398,67 @@ export function accept(current: Project, submitted: Project, data: Analyze | Cla
     check(prior && prior.brief_id === data.brief_id, stale);
     sameSource(prior, result);
     const history = [...prior.confirmed_answers, ...data.answers];
-    check(history.length === result.confirmed_answers.length && history.every((a, i) =>
-      a.question_id === result.confirmed_answers[i].question_id && a.answer.trim() === result.confirmed_answers[i].answer), stale);
-    const expected = new Map([...prior.user_corrections, ...data.corrections].map((c) => [c.requirement_id, c]));
-    check(expected.size === result.user_corrections.length && result.user_corrections.every((c) =>
-      expected.get(c.requirement_id)?.corrected_category === c.corrected_category &&
-      expected.get(c.requirement_id)?.reason === c.reason), stale);
+    check(
+      history.length === result.confirmed_answers.length &&
+        history.every(
+          (a, i) =>
+            a.question_id === result.confirmed_answers[i].question_id &&
+            a.answer.trim() === result.confirmed_answers[i].answer,
+        ),
+      stale,
+    );
+    const expected = new Map(
+      [...prior.user_corrections, ...data.corrections].map((c) => [
+        c.requirement_id,
+        c,
+      ]),
+    );
+    check(
+      expected.size === result.user_corrections.length &&
+        result.user_corrections.every(
+          (c) =>
+            expected.get(c.requirement_id)?.corrected_category ===
+              c.corrected_category &&
+            expected.get(c.requirement_id)?.reason === c.reason,
+        ),
+      stale,
+    );
     for (const a of data.answers) delete notes[a.question_id];
     for (const c of data.corrections) delete corrections[c.requirement_id];
-    archived.push(...prior.gaps.filter((g) => !result.gaps.some((v) => v.id === g.id)));
+    archived.push(
+      ...prior.gaps.filter((g) => !result.gaps.some((v) => v.id === g.id)),
+    );
   }
   let nextNumber = current.nextNumber;
-  const identities = prior ? current.identities.map((item) =>
-    reviewContent(prior, item.apiId) === reviewContent(result, item.apiId)
-      ? item : { ...item, review: "pending" as const }) : [];
+  const identities = prior
+    ? current.identities.map((item) =>
+        reviewContent(prior, item.apiId) === reviewContent(result, item.apiId)
+          ? item
+          : { ...item, review: "pending" as const },
+      )
+    : [];
   const addedOriginals = prior ? [...current.addedOriginals] : [];
   for (const r of result.requirements) {
     if (identities.some((item) => item.apiId === r.id)) continue;
-    identities.push({ apiId: r.id, displayId: display(nextNumber++), uuid: crypto.randomUUID(), review: "pending" });
+    identities.push({
+      apiId: r.id,
+      displayId: display(nextNumber++),
+      uuid: crypto.randomUUID(),
+      review: "pending",
+    });
     if (prior) addedOriginals.push(r);
   }
   const next: Project = {
-    ...current, name: prior ? current.name : current.draft.name.trim(),
-    brief: result, initial: prior ? current.initial : result, identities, nextNumber,
-    notes, corrections, resolvedGaps: archived, addedOriginals,
+    ...current,
+    name: prior ? current.name : current.draft.name.trim(),
+    brief: result,
+    initial: prior ? current.initial : result,
+    identities,
+    nextNumber,
+    notes,
+    corrections,
+    resolvedGaps: archived,
+    addedOriginals,
   };
   serialize(next);
   return next;

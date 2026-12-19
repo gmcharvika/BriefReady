@@ -24,14 +24,44 @@ button.primary:disabled {
   border-color: #dddcd2;
   color: #625f5c;
 }
+nav {
+  max-height: 100dvh;
+  overflow-y: auto;
+}
 .project {
+  margin: 30px 5px 22px;
+  border-block: 1px solid #645f67;
+}
+.project summary {
   display: flex;
   gap: 12px;
   align-items: center;
-  border-block: 1px solid #645f67;
   font-weight: 600;
-  margin: 30px 5px 22px;
-  padding: 20px 8px;
+  padding: 14px 8px;
+}
+.project summary span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.project summary svg {
+  flex-shrink: 0;
+}
+.project[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.project small,
+.project p {
+  display: block;
+  color: #ddd8e0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.project p {
+  margin: 8px 10px 16px;
+}
+.project input[hidden] {
+  display: none;
 }
 nav button[aria-current],
 nav button[aria-current]:hover:not(:disabled) {

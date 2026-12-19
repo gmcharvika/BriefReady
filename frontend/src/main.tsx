@@ -21,11 +21,13 @@ import {
   modeOf,
   type Health,
   type Model,
-  type Brief,
+  type Code,
   type Analyze,
   type Clarify,
 } from "./api";
-import { Workspace, type Draft } from "./Workspace";
+import { accept, emptyProject, openFile, serialize } from "./project";
+import { names, type Project, type Draft } from "./projectTypes";
+import { Workspace } from "./Workspace";
 import { Review } from "./Review";
 import { Questions } from "./Questions";
 import { Document } from "./Document";
@@ -45,17 +47,55 @@ const pages = [
 const icons = [House, ListChecks, MessagesSquare, FileText, FlaskConical];
 function App() {
   const [locked, lock] = useState(false);
+  const [disconnected, setDisconnected] = useState(false);
   const [prompt, ask] = useState<{ message: string; proceed: () => void }>();
   const [page, P] = useState(0),
     [menu, M] = useState(false);
-  const [draft, D] = useState<Draft>({ name: "", text: "", mode: "demo" });
-  const [name, N] = useState(""),
-    [brief, B] = useState<Brief>(),
-    [approved, A] = useState<string[]>([]);
-  const [reviewed, setReviewed] = useState<string[]>([]);
-  const [original, setOriginal] = useState<Brief>();
+  const [project, setProject] = useState(emptyProject);
+  const current = useRef(project);
+  const [dirty, setDirty] = useState(false);
+  const [fileMessage, notify] = useState("");
+  const files = useRef<HTMLDetailsElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const { draft, name, brief, notes, identities } = project;
+  const displayIds = new Map(identities.map((i) => [i.apiId, i.displayId]));
+  const reviewed = identities
+    .filter((i) => i.review !== "pending")
+    .map((i) => i.apiId);
+  const approved = identities
+    .filter((i) => i.review === "approved")
+    .map((i) => i.apiId);
   const [notice, setNotice] = useState("");
-  const [notes, T] = useState<Record<string, string | null>>({});
+  function replace(value: Project, changed: boolean) {
+    current.current = value;
+    setProject(value);
+    setDirty(changed);
+    notify("");
+  }
+  function change(patch: Partial<Project>) {
+    replace(
+      { ...current.current, ...patch, updatedAt: new Date().toISOString() },
+      true,
+    );
+  }
+  const D = (draft: Draft) => change({ draft });
+  const T = (notes: Project["notes"]) => change({ notes });
+  function review(id: string, next: Project["identities"][number]["review"]) {
+    change({
+      identities: identities.map((i) =>
+        i.apiId === id ? { ...i, review: next } : i,
+      ),
+    });
+  }
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
   const [health, H] = useState<Health>(),
     [model, L] = useState<Model>();
   const [error, E] = useState(""),
@@ -68,10 +108,68 @@ function App() {
   const answers = Object.entries(notes).flatMap(([question_id, v]) =>
     v?.trim() ? [{ question_id, answer: v.trim() }] : [],
   );
+  function closeFiles() {
+    if (files.current) files.current.open = false;
+    M(false);
+  }
+  function showFileError(error: unknown) {
+    closeFiles();
+    notify("");
+    E(
+      error instanceof Error
+        ? error.message
+        : "File operation failed. Try another file.",
+    );
+  }
+  function replaceWorkspace(value: Project, message: string) {
+    closeFiles();
+    const proceed = () => {
+      if (current.current !== project)
+        return showFileError(Error("Project changed. Try again."));
+      replace(value, false);
+      go(0);
+      E("");
+      notify(message);
+    };
+    if (dirty)
+      ask({
+        message:
+          "Discard unsaved changes and replace this project? Cancel to save a copy first.",
+        proceed,
+      });
+    else proceed();
+  }
+  function saveFile() {
+    try {
+      const text = serialize(project);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([text], { type: "application/json" }),
+      );
+      a.download =
+        (draft.name.trim() || name || "Untitled").replace(
+          /[^a-z0-9_-]+/gi,
+          "-",
+        ) + ".briefready.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      setDirty(false);
+      setNotice("");
+      E("");
+      closeFiles();
+      notify(
+        "Project download started. Keep the .briefready.json file to reopen your work.",
+      );
+      main.current?.focus();
+    } catch (err) {
+      showFileError(err);
+    }
+  }
   function go(i: number) {
+    closeFiles();
+    notify("");
     P(i);
     setNotice("");
-    M(false);
     if (ready) E("");
     window.scrollTo(0, 0);
     main.current?.focus();
@@ -81,6 +179,7 @@ function App() {
     Promise.all([api.health(c.signal), api.model(c.signal)])
       .then(([h, m]) => {
         if (!c.signal.aborted) {
+          setDisconnected(false);
           H(h);
           L(m);
           if (!h.model_loaded) E("Model unavailable.");
@@ -89,13 +188,27 @@ function App() {
       .catch((err) => {
         if (c.signal.aborted) return;
         if (err instanceof AccessRequired) lock(true);
-        else E(import.meta.env.PROD && err instanceof Error && !(err instanceof TypeError)
-          ? err.message : "Cannot connect to BriefReady. Check the API server.");
+        else {
+          setDisconnected(true);
+          E(
+            import.meta.env.PROD &&
+              err instanceof Error &&
+              !(err instanceof TypeError)
+              ? err.message
+              : "Cannot connect to BriefReady. Check the API server.",
+          );
+        }
       });
     return () => c.abort();
   }, [attempt]);
   async function send(data: Analyze | Clarify, confirmed = false) {
     if (controller.current) return;
+    if (!ready) {
+      E(
+        "Reconnect to the API to submit changes. You can still save your project.",
+      );
+      return;
+    }
     const update = "brief_id" in data;
     if (data.mode === "live" && !live) {
       E("Live AI is unavailable.");
@@ -128,73 +241,17 @@ function App() {
     try {
       const result = await api.submit(c.signal, data);
       if (c.signal.aborted) return;
-      if (
-        !result.requirements?.length ||
-        result.original_description !== data.project_description ||
-        modeOf(result) !== data.mode
-      )
-        throw Error("Incomplete analysis. Previous state preserved.");
-      if (
-        update &&
-        brief &&
-        (result.brief_id !== brief.brief_id ||
-          brief.requirements.some(
-            (r) => !result.requirements.some((x) => x.id === r.id),
-          ) ||
-          brief.clarification_questions.some(
-            (q) => !result.clarification_questions.some((x) => x.id === q.id),
-          ))
-      )
-        throw Error("Incomplete refinement. Previous brief preserved.");
-      if (!update) {
-        N(draft.name.trim());
-        T({});
-        A([]);
-        setReviewed([]);
-        setOriginal(result);
-        go(1);
-      } else {
-        setOriginal((initial) =>
-          initial
-            ? {
-                ...initial,
-                requirements: [
-                  ...initial.requirements,
-                  ...result.requirements.filter(
-                    (r) => !initial.requirements.some((x) => x.id === r.id),
-                  ),
-                ],
-              }
-            : result,
-        );
-        const saved = data.answers.map((a) => a.question_id);
-        T((prev) =>
-          Object.fromEntries(
-            Object.entries(prev).filter(([id]) => !saved.includes(id)),
-          ),
-        );
-        const unchanged = (id: string) => {
-          const version = (b: Brief | undefined) =>
-            JSON.stringify([
-              b?.requirements.find((r) => r.id === id),
-              b?.clarification_questions.filter((q) =>
-                q.related_requirement_ids.includes(id),
-              ),
-            ]);
-          return version(brief) === version(result);
-        };
-        A((ids) => ids.filter(unchanged));
-        setReviewed((ids) => ids.filter(unchanged));
+      const updated = accept(current.current, project, data, result);
+      change(updated);
+      if (!update) go(1);
+      else {
+        const saved = data.answers.length;
         setNotice(
-          (saved.length
-            ? saved.length +
-              " answer" +
-              (saved.length === 1 ? "" : "s") +
-              " saved"
+          (saved
+            ? saved + " answer" + (saved === 1 ? "" : "s") + " saved"
             : "Correction saved") + ". Your brief has been updated.",
         );
       }
-      B(result);
     } catch (e) {
       if (e instanceof AccessRequired) lock(true);
       E(
@@ -232,10 +289,61 @@ function App() {
           </button>
         </div>
         <div className="links">
-          <div className="project">
-            <Folder />
-            {name || draft.name || "New project"}
-          </div>
+          <details
+            className="project"
+            ref={files}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.currentTarget.open = false;
+                e.currentTarget.querySelector("summary")?.focus();
+                e.stopPropagation();
+              }
+            }}
+          >
+            <summary>
+              <Folder aria-hidden="true" />
+              <span>
+                {name || draft.name || "Untitled"}
+                <small>Project files{dirty ? " (unsaved)" : ""}</small>
+              </span>
+              <ChevronRight />
+            </summary>
+            <button
+              onClick={() =>
+                replaceWorkspace(emptyProject(), "New project started.")
+              }
+            >
+              New project
+            </button>
+            <button onClick={saveFile}>Save project</button>
+            <button onClick={() => picker.current?.click()}>
+              Open project
+            </button>
+            <input
+              hidden
+              type="file"
+              ref={picker}
+              accept=".json,application/json"
+              aria-label="Choose a BriefReady project"
+              onChange={async (event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (!file) return;
+                try {
+                  replaceWorkspace(
+                    await openFile(file),
+                    "Project opened. Drafts and review decisions restored.",
+                  );
+                } catch (err) {
+                  showFileError(err);
+                }
+              }}
+            />
+            <p>
+              Save a reusable project with drafts and reviews. Final brief
+              exports are for sharing.
+            </p>
+          </details>
           {pages.map((label, i) => {
             const Icon = icons[i];
             return (
@@ -281,20 +389,21 @@ function App() {
             <span className={ready ? "online" : ""}>
               {ready
                 ? "API connected"
-                : error
+                : error || disconnected
                   ? "API unavailable"
                   : "Connecting…"}
             </span>
           )}
         </div>
         <div className="content" key={page}>
-          {error && (
+          {(error || disconnected) && (
             <div
               ref={(el) => el?.scrollIntoView({ block: "nearest" })}
               className="alert"
               role="alert"
             >
-              {error}{" "}
+              {error ||
+                "API offline. You can still open, review and save projects."}{" "}
               {!ready && (
                 <button
                   onClick={() => {
@@ -305,6 +414,21 @@ function App() {
                   Reconnect
                 </button>
               )}
+            </div>
+          )}
+          {fileMessage && (
+            <div
+              role="status"
+              className="saved"
+              ref={(el) => el?.scrollIntoView({ block: "nearest" })}
+            >
+              {fileMessage}
+              <button
+                aria-label="Dismiss file message"
+                onClick={() => notify("")}
+              >
+                <X />
+              </button>
             </div>
           )}
           {notice && (
@@ -341,16 +465,24 @@ function App() {
               analyze={() => send({ project_description: draft.text, mode })}
             />
           )}
-          {brief && model && page === 1 && (
+          {brief && page === 1 && (
             <Review
               brief={brief}
-              model={model}
+              model={
+                model ?? {
+                  class_labels: Object.keys(names) as Code[],
+                  class_names: names,
+                }
+              }
+              corrections={project.corrections}
+              editCorrection={(id, value) =>
+                change({ corrections: { ...project.corrections, [id]: value } })
+              }
+              displayIds={displayIds}
               approved={approved}
               reviewed={reviewed}
               mark={(id) =>
-                setReviewed((ids) =>
-                  ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
-                )
+                review(id, reviewed.includes(id) ? "pending" : "reviewed")
               }
               notes={notes}
               note={(id, v) => T({ ...notes, [id]: v })}
@@ -363,20 +495,16 @@ function App() {
                   ),
                 )
               }
-              toggle={(id) => {
-                setReviewed((ids) => (ids.includes(id) ? ids : [...ids, id]));
-                A(
-                  approved.includes(id)
-                    ? approved.filter((x) => x !== id)
-                    : [...approved, id],
-                );
-              }}
+              toggle={(id) =>
+                review(id, approved.includes(id) ? "reviewed" : "approved")
+              }
               correct={(c) => send(clarification(brief, [], [c]))}
               next={() => go(2)}
             />
           )}
           {brief && page === 2 && (
             <Questions
+              displayIds={displayIds}
               brief={brief}
               notes={notes}
               set={T}
@@ -385,7 +513,11 @@ function App() {
           )}
           {brief && page === 3 && (
             <Document
-              original={original || brief}
+              displayIds={displayIds}
+              originals={[
+                ...(project.initial?.requirements ?? []),
+                ...project.addedOriginals,
+              ]}
               reviewed={reviewed}
               brief={brief}
               name={name}
@@ -399,22 +531,37 @@ function App() {
       {locked && (
         <dialog
           aria-labelledby="demo-title"
-          ref={(el) => { if (el && !el.open) el.showModal(); }}
+          ref={(el) => {
+            if (el && !el.open) el.showModal();
+          }}
           onCancel={(e) => e.preventDefault()}
         >
-          <form onSubmit={(e) => {
-            e.preventDefault();
-            setDemoCode(String(new FormData(e.currentTarget).get("code")).trim());
-            lock(false);
-            E("");
-            R(attempt + 1);
-          }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setDemoCode(
+                String(new FormData(e.currentTarget).get("code")).trim(),
+              );
+              lock(false);
+              E("");
+              R(attempt + 1);
+            }}
+          >
             <h2 id="demo-title">BriefReady private demo</h2>
             {attempt > 0 && <p role="alert">Check your code and try again.</p>}
-            <label>Demo code
-              <input name="code" type="password" required autoComplete="off" maxLength={43} />
+            <label>
+              Demo code
+              <input
+                name="code"
+                type="password"
+                required
+                autoComplete="off"
+                maxLength={43}
+              />
             </label>
-            <button className="primary" type="submit">Open workspace</button>
+            <button className="primary" type="submit">
+              Open workspace
+            </button>
           </form>
         </dialog>
       )}

@@ -49,7 +49,7 @@ async function checkBrowser() {
     if (backend.exitCode !== null) throw Error("API startup failed");
     if (
       await fetch(api + "/health")
-        .then((r) => hosted ? r.status === 401 : r.ok)
+        .then((r) => (hosted ? r.status === 401 : r.ok))
         .catch(() => false)
     )
       break;
@@ -58,18 +58,29 @@ async function checkBrowser() {
   if (hosted) {
     browser = await chromium.launch({ channel: "chrome", headless: true });
     const page = await browser.newPage();
-    await page.route("**/*", route =>
-      new URL(route.request().url()).origin === api ? route.continue() : route.abort());
+    await page.route("**/*", (route) =>
+      new URL(route.request().url()).origin === api
+        ? route.continue()
+        : route.abort(),
+    );
     await page.goto(api);
     for (const code of ["wrong", "x".repeat(43)]) {
       await page.getByLabel("Demo code").fill(code);
-      await page.getByRole("button", {name: "Open workspace"}).click();
-      if (code === "wrong") await page.getByText("Check your code", {exact:false}).waitFor();
+      await page.getByRole("button", { name: "Open workspace" }).click();
+      if (code === "wrong")
+        await page.getByText("Check your code", { exact: false }).waitFor();
     }
-    await page.getByText("API connected", {exact:false}).first().waitFor();
+    await page.getByText("API connected", { exact: false }).first().waitFor();
+    await page.locator(".project summary").click();
+    const saved = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Save project" }).click();
+    const content = await readFile(await (await saved).path(), "utf8");
+    assert(!content.includes("x".repeat(43)));
     await page.reload();
     await page.getByLabel("Demo code").waitFor();
-    console.log("PASS: production same-origin access challenge, rejection, unlock and reload");
+    console.log(
+      "PASS: production same-origin access challenge, rejection, unlock and reload",
+    );
     return;
   }
   assert.equal(
@@ -93,6 +104,7 @@ async function checkBrowser() {
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("dialog", (d) => d.accept());
   let offline = true,
+    attempted = 0,
     posts = 0,
     delay = false;
   await p.route("**/*", async (route) => {
@@ -100,6 +112,7 @@ async function checkBrowser() {
     if (![api, "http://127.0.0.1:18752"].includes(new URL(req.url()).origin))
       return route.abort();
     if (req.url().startsWith(api)) {
+      if (req.method() === "POST") attempted++;
       if (offline) return route.abort();
       if (req.method() === "POST") {
         posts++;
@@ -124,6 +137,31 @@ async function checkBrowser() {
   if (mockLive) {
     const { checkMockLive } = await import("./mock-live.mjs");
     await checkMockLive(p);
+    await p.locator(".project summary").click();
+    const saved = p.waitForEvent("download");
+    await btn("Save project").click();
+    const path = await (await saved).path();
+    const snapshot = JSON.parse(await readFile(path, "utf8"));
+    assert.equal(snapshot.brief.mode, "live_gemini");
+    assert.equal(snapshot.brief.confirmed_answers.length, 2);
+    offline = true;
+    await p.reload({ waitUntil: "domcontentloaded" });
+    await see("Cannot connect");
+    await p.locator(".project summary").click();
+    await p.locator("input[type=file]").setInputFiles({
+      name: "mock.briefready.json",
+      mimeType: "application/json",
+      buffer: await readFile(path),
+    });
+    await see("Project opened");
+    await p.getByRole("button", {name: "Requirements", exact: true}).click();
+    await see("Gemini suggestion");
+    await btn("Final brief").first().click();
+    await p
+      .locator("article .criterion")
+      .filter({ hasText: "2 seconds" })
+      .waitFor();
+    assert.equal(attempted, 4);
     assert.equal(posts, 4);
     assert.deepEqual(errors, []);
     console.log(
@@ -134,6 +172,7 @@ async function checkBrowser() {
   await p.evaluate(() => document.fonts.ready);
   await p.evaluate(() => window.scrollTo(0, 0));
   const capture = async (name) => {
+    if (!process.argv.includes("--screenshots")) return;
     await p.evaluate(() => document.fonts.ready);
     await p.evaluate(() => window.scrollTo(0, 0));
     await sleep(300);
@@ -236,6 +275,9 @@ async function checkBrowser() {
   assert(await p.locator("nav").isHidden());
   assert((await p.pdf()).length > 1000);
   await p.emulateMedia({ media: "screen" });
+  assert.equal(posts, before);
+  const { checkProjects } = await import("./projects.mjs");
+  await checkProjects(p);
   assert.equal(posts, before);
   await btn("Model lab").click();
   await see("60.68%");

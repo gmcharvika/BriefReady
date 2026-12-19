@@ -1,3 +1,4 @@
+import type { PendingCorrection } from "./projectTypes";
 import { useState, useRef } from "react";
 import {
   ArrowRight,
@@ -23,7 +24,7 @@ function Category({
   change,
 }: {
   b: Brief;
-  m: Model;
+  m: Pick<Model, "class_labels" | "class_names">;
   value: string;
   change: (code: string) => void;
 }) {
@@ -88,17 +89,23 @@ export function Review({
   toggle,
   mark,
   correct,
+  corrections,
+  editCorrection,
+  displayIds,
   next,
   notes,
   note,
   save,
 }: {
   brief: Brief;
-  model: Model;
+  model: Pick<Model, "class_labels" | "class_names">;
   approved: string[];
   reviewed: string[];
   toggle: (id: string) => void;
   mark: (id: string) => void;
+  corrections: Record<string, PendingCorrection>;
+  editCorrection: (id: string, value: PendingCorrection) => void;
+  displayIds: Map<string, string>;
   correct: (c: Correction) => void;
   next: () => void;
   notes: Record<string, string | null>;
@@ -130,12 +137,18 @@ export function Review({
     (r) =>
       (!category || category === r.effective_category) &&
       filters[filter](r) &&
-      [r.id, r.text, r.source_excerpt]
+      [r.id, displayIds.get(r.id) ?? "", r.text, r.source_excerpt]
         .join(" ")
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
   const r = rows.find((r) => id === r.id) || rows[0];
+  const pending =
+    r &&
+    (corrections[r.id] ?? {
+      code: r.effective_category,
+      reason: r.user_correction_reason ?? "",
+    });
   const n = b.summary.by_effective_category.F || 0;
   const matched = comparable.length - disagreements;
   const code = (c: Code) => (
@@ -226,7 +239,7 @@ export function Review({
                 aria-pressed={r === x}
                 onClick={() => select(x.id)}
               >
-                <span>{x.id}</span>
+                <span>{displayIds.get(x.id)}</span>
                 <span>{x.text}</span>
                 <span>
                   {code(x.ml_prediction.predicted_label)}
@@ -269,7 +282,7 @@ export function Review({
             key={r.id + r.effective_category + (r.user_correction_reason ?? "")}
           >
             <div className="actions">
-              <h2>{r.id}</h2>
+              <h2>{displayIds.get(r.id)}</h2>
               {reviewed.includes(r.id) ? (
                 <b className="good">
                   {approved.includes(r.id) ? "Human approved" : "Reviewed"}
@@ -295,6 +308,7 @@ export function Review({
                 <em>{r.user_corrected_category}</em>
               </div>
             )}
+            {displayIds.get(r.id) !== r.id && <sub>Source ID {r.id}</sub>}
             <details open>
               <summary>Source evidence</summary>
               <blockquote>{r.source_excerpt}</blockquote>
@@ -350,7 +364,16 @@ export function Review({
             >
               <label>
                 Correct category
-                <select name="code" defaultValue={r.effective_category}>
+                <select
+                  name="code"
+                  value={pending.code}
+                  onChange={(e) =>
+                    editCorrection(r.id, {
+                      ...pending,
+                      code: e.target.value as Code,
+                    })
+                  }
+                >
                   {m.class_labels.map((c) => (
                     <option key={c} value={c}>
                       {c} · {m.class_names[c]}
@@ -362,7 +385,10 @@ export function Review({
                 aria-label="Correction reason"
                 name="reason"
                 maxLength={500}
-                defaultValue={r.user_correction_reason || ""}
+                value={pending.reason}
+                onChange={(e) =>
+                  editCorrection(r.id, { ...pending, reason: e.target.value })
+                }
                 placeholder="Reason (optional)"
               />
               <button>Apply correction</button>
@@ -382,7 +408,7 @@ export function Review({
               </button>
             </div>
             <sub>
-              Review and approval apply only to this version in this tab.
+              Save the project to keep review decisions for this version.
               Matching labels do not measure accuracy.
             </sub>
           </aside>

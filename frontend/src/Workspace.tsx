@@ -7,6 +7,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { modes, type Mode } from "./api";
+import type { Draft } from "./projectTypes";
 const examples = [
   {
     name: "Campus library",
@@ -27,8 +28,6 @@ const examples = [
     text: "Local makers can publish products and track orders. Buyers must receive an email after payment. The store should be scalable and reliable. Pages must load in under two seconds on a mobile connection.",
   },
 ];
-import type { Draft } from "./projectTypes";
-export type { Draft };
 export function Workspace({
   draft,
   set,
@@ -99,7 +98,7 @@ export function Workspace({
             <span>
               {existing
                 ? "A new analysis replaces the current brief."
-                : "Session only · Export before closing"}
+                : "Save project from Project files · No autosave"}
             </span>
             <button
               className="primary"

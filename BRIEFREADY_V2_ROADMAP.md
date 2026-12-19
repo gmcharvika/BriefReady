@@ -5,6 +5,25 @@ Keep the verified 1.x application on `main` at `921f6b7` while developing on
 offline workflows, source evidence, unresolved questions and the distinction
 between predictions, user corrections and human approval.
 
+## Completed milestones
+
+- **7A–7B** Conventional experiments closed. Keep the original classifier.
+  Preserve the [comparison](experiments/stage7a/README.md) and
+  [error analysis](experiments/stage7b/README.md) for future Model Lab work.
+- **8A** A versioned project envelope now holds the editor, API brief, original
+  evidence, requirement UUIDs and display IDs, review states, answer history,
+  resolved gaps and pending edits. The existing API remains stateless.
+- **8B** Open **Project files** in the sidebar to start, save or reopen a
+  project. Keep the downloaded `.briefready.json` file to resume later.
+  These files contain plain text and may include sensitive project content.
+  No automatic storage is enabled. Final brief exports remain separate.
+
+The first file format supports projects up to 4 MiB. Treat imported decisions
+as user-supplied. Full revision history, impact tracking, criteria, tests and
+relationship records remain future work under the [Stage 8 design](STAGE8_DESIGN.md).
+
+## Product plan
+
 1. **Classification.** Compare improved ML classifiers on project-disjoint
    training folds. Keep production replacement behind a separate review.
    Offer standalone requirement classification with clear model limitations.

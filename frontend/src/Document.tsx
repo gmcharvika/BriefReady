@@ -8,21 +8,23 @@ function download(filename: string, content: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 export function Document({
+  displayIds,
   brief: b,
   name,
   approved,
   reviewed,
-  original,
+  originals,
 }: {
+  displayIds: Map<string, string>;
   brief: Brief;
   name: string;
   approved: string[];
   reviewed: string[];
-  original: Brief;
+  originals: Brief["requirements"];
 }) {
   const title = modes[modeOf(b)] + " · " + b.brief_id;
   const records = b.requirements.map((r) => {
-    const source = original.requirements.find((x) => x.id === r.id) || r;
+    const source = originals.find((x) => x.id === r.id) || r;
     const links = b.clarification_questions
       .filter((q) => q.related_requirement_ids.includes(r.id))
       .map((q) => ({
@@ -36,6 +38,7 @@ export function Document({
       }));
     return {
       id: r.id,
+      displayId: displayIds.get(r.id),
       original: source,
       current: r,
       links,
@@ -66,7 +69,11 @@ export function Document({
             ({ current: r }) => (r.effective_category === "F") === (i === 0),
           )
           .map(({ current: r, original: source, links, reviewed }) => [
-            r.id + " · " + r.effective_category_name,
+            (displayIds.get(r.id) === r.id
+              ? r.id
+              : displayIds.get(r.id) + " (source " + r.id + ")") +
+              " · " +
+              r.effective_category_name,
             source.text === source.source_excerpt
               ? "Original source: " + source.text
               : source.text,
@@ -114,7 +121,7 @@ export function Document({
               (r.needs_review ? " · Needs review" : "") +
               " · " +
               (approved.includes(r.id)
-                ? "Human approved (session)"
+                ? "Human approved"
                 : "No human approval"),
             r.agreement_status === "ml_only" ? "" : r.review_reason || "",
           ]),
@@ -138,7 +145,9 @@ export function Document({
     [
       "User corrections",
       b.user_corrections.map((c) => [
-        c.requirement_id + " → " + c.corrected_category,
+        (displayIds.get(c.requirement_id) ?? c.requirement_id) +
+          " → " +
+          c.corrected_category,
         c.reason || "",
       ]),
     ],
@@ -147,7 +156,11 @@ export function Document({
       b.clarification_questions
         .filter((q) => q.status === "open")
         .map((q) => [
-          q.id + " · " + q.related_requirement_ids.join(", "),
+          q.id +
+            " · " +
+            q.related_requirement_ids
+              .map((id) => displayIds.get(id) ?? id)
+              .join(", "),
           q.question,
           q.reason,
         ]),

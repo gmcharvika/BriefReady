@@ -109,14 +109,38 @@ Open [BriefReady](http://127.0.0.1:5173). The client uses `http://127.0.0.1:8000
 
 - `src/main.tsx` coordinates project state, navigation, confirmations and cancellation. `src/api.ts` maps the four existing endpoints. Requests are explicit and submissions are never automatically retried. Cancelling locally may leave work running on the server.
 - `Workspace.tsx`, `Review.tsx` and `Questions.tsx` handle intake, classification and multi-round clarification. Demo suggestions are local rules. A correction changes the effective category. Approval is a separate local decision, cleared when the requirement changes. Project names and approvals are never sent to the API.
-- `Document.tsx` exports the last submitted brief, including unresolved items, independently of review filters. JSON wraps the original response with `projectName`, `sessionApprovals` and `requirementRecords` (original and current requirements, linked questions, answers and review state). Save before refreshing or closing the tab. There is no server-side project storage, approval record or JSON import. Browser printing supports Save as PDF.
+- `Document.tsx` exports the last submitted brief, including unresolved items, independently of review filters. JSON wraps the original response with `projectName`, `sessionApprovals` and `requirementRecords` (original and current requirements, linked questions, answers and review state). The final JSON is a report. Use Project files to save an editable workspace. Browser printing supports Save as PDF.
 - `Lab.tsx` combines model metadata with the repository evaluation report bundled at build time. Rebuild when evaluation artifacts change.
+
+### Project files
+
+Expand **Project files** in the sidebar (on narrow screens open navigation first).
+Use **New project**, **Save project** and **Open project**. Save downloads a
+version 1 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
+before closing. Files are plain text, so store them privately and keep secrets
+out of all free-text fields. No autosave, browser storage or hosted database
+is used. Imported decisions are user-supplied and do not authenticate an author.
+
+Files preserve the initial brief, current analysis, source evidence, resolved
+gaps, submitted answer history, review decisions and unfinished edits. A fresh
+analysis replaces the brief and allocates new display numbers. Clarification
+retains UUIDs and API IDs even when reordered. Open validates before replacing
+your work and does not submit project text. Analysis and clarification still
+require the API. A project saved in live mode requires local live access and
+confirmation to submit further live changes.
+
+The project schema and TypeScript types are generated from Pydantic. From
+the repository root run `.\.venv\Scripts\python.exe -B scripts/project_schema.py --check`
+to check for drift. Remove `--check` to regenerate after a reviewed schema
+change. Update browser link and provenance validation and plan migrations
+before changing the portable format.
 
 ### Frontend checks
 
 Run inside `frontend` with ports 18752 and 18751 free. The Windows smoke test uses the existing Python environment and installed Chrome through playwright-core. It starts isolated loopback servers with keyless settings, uses the saved classifier, and shuts the servers down afterwards.
 
 ```powershell
+node project.test.mjs
 npm.cmd run lint
 npm.cmd run build
 npm.cmd test
@@ -124,7 +148,7 @@ npm.cmd test -- --mock-live
 npm.cmd test -- --hosted
 ```
 
-The smoke test writes five sample-project screens at three viewport sizes to the ignored `frontend/screenshots/` directory. Reviews include approvals. Pending means no human review on this version. Changes to a requirement or its linked questions clear that review. The match rate compares ML to the indicated source only where a suggestion exists.
+Only `npm.cmd test -- --screenshots` writes five sample-project screens at three viewport sizes to the ignored `frontend/screenshots/` directory. Reviews include approvals. Pending means no human review on this version. Changes to a requirement or its linked questions clear that review. The match rate compares ML to the indicated source only where a suggestion exists.
 
 Stage 4 passed ESLint, TypeScript, the Vite production build, the 70 backend tests and the Chrome smoke test. Browser checks include offline analysis, ML-only mode, correction, approval, filtering, answer revisions, unresolved exports, print rendering, errors, cancellation, keyboard navigation and mobile/tablet overflow checks.
 
