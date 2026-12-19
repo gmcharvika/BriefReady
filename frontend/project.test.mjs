@@ -50,11 +50,19 @@ const bundle = await build({
   format: "esm",
   define: { "import.meta.env.PROD": "true" },
 });
-const { emptyProject, accept, serialize, openFile, setDemoCode, fileLimit } =
-  await import(
-    "data:text/javascript;base64," +
-      Buffer.from(bundle.outputFiles[0].contents).toString("base64")
-  );
+const {
+  emptyProject,
+  accept,
+  decide,
+  restore,
+  serialize,
+  openFile,
+  setDemoCode,
+  fileLimit,
+} = await import(
+  "data:text/javascript;base64," +
+    Buffer.from(bundle.outputFiles[0].contents).toString("base64")
+);
 const [first, request, next] = fixture;
 const blank = emptyProject();
 const read = (text) => openFile(new Blob([text]));
@@ -68,13 +76,13 @@ const project = accept(draft, draft, analyze, first);
 assert.equal(project.identities[0].displayId, "REQ-001");
 assert.throws(() => accept({ ...project }, project, request, next), /changed/);
 const q = request.answers[0].question_id;
-const pending = structuredClone(project);
+const pending = decide(project, first.requirements[0].id, "approved");
 pending.notes[q] = "Within 2 seconds.";
 pending.corrections[first.requirements[0].id] = {
   code: "F",
   reason: "Reviewed",
 };
-pending.identities[0].review = "approved";
+assert.equal(pending.identities[0].review, "approved");
 assert.deepEqual(await read(serialize(pending)), pending);
 next.requirements.reverse();
 next.requirements[0].text += " Updated.";
@@ -88,6 +96,98 @@ assert.deepEqual(changed.initial, first);
 assert.deepEqual(changed.notes, {});
 assert.deepEqual(changed.corrections, {});
 assert.deepEqual(await read(serialize(changed)), changed);
+assert.equal(project.history.length, 1);
+assert.equal(pending.history.length, 2);
+assert.equal(changed.history.length, 3);
+assert.equal(pending.history[1].decisions[0].versionId, project.headRevisionId);
+assert.equal(decide(pending, first.requirements[0].id, "approved"), pending);
+assert.equal(changed.history[1].decisions[0].state, "approved");
+assert.equal(changed.history[2].answers[0].answer, "Within 2 seconds.");
+assert.throws(
+  () => (changed.history[0].versions[0].requirement.text = "rewrite"),
+);
+const frozen = serialize(changed);
+const firstId = project.identities[0].uuid;
+const restored = restore(changed, project.headRevisionId, firstId);
+assert.equal(serialize(changed), frozen);
+assert.deepEqual(restored.history.slice(0, -1), changed.history);
+assert.equal(restored.history.at(-1).source, "restore");
+assert.equal(restored.history.at(-1).parentId, changed.headRevisionId);
+assert.equal(restored.identities[0].review, "pending");
+assert.equal(restored.brief.user_corrections.length, 0);
+assert.deepEqual(restored.initial, project.initial);
+assert.deepEqual(await read(serialize(restored)), restored);
+assert.throws(
+  () => restore(restored, project.headRevisionId, firstId),
+  /already matches/,
+);
+const questionId = first.clarification_questions[0].related_requirement_ids[0];
+const answeredItem = changed.identities.find((i) => i.apiId === questionId);
+const approvedAnswer = decide(changed, questionId, "approved");
+const reopened = restore(
+  approvedAnswer,
+  project.headRevisionId,
+  answeredItem.uuid,
+);
+assert.equal(reopened.brief.clarification_questions[0].status, "open");
+assert.equal(
+  reopened.identities.find((i) => i.uuid === answeredItem.uuid).review,
+  "pending",
+);
+assert.equal(reopened.history[2].answers[0].answer, "Within 2 seconds.");
+assert.deepEqual(await read(serialize(reopened)), reopened);
+const revised = restore(reopened, changed.headRevisionId, answeredItem.uuid);
+assert.equal(
+  revised.brief.clarification_questions[0].user_answer,
+  "Within 2 seconds.",
+);
+assert.deepEqual(await read(serialize(revised)), revised);
+const wordItem = changed.identities.find(
+  (i) => i.apiId === next.requirements[0].id,
+);
+const oldText = restore(changed, project.headRevisionId, wordItem.uuid);
+assert(!oldText.brief.requirements[0].text.endsWith(" Updated."));
+assert.equal(
+  oldText.brief.requirements[0].source_excerpt,
+  next.requirements[0].source_excerpt,
+);
+const legacy = structuredClone(approvedAnswer);
+delete legacy.history;
+delete legacy.headRevisionId;
+legacy.schemaVersion = 1;
+const migrated = await read(JSON.stringify(legacy));
+assert.equal(migrated.schemaVersion, 2);
+assert.equal(migrated.history.length, 1);
+assert.equal(migrated.history[0].source, "import");
+assert.equal(migrated.history[0].at, null);
+for (const key of Object.keys(legacy).filter((k) => k !== "schemaVersion"))
+  assert.deepEqual(migrated[key], legacy[key]);
+assert.deepEqual(await read(serialize(migrated)), migrated);
+await assert.rejects(read(JSON.stringify({ ...legacy, identities: [] })));
+const unchanged = accept(
+  changed,
+  changed,
+  { ...request, answers: [] },
+  structuredClone(changed.brief),
+);
+assert.equal(unchanged.history.length, changed.history.length);
+const nearLimit = structuredClone(legacy);
+const sample = first.gaps[0];
+const padding = { ...sample, id: "pad-0000", description: "p".repeat(1000) };
+const count = Math.floor(
+  (fileLimit - Buffer.byteLength(JSON.stringify(nearLimit))) /
+    (Buffer.byteLength(JSON.stringify(padding)) + 1),
+);
+for (let i = 0; i < count; i++)
+  nearLimit.resolvedGaps.push({
+    ...padding,
+    id: "pad-" + String(i).padStart(4, "0"),
+  });
+assert(Buffer.byteLength(JSON.stringify(nearLimit)) <= fileLimit);
+await assert.rejects(read(JSON.stringify(nearLimit)), /4 MiB/);
+const tooLarge = structuredClone(changed);
+tooLarge.history[0].reason = "a".repeat(fileLimit);
+assert.throws(() => serialize(tooLarge));
 assert.throws(() =>
   accept(pending, pending, request, { ...next, confirmed_answers: [] }),
 );
@@ -100,11 +200,21 @@ assert.throws(() =>
 const replaced = accept(changed, changed, analyze, first);
 assert.equal(replaced.identities[0].displayId, "REQ-004");
 assert.notEqual(replaced.identities[0].uuid, changed.identities[0].uuid);
+assert.deepEqual(replaced.history.slice(0, -1), changed.history);
+assert.throws(() => restore(replaced, project.headRevisionId, firstId));
+assert.deepEqual(await read(serialize(replaced)), replaced);
 await assert.rejects(read("{"), /Cannot read/);
 await assert.rejects(read(" ".repeat(fileLimit + 1)), /4 MiB/);
 await assert.rejects(read(JSON.stringify({ brief: first })), /final brief/);
 for (const corrupt of [
-  (p) => (p.schemaVersion = 2),
+  (p) => (p.history[0].parentId = p.headRevisionId),
+  (p) => (p.history[1].decisions[0].versionId = p.headRevisionId),
+  (p) => (p.history[2].versions[0].requirement.source_excerpt = "changed"),
+  (p) => (p.history[1].id = p.history[0].id),
+  (p) => (p.headRevisionId = p.projectId),
+  (p) => (p.history[2].decisions[0].state = "approved"),
+  (p) => (p.history[0].at = "not-a-date"),
+  (p) => (p.schemaVersion = 3),
   (p) => (p.projectId = "bad"),
   (p) => (p.identities[0].uuid = p.identities[1].uuid),
   (p) => (p.identities[1].apiId = p.identities[0].apiId),

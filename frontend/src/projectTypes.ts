@@ -44,6 +44,11 @@ export type ConfirmedAnswer = {
   question_id: string;
   answer: string;
 };
+export type Decision = {
+  uuid: string;
+  versionId: string;
+  state: "pending" | "reviewed" | "approved";
+};
 export type Draft = {
   name: string;
   text: string;
@@ -74,6 +79,28 @@ export type PendingCorrection = {
   code: "F" | "A" | "L" | "LF" | "MN" | "O" | "PE" | "SC" | "SE" | "US" | "FT" | "PO";
   reason: string;
 };
+export type ProjectEvent = {
+  id: string;
+  parentId: string | null;
+  at: string | null;
+  source: "import" | "analysis" | "clarification" | "correction" | "review" | "restore";
+  reason: string;
+  briefId: string;
+  mode: "live_gemini" | "offline_demo" | "ml_only";
+  restoredFrom: string | null;
+  restoredUuid: string | null;
+  versions: Array<RequirementVersion>;
+  decisions: Array<Decision>;
+  answers: Array<ConfirmedAnswer>;
+  generalQuestions: Array<ClarificationQuestion>;
+};
+export type RequirementVersion = {
+  uuid: string;
+  displayId: string;
+  requirement: VerifiedRequirement;
+  questions: Array<ClarificationQuestion>;
+  gapIds: Array<string>;
+};
 export type VerifiedRequirement = {
   id: string;
   text: string;
@@ -94,7 +121,7 @@ export type VerifiedRequirement = {
 };
 export type Project = {
   format: "BriefReady Project";
-  schemaVersion: 1;
+  schemaVersion: 2;
   projectId: string;
   createdAt: string;
   updatedAt: string;
@@ -108,6 +135,8 @@ export type Project = {
   resolvedGaps: Array<GapIssue>;
   notes: Record<string, string | null>;
   corrections: Record<string, PendingCorrection>;
+  headRevisionId: string | null;
+  history: Array<ProjectEvent>;
 };
 export const names = {
   "F": "Functional",

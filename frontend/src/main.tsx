@@ -25,7 +25,7 @@ import {
   type Analyze,
   type Clarify,
 } from "./api";
-import { accept, emptyProject, openFile, serialize } from "./project";
+import { accept, decide, emptyProject, openFile, serialize } from "./project";
 import { names, type Project, type Draft } from "./projectTypes";
 import { Workspace } from "./Workspace";
 import { Review } from "./Review";
@@ -81,11 +81,12 @@ function App() {
   const D = (draft: Draft) => change({ draft });
   const T = (notes: Project["notes"]) => change({ notes });
   function review(id: string, next: Project["identities"][number]["review"]) {
-    change({
-      identities: identities.map((i) =>
-        i.apiId === id ? { ...i, review: next } : i,
-      ),
-    });
+    try {
+      const updated = decide(project, id, next);
+      if (updated !== project) replace(updated, true);
+    } catch (err) {
+      showFileError(err);
+    }
   }
   useEffect(() => {
     if (!dirty) return;

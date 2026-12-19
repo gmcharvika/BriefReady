@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from briefready.preprocess import CLASS_NAMES
 from briefready.schemas import (
-    BriefResponse, GapIssue, ItemId, RequestMode, RequirementCategory, VerifiedRequirement,
+    BriefResponse, ClarificationQuestion, ConfirmedAnswer, GapIssue, ItemId, RequestMode,
+    RequirementCategory, ResponseMode, VerifiedRequirement,
 )
 
 
@@ -32,9 +33,39 @@ class Identity(BaseModel):
     review: Literal["pending", "reviewed", "approved"]
 
 
+class RequirementVersion(BaseModel):
+    uuid: str
+    displayId: str
+    requirement: VerifiedRequirement
+    questions: list[ClarificationQuestion]
+    gapIds: list[ItemId]
+
+
+class Decision(BaseModel):
+    uuid: str
+    versionId: str
+    state: Literal["pending", "reviewed", "approved"]
+
+
+class ProjectEvent(BaseModel):
+    id: str
+    parentId: str | None
+    at: str | None
+    source: Literal["import", "analysis", "clarification", "correction", "review", "restore"]
+    reason: str = Field(min_length=1, max_length=1000)
+    briefId: str = Field(min_length=1, max_length=64)
+    mode: ResponseMode
+    restoredFrom: str | None
+    restoredUuid: str | None
+    versions: list[RequirementVersion]
+    decisions: list[Decision]
+    answers: list[ConfirmedAnswer]
+    generalQuestions: list[ClarificationQuestion]
+
+
 class Project(BaseModel):
     format: Literal["BriefReady Project"]
-    schemaVersion: Literal[1]
+    schemaVersion: Literal[2]
     projectId: str
     createdAt: str
     updatedAt: str
@@ -48,6 +79,8 @@ class Project(BaseModel):
     resolvedGaps: list[GapIssue] = Field(max_length=10000)
     notes: dict[str, str | None]
     corrections: dict[str, PendingCorrection]
+    headRevisionId: str | None
+    history: list[ProjectEvent] = Field(max_length=20000)
 
 
 def normalize(node):

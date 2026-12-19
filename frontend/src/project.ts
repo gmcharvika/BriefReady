@@ -5,12 +5,19 @@ import {
   type Brief,
   type Clarify,
 } from "./api";
+import {
+  record,
+  checkHistory,
+  restoreSnapshot,
+  freezeHistory,
+} from "./revisions";
 import schema from "./project.schema.json";
 import { names, type Project, type VerifiedRequirement } from "./projectTypes";
 
 export const fileLimit = 4 * 1024 * 1024;
 const invalid = "Invalid project data. Check the file or use an earlier copy.";
-const oversized = "This project exceeds 4 MiB. Choose a smaller project file.";
+const oversized =
+  "This change would exceed the 4 MiB project limit. No history was removed. Keep your existing copy or start a separate project.";
 const stale =
   "The project changed during the request. Your current work is unchanged.";
 function check(ok: unknown, message = invalid): asserts ok {
@@ -209,7 +216,9 @@ export function emptyProject(): Project {
   const now = new Date().toISOString();
   return {
     format: "BriefReady Project",
-    schemaVersion: 1,
+    schemaVersion: 2,
+    history: [],
+    headRevisionId: null,
     projectId: crypto.randomUUID(),
     createdAt: now,
     updatedAt: now,
@@ -254,6 +263,11 @@ function sameSource(first: Brief, current: Brief) {
 export function validate(value: unknown): asserts value is Project {
   check(matches(value, schema as Rule));
   const p = value as Project;
+  validateBase(p);
+  checkHistory(p, provenance);
+}
+
+function validateBase(p: Project) {
   check(
     [p.createdAt, p.updatedAt].every(
       (t) => Number.isFinite(Date.parse(t)) && new Date(t).toISOString() === t,
@@ -354,22 +368,75 @@ export async function openFile(file: Blob): Promise<Project> {
     "Choose a .briefready.json project. A final brief export cannot restore your workspace.",
   );
   check(
-    "schemaVersion" in value && value.schemaVersion === 1,
+    "schemaVersion" in value &&
+      (value.schemaVersion === 1 || value.schemaVersion === 2),
     "Unsupported project version. Open it with a compatible version of BriefReady.",
   );
+  if (value.schemaVersion === 1) {
+    // Stage 8B had exactly these fields, without the two history keys.
+    const properties: Record<string, Rule> = {
+      ...(schema.properties as Record<string, Rule>),
+      schemaVersion: { const: 1 },
+    };
+    delete properties.history;
+    delete properties.headRevisionId;
+    check(matches(value, { type: "object", properties }));
+    const legacy = value as unknown as Omit<
+      Project,
+      "schemaVersion" | "history" | "headRevisionId"
+    >;
+    const base: Project = {
+      ...legacy,
+      schemaVersion: 2,
+      headRevisionId: null,
+      history: [],
+    };
+    validateBase(base);
+    const migrated = record(
+      base,
+      base,
+      "import",
+      "Imported version 1 state. Earlier changes and review dates were not recorded.",
+      undefined,
+      base.brief?.confirmed_answers,
+    );
+    serialize(migrated);
+    return migrated;
+  }
   validate(value);
   checkSafeText(JSON.stringify(value));
+  freezeHistory(value.history);
   return value;
 }
 
-function reviewContent(b: Brief, id: string) {
-  return JSON.stringify([
-    b.requirements.find((r) => r.id === id),
-    b.clarification_questions.filter((q) =>
-      q.related_requirement_ids.includes(id),
-    ),
-    b.gaps.filter((g) => g.related_requirement_ids.includes(id)),
-  ]);
+export function decide(
+  p: Project,
+  apiId: string,
+  state: Project["identities"][number]["review"],
+) {
+  const item = p.identities.find((i) => i.apiId === apiId);
+  check(item);
+  if (item.review === state) return p;
+  const identities = p.identities.map((i) =>
+    i === item ? { ...i, review: state } : i,
+  );
+  const action =
+    state === "approved"
+      ? "Approved by user"
+      : state === "pending"
+        ? "Review withdrawn"
+        : item.review === "approved"
+          ? "Approval revoked"
+          : "Marked reviewed";
+  const updated = record(p, { ...p, identities }, "review", action);
+  serialize(updated);
+  return updated;
+}
+
+export function restore(p: Project, eventId: string, uuid: string) {
+  const next = restoreSnapshot(p, eventId, uuid);
+  serialize(next);
+  return next;
 }
 
 // Each edit replaces the immutable project object. Never merge into a later head.
@@ -430,13 +497,7 @@ export function accept(
     );
   }
   let nextNumber = current.nextNumber;
-  const identities = prior
-    ? current.identities.map((item) =>
-        reviewContent(prior, item.apiId) === reviewContent(result, item.apiId)
-          ? item
-          : { ...item, review: "pending" as const },
-      )
-    : [];
+  const identities = prior ? [...current.identities] : [];
   const addedOriginals = prior ? [...current.addedOriginals] : [];
   for (const r of result.requirements) {
     if (identities.some((item) => item.apiId === r.id)) continue;
@@ -460,6 +521,18 @@ export function accept(
     resolvedGaps: archived,
     addedOriginals,
   };
-  serialize(next);
-  return next;
+  const recorded = record(
+    current,
+    next,
+    !update ? "analysis" : data.answers.length ? "clarification" : "correction",
+    !update
+      ? "Requirements extracted from the project description."
+      : data.answers.length
+        ? "Confirmed clarification answers applied."
+        : data.corrections[0]?.reason || "Category corrected by user.",
+    undefined,
+    update ? data.answers : [],
+  );
+  serialize(recorded);
+  return recorded;
 }

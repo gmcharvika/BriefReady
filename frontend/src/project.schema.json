@@ -300,6 +300,34 @@
       "type": "object",
       "additionalProperties": false
     },
+    "Decision": {
+      "properties": {
+        "uuid": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "versionId": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "reviewed",
+            "approved"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        }
+      },
+      "required": [
+        "uuid",
+        "versionId",
+        "state"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
     "Draft": {
       "properties": {
         "name": {
@@ -503,6 +531,175 @@
       "required": [
         "code",
         "reason"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "ProjectEvent": {
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 12000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 12000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "enum": [
+            "import",
+            "analysis",
+            "clarification",
+            "correction",
+            "review",
+            "restore"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "reason": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "briefId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "live_gemini",
+            "offline_demo",
+            "ml_only"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "restoredFrom": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 12000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "restoredUuid": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 12000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "versions": {
+          "items": {
+            "$ref": "#/$defs/RequirementVersion"
+          },
+          "type": "array",
+          "maxItems": 100
+        },
+        "decisions": {
+          "items": {
+            "$ref": "#/$defs/Decision"
+          },
+          "type": "array",
+          "maxItems": 100
+        },
+        "answers": {
+          "items": {
+            "$ref": "#/$defs/ConfirmedAnswer"
+          },
+          "type": "array",
+          "maxItems": 100
+        },
+        "generalQuestions": {
+          "items": {
+            "$ref": "#/$defs/ClarificationQuestion"
+          },
+          "type": "array",
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "id",
+        "parentId",
+        "at",
+        "source",
+        "reason",
+        "briefId",
+        "mode",
+        "restoredFrom",
+        "restoredUuid",
+        "versions",
+        "decisions",
+        "answers",
+        "generalQuestions"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "RequirementVersion": {
+      "properties": {
+        "uuid": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "displayId": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "requirement": {
+          "$ref": "#/$defs/VerifiedRequirement"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/ClarificationQuestion"
+          },
+          "type": "array",
+          "maxItems": 100
+        },
+        "gapIds": {
+          "items": {
+            "maxLength": 32,
+            "minLength": 1,
+            "pattern": "^\\S+$",
+            "type": "string"
+          },
+          "type": "array",
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "uuid",
+        "displayId",
+        "requirement",
+        "questions",
+        "gapIds"
       ],
       "type": "object",
       "additionalProperties": false
@@ -718,7 +915,7 @@
       "maxLength": 12000
     },
     "schemaVersion": {
-      "const": 1,
+      "const": 2,
       "type": "integer"
     },
     "projectId": {
@@ -805,6 +1002,24 @@
       },
       "type": "object",
       "maxProperties": 100
+    },
+    "headRevisionId": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 12000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "history": {
+      "items": {
+        "$ref": "#/$defs/ProjectEvent"
+      },
+      "maxItems": 20000,
+      "type": "array"
     }
   },
   "required": [
@@ -822,7 +1037,9 @@
     "nextNumber",
     "resolvedGaps",
     "notes",
-    "corrections"
+    "corrections",
+    "headRevisionId",
+    "history"
   ],
   "type": "object",
   "additionalProperties": false
