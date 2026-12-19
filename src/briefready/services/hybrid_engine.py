@@ -20,6 +20,7 @@ from ..schemas import (
 )
 from .classifier import MLClassifierService
 from .gemini_service import (
+    GeminiInvalidOutputError,
     GeminiRequirementService,
     LiveDisabledError,
     extract_offline_demo,
@@ -301,12 +302,13 @@ class HybridRequirementsEngine:
             seen_ids: set[str] = set()
             for item in payload.updated_requirements:
                 seen_ids.add(item.id)
+                original = existing_by_id.get(item.id)
                 override_cat, override_reason = prior_overrides.get(item.id, (None, None))
                 new_requirements.append(
                     self._build_verified_requirement(
                         req_id=item.id,
                         text=item.text,
-                        source_excerpt=item.source_excerpt,
+                        source_excerpt=original.source_excerpt if original else item.source_excerpt,
                         gemini_category=item.suggested_category,
                         status=item.status,
                         rationale=item.extraction_rationale,
@@ -333,6 +335,15 @@ class HybridRequirementsEngine:
                     )
 
             remaining_gaps = [GapIssue(**g.model_dump()) for g in payload.remaining_gaps]
+            # Provider omissions must not orphan an unanswered question.
+            open_ids = {gid for q in updated_questions if q.status == "open"
+                        for gid in q.related_gap_ids}
+            returned_ids = {g.id for g in remaining_gaps}
+            remaining_gaps.extend(
+                g for g in req.gaps if g.id in open_ids and g.id not in returned_ids
+            )
+            if len(remaining_gaps) > 100:
+                raise GeminiInvalidOutputError("Too many gaps after preserving open questions.")
             updated_questions.extend(
                 ClarificationQuestion(**fq.model_dump()) for fq in payload.follow_up_questions
             )

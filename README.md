@@ -2,7 +2,7 @@
 
 Converts unstructured software project descriptions into structured, reviewable 12-class software requirements by combining **Gemini structured extraction** with an **independent Promise+ ML classifier** inside a modular FastAPI backend.
 
-> **Scope:** Stages 1 (dataset audit), 2 (ML training/evaluation), 3A (Gemini API verification), and 3B (FastAPI backend & hybrid engine) are complete. Stage 4 adds the Atelier React workspace. Verified locally in offline modes only.
+> **Scope:** Local Atelier workspace, FastAPI backend and trained Promise+ classifier. Stage 5E verified one isolated live analysis. The browser tests use offline providers.
 
 ## Repository Layout
 
@@ -101,11 +101,34 @@ Run inside `frontend` with ports 18752 and 18751 free. The Windows smoke test us
 npm.cmd run lint
 npm.cmd run build
 npm.cmd test
+npm.cmd test -- --mock-live
 ```
 
 The smoke test writes five sample-project screens at three viewport sizes to the ignored `frontend/screenshots/` directory. Reviews include approvals. Pending means no human review on this version. Changes to a requirement or its linked questions clear that review. The match rate compares ML to the indicated source only where a suggestion exists.
 
-Stage 4 passed ESLint, TypeScript, the Vite production build, the 70 backend tests and the Chrome smoke test. Browser checks include offline analysis, ML-only mode, correction, approval, filtering, answer revisions, unresolved exports, print rendering, errors, cancellation, keyboard navigation and mobile/tablet overflow checks. Live AI and public deployment remain unverified.
+Stage 4 passed ESLint, TypeScript, the Vite production build, the 70 backend tests and the Chrome smoke test. Browser checks include offline analysis, ML-only mode, correction, approval, filtering, answer revisions, unresolved exports, print rendering, errors, cancellation, keyboard navigation and mobile/tablet overflow checks.
+
+## Stage 5E live analysis record
+
+At `ab20b90`, one isolated backend analysis of “Students can reserve library books. Search should be fast.” returned HTTP 200 from `gemini-3.5-flash-lite` using the simplified JSON schema. The backend response passed validation. Both source excerpts matched verbatim, and rerunning the saved classifier locally reproduced both predictions.
+
+| ID | Original evidence | Extracted requirement | LinearSVC | Gemini |
+| --- | --- | --- | --- | --- |
+| REQ-001 | Students can reserve library books. | Students must be able to reserve library books. | L · Legal | F · Functional |
+| REQ-002 | Search should be fast. | The book search functionality must be fast. | F · Functional | PE · Performance |
+
+Both disagreements were flagged for human review. Both gaps were medium severity and both questions remained open.
+
+- Q-001 / GAP-001 / REQ-002 — What is the maximum acceptable response time for search queries to be considered 'fast'?
+- Q-002 / GAP-002 / REQ-001 — How should students be authenticated or identified when reserving a library book?
+
+Provider usage was 618 prompt tokens and 602 candidate tokens (1,220 total). The local run took 7.25 seconds including startup. There were no retries, redirects, fallbacks or clarification calls. Offline mode was restored. This single example does not measure accuracy, identify the earlier HTTP 400 cause, or verify real-provider browser interaction, clarification or deployment.
+
+## Stage 5F offline integration verification
+
+The `--mock-live` browser test enables the Live AI controls only in a temporary keyless server. It injects a local provider, blocks external connections and uses the saved ML pipeline. Chrome checks cancellation and confirmation, one analysis, a category correction and two answer rounds. The exported JSON retains both the three-second and revised two-second search targets, the original wording and the unanswered identification question.
+
+The isolated clarification tests construct a prior brief without calling analysis. They intercept the SDK transport and check that reordered requirements retain source excerpts by ID and that an omitted gap linked to an open question survives refinement. All 88 offline backend cases passed. Real Gemini clarification remains unverified.
 
 ## API Endpoints
 

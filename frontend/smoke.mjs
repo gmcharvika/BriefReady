@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 const env = { ...process.env, PYTHON_DOTENV_DISABLED: "1" };
+const mockLive = process.argv.includes("--mock-live");
 for (const key of Object.keys(env))
   if (/^(GOOGLE|GEMINI|VERTEX|CLOUDSDK)_/i.test(key)) delete env[key];
 const backend = spawn(
@@ -14,21 +15,26 @@ const backend = spawn(
     "-c",
     `
 import sys,threading,uvicorn
-sys.path.insert(0,'../src')
+sys.path[:0]=['../src','../tests','../scripts']
+from test_offline import offline_guard
+sys.addaudithook(offline_guard)
 from briefready.api.app import create_app
 from briefready.config import Settings
-server=uvicorn.Server(uvicorn.Config(create_app(Settings(cors_origins=('http://127.0.0.1:18752',))),host="127.0.0.1",port=18751,log_level="warning"))
+from stage5f_fixture import mock_app
+app=mock_app() if sys.argv[1]=="mock" else create_app(Settings(cors_origins=('http://127.0.0.1:18752',)))
+server=uvicorn.Server(uvicorn.Config(app,host="127.0.0.1",port=18751,log_level="warning"))
 def shutdown():
     sys.stdin.readline()
     server.should_exit=True
 threading.Thread(target=shutdown,daemon=True).start()
 server.run()
 `,
+    mockLive ? "mock" : "offline",
   ],
   { env, stdio: ["pipe", "inherit", "inherit"] },
 );
 let browser, server;
-try {
+async function checkBrowser() {
   const api = "http://127.0.0.1:18751";
   for (let i = 0; i < 80; i++) {
     if (backend.exitCode !== null) throw Error("API startup failed");
@@ -42,7 +48,7 @@ try {
   }
   assert.equal(
     (await (await fetch(api + "/health")).json()).live_gemini_enabled,
-    false,
+    mockLive,
   );
   server = await createServer({
     define: { "import.meta.env.VITE_API_BASE_URL": JSON.stringify(api) },
@@ -71,7 +77,7 @@ try {
       if (offline) return route.abort();
       if (req.method() === "POST") {
         posts++;
-        assert.notEqual(req.postDataJSON().mode, "live");
+        assert.equal(req.postDataJSON().mode === "live", mockLive);
         if (delay === "cancel") {
           await sleep(1000);
           return route.abort();
@@ -89,6 +95,16 @@ try {
   offline = false;
   await btn("Reconnect").click();
   await see("API connected");
+  if (mockLive) {
+    const { checkMockLive } = await import("./mock-live.mjs");
+    await checkMockLive(p);
+    assert.equal(posts, 4);
+    assert.deepEqual(errors, []);
+    console.log(
+      "PASS: Live AI controls with injected local provider, 1 analysis and 3 clarification submissions",
+    );
+    return;
+  }
   await p.evaluate(() => document.fonts.ready);
   await p.evaluate(() => window.scrollTo(0, 0));
   const capture = async (name) => {
@@ -242,6 +258,9 @@ try {
   console.log(
     "PASS: offline Chrome workflow, keyboard, responsive screens, errors, revisions, exports and model lab",
   );
+}
+try {
+  await checkBrowser();
 } finally {
   await browser?.close();
   await server?.close();
