@@ -114,7 +114,7 @@ async function checkBrowser() {
       assert.deepEqual(await projectDownload(), file === v2 ? expected : file);
     }
     console.log(
-      "PASS: production hosted v2 migration and populated v7 project round trip",
+      "PASS: production hosted v2 migration and populated v8 project round trip",
     );
     await page
       .locator("nav button")
@@ -130,6 +130,16 @@ async function checkBrowser() {
     console.log(
       "PASS: hosted suggestion saved as draft only, unchanged brief and history",
     );
+    await button("Impact analyzer").click();
+    await page
+      .getByRole("combobox", { name: "Requirement", exact: true })
+      .selectOption({ index: 1 });
+    await page.getByText(/1 direct/).waitFor();
+    await button("Show paths on map").click();
+    assert.equal(await page.locator('path[data-impact="true"]').count(), 1);
+    assert.deepEqual((await projectDownload()).history, traced.history);
+    console.log("PASS: hosted impact preview and map preserve project history");
+    await button("Clear highlights").click();
     await button("Requirement map").click();
     assert.equal(await page.locator(".map-node").count(), 5);
     assert.equal(
@@ -299,6 +309,13 @@ async function checkBrowser() {
     });
   };
   assert.equal(await p.evaluate(() => window.devicePixelRatio), 1);
+  if (process.argv.includes("--impact")) {
+    const { checkAnalyzer } = await import("./impact.mjs");
+    await checkAnalyzer(p, capture);
+    assert.equal(attempted, 1);
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes("--map")) {
     const { checkMap } = await import("./map.mjs");
     await checkMap(p, capture);

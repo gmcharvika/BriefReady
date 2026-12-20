@@ -20,6 +20,8 @@ export async function checkIntake(
   delete legacy.discovery;
   for (const event of legacy.history) {
     delete event.intake;
+    if (event.change?.content?.kind === "impact")
+      delete event.change.content.operation;
     if (event.change?.content?.kind === "criterion")
       delete event.change.content.answerIds;
   }

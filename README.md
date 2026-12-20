@@ -168,7 +168,7 @@ export for sharing after checking its contents.
 
 Expand **Project files** in the sidebar (on narrow screens open navigation first).
 Use **New project**, **Save project** and **Open project**. Save downloads a
-version 7 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
+version 8 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
 before closing. Files are plain text, so store them privately and keep secrets
 out of all free-text fields. No autosave, browser storage or hosted database
 is used. Imported decisions are user-supplied and do not authenticate an author.
@@ -180,6 +180,27 @@ retains UUIDs and API IDs even when reordered. Open validates before replacing
 your work and does not submit project text. Analysis and clarification still
 require the API. A project saved in live mode requires local live access and
 confirmation to submit further live changes.
+
+### What-if impact analyzer
+
+Choose **Impact analyzer** or **Explore impact** on a map card. Compare the
+current text with your proposed change. The preview uses recorded links, so
+missing links can hide real consequences. **Show paths on map** highlights
+one shortest confirmed path per affected requirement. Suggested links remain
+visible for context. The analyzer also describes each route in text.
+
+Enter a reason and choose **Save proposal** before saving the project file.
+Edits in the preview alone stay in memory. Select a saved proposal to revise
+or discard it. A stale proposal needs a fresh comparison and **Save revision**.
+To apply replacement wording, review the listed consequences, acknowledge the
+comparison and choose **Apply wording**. Only one requirement changes. Review
+decisions on its confirmed paths reopen. Check stale links, criteria and tests
+before relying on coverage again. Previous predictions and evidence remain
+attached without running analysis. Project history retains the earlier wording.
+
+Deletion and other structural scenarios are preview only. Their impact lists
+show what is connected today. The tool does not simulate a new graph or infer
+the meaning of your edits.
 
 ### Workspace readiness and Requirement map
 
@@ -294,9 +315,11 @@ method and submitted description on new analysis events in Project history.
 Version 5 adds the document draft and original extraction for document
 analyses. Versions 1 through 4 open without a document draft. Earlier methods
 remain unknown where unrecorded. Keep your original file when saving a new
-version 7 copy. Versions 1 through 5 open with no dismissed quality suggestions.
+version 8 copy. Versions 1 through 5 open with no dismissed quality suggestions.
 Version 7 records criterion links to confirmed answers. Earlier projects
-migrate without inferring these links. Earlier clients cannot open version 7 files.
+migrate without inferring these links. Version 8 records the type of change and links each
+application to a specific proposal revision. Earlier proposals open as
+preview-only scenarios. Earlier clients cannot open version 8 files.
 Opening, migration and committing new history enforce the same 4 MiB
 limit. If a migration or change would exceed it, BriefReady rejects the operation
 without deleting older entries. Keep the original file and use a separate project
@@ -304,7 +327,7 @@ if necessary. History is a local record with no signature.
 
 The [domain API](STAGE8_DESIGN.md#stages-8d-and-8e) preserves linked
 acceptance criteria, test cases and results, relationships and proposals.
-The criteria and relationship editors use these same operations. An approved criterion change or a change to an upstream
+The criteria, relationship and proposal editors use these same operations. An approved criterion change or a change to an upstream
 requirement can reopen human review. A restoration creates a fresh revision
 and cannot reinstate an older approval. Clarification requests keep the existing
 API contract. Use **Save project** to retain all records and review history.
@@ -324,6 +347,7 @@ node project.test.mjs
 npm.cmd run lint
 npm.cmd run build
 npm.cmd test -- --map
+npm.cmd test -- --impact
 npm.cmd test -- --criteria
 npm.cmd test
 npm.cmd test -- --mock-live

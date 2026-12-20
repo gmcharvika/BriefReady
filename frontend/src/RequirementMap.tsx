@@ -209,11 +209,14 @@ function Editor({
   );
 }
 
+import { impactReport } from "./impact";
 export function RequirementMap({
+  initialRoot,
   project,
   go,
   update,
 }: {
+  initialRoot: string;
   project: Project;
   go: (page: number, target?: string) => void;
   update: (next: Project) => void;
@@ -225,7 +228,12 @@ export function RequirementMap({
   const [category, filter] = useState("");
   const [review, state] = useState("");
   const [relation, kind] = useState("");
-  const [selection, pick] = useState("");
+  const [selection, pick] = useState(initialRoot);
+  const [root, setRoot] = useState(initialRoot);
+  const impact = useMemo(
+    () => (graph.byId.has(root) ? impactReport(project, root) : undefined),
+    [project, graph, root],
+  );
   const [list, view] = useState(false);
   const [editor, edit] = useState<{ old?: Link }>();
   const [message, notify] = useState("");
@@ -361,6 +369,14 @@ export function RequirementMap({
         Inspect a requirement and its evidence. Only relationships recorded in
         this project appear here.
       </p>
+      {impact && (
+        <div className="map-buttons">
+          <strong>Impact from {byId.get(root)?.displayId}</strong> Bold lines
+          show one confirmed path per dependent. Filters may hide steps.
+          <button onClick={() => setRoot("")}>Clear highlights</button>
+          <button onClick={() => go(10, root)}>Return to impact</button>
+        </div>
+      )}
       <div className="map-tools">
         <label>
           Search map
@@ -433,6 +449,7 @@ export function RequirementMap({
           <div>
             {!list ? (
               <GraphCanvas
+                highlight={impact}
                 nodes={visible}
                 links={edges}
                 selected={selected.uuid}
@@ -459,6 +476,11 @@ export function RequirementMap({
                       <tr key={n.uuid}>
                         <th scope="row">
                           <button
+                            aria-label={
+                              impact?.paths.has(n.uuid)
+                                ? n.displayId + " on impact path"
+                                : undefined
+                            }
                             aria-pressed={selected === n}
                             onClick={() => select(n.uuid)}
                           >
@@ -517,6 +539,9 @@ export function RequirementMap({
               <p>{selected.r.source_excerpt || "No excerpt recorded."}</p>
             </details>
             <div className="map-buttons">
+              <button onClick={() => go(10, selected.uuid)}>
+                Explore impact
+              </button>
               <button onClick={() => go(1, selected.apiId)}>
                 View requirement
               </button>

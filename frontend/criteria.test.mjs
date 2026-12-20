@@ -87,10 +87,12 @@ export async function checkCriteria({ project, changed, read }) {
   old.schemaVersion = 6;
   await assert.rejects(read(JSON.stringify(old)));
   for (const e of old.history)
+    if (e.change?.content?.kind === "impact") delete e.change.content.operation;
+  for (const e of old.history)
     if (e.change?.content?.kind === "criterion")
       delete e.change.content.answerIds;
   assert.deepEqual(await read(JSON.stringify(old)), original);
   console.log(
-    "PASS: criterion generation, confirmed answer pins, invalid imports, review gates, stale restoration, approved exports, v6 migration and v7 persistence",
+    "PASS: criterion generation, confirmed answer pins, invalid imports, review gates, stale restoration, approved exports, v6 migration and v8 persistence",
   );
 }

@@ -35,12 +35,14 @@ export function Category({ node }: { node: Vertex }) {
   );
 }
 export function GraphCanvas({
+  highlight,
   nodes,
   links,
   selected,
   pick,
 }: {
   nodes: Vertex[];
+  highlight?: { via: Set<string>; paths: Map<string, unknown> };
   links: Link[];
   selected: string;
   pick: (id: string) => void;
@@ -67,7 +69,11 @@ export function GraphCanvas({
   } = useMemo(() => arrange(nodes, links, cols), [nodes, links, cols]);
   const dense = edges.length > 150;
   const drawing = dense
-    ? edges.filter((e) => e.requirements.some((r) => r.uuid === selected))
+    ? edges.filter(
+        (e) =>
+          highlight?.via.has(e.uuid) ||
+          e.requirements.some((r) => r.uuid === selected),
+      )
     : edges;
   useLayoutEffect(() => {
     const el = viewport.current!;
@@ -213,10 +219,16 @@ export function GraphCanvas({
                   <path
                     key={e.uuid}
                     data-relation={kind}
+                    data-impact={highlight?.via.has(e.uuid)}
+                    opacity={highlight && !highlight.via.has(e.uuid) ? 0.35 : 1}
                     d={connector(points.get(a.uuid)!, points.get(b.uuid)!, e)}
                     stroke={types[kind].color}
                     strokeWidth={
-                      a.uuid === selected || b.uuid === selected ? 2.7 : 2
+                      highlight?.via.has(e.uuid)
+                        ? 5
+                        : a.uuid === selected || b.uuid === selected
+                          ? 2.7
+                          : 2
                     }
                     fill="none"
                     strokeDasharray={
@@ -235,6 +247,7 @@ export function GraphCanvas({
                   key={n.uuid}
                   aria-pressed={selected === n.uuid}
                   className="map-node"
+                  data-impact={highlight?.paths.has(n.uuid)}
                   style={{ width: box.w, height: box.h, left: p.x, top: p.y }}
                   onClick={() => pick(n.uuid)}
                 >
@@ -268,8 +281,8 @@ export function GraphCanvas({
       </p>
       {dense && (
         <p>
-          Dense project. Lines show only the selected requirement’s links. The
-          list includes every visible connection.
+          Dense project. Lines show highlighted paths and the selected
+          requirement’s links. The list includes every visible connection.
         </p>
       )}
     </div>

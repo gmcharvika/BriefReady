@@ -18,6 +18,7 @@ export type Entity = EntityEdit & {
   versionId: string;
   review: EntityReview["state"];
   stale: boolean;
+  applied?: boolean;
   result?: TestResult;
 };
 
@@ -124,6 +125,7 @@ export class TraceIndex {
       edit.previous === (old?.versionId ?? null) &&
         (!old || c.kind === old.content.kind),
     );
+    ensure(!old?.applied);
     if (!old) this.claim(edit.uuid);
     else ensure(old.requirements.every((r) => this.requirements.has(r.uuid)));
     const req = new Set(refs.map((r) => r.uuid));
@@ -172,11 +174,16 @@ export class TraceIndex {
       }
       case "impact":
         ensure(c.baseline === parent && refs.length === 1);
+        if (c.operation === "wording")
+          ensure(
+            c.proposed.trim() === c.proposed &&
+              Array.from(c.proposed).length <= 1000,
+          );
     }
   }
 
   private change(
-    change: NonNullable<ProjectEvent["change"]>,
+    change: Exclude<NonNullable<ProjectEvent["change"]>, { action: "apply" }>,
     event: ProjectEvent,
   ) {
     const old = this.entities.get(change.uuid);
@@ -190,7 +197,16 @@ export class TraceIndex {
         stale: false,
       };
     } else {
-      ensure(old && !old.stale && old.versionId === change.versionId);
+      const discard =
+        "state" in change &&
+        change.state === "rejected" &&
+        old?.content.kind === "impact";
+      ensure(
+        old &&
+          !old.applied &&
+          (!old.stale || discard) &&
+          old.versionId === change.versionId,
+      );
       if ("outcome" in change) {
         ensure(
           old.content.kind === "test" &&
@@ -266,15 +282,64 @@ export class TraceIndex {
       this.answers.clear();
     }
     for (const d of event.decisions) this.reviews.set(d.uuid, d.state);
-    ensure((event.source === "trace") === (event.change !== null));
-    if (event.change) {
+    const change = event.change;
+    const application = change && "action" in change;
+    ensure((event.source === "application") === !!application);
+    ensure((event.source === "trace" || !!application) === (change !== null));
+    if (application) {
+      const proposal = this.entities.get(change.uuid);
+      const version = event.versions[0];
+      ensure(
+        proposal &&
+          proposal.content.kind === "impact" &&
+          proposal.content.operation === "wording" &&
+          !proposal.stale &&
+          !proposal.applied &&
+          proposal.review !== "rejected" &&
+          proposal.versionId === change.versionId &&
+          event.versions.length === 1 &&
+          !event.answers.length &&
+          !event.generalQuestions.length &&
+          proposal.requirements[0].uuid === version.uuid &&
+          this.requirements.get(version.uuid) ===
+            proposal.requirements[0].versionId &&
+          version.requirement.text === proposal.content.proposed,
+      );
+      proposal.applied = true;
+    }
+    // Saved previews include dependent evidence and human decisions. Force
+    // a fresh review if those inputs change, even without a wording edit.
+    const proposalOnly =
+      change &&
+      ("content" in change
+        ? change.content.kind === "impact"
+        : this.entities.get(change.uuid)?.content.kind === "impact");
+    if (!proposalOnly && !event.versions.length) {
+      for (const proposal of this.entities.values()) {
+        if (
+          proposal.content.kind !== "impact" ||
+          proposal.content.operation === "preview" ||
+          proposal.stale
+        )
+          continue;
+        if (
+          change ||
+          event.generalQuestions.length ||
+          event.decisions.some((d) =>
+            this.walk([proposal.requirements[0].uuid]).has(d.uuid),
+          )
+        )
+          proposal.stale = true;
+      }
+    }
+    if (change && !application) {
       ensure(
         event.parentId &&
           !event.versions.length &&
           !event.answers.length &&
           !event.generalQuestions.length,
       );
-      return this.change(event.change, event);
+      return this.change(change, event);
     }
     if (!event.versions.length) return new Set();
     if (start) {
@@ -374,11 +439,19 @@ export function traceEvents(p: Project) {
     const edit = latest.get(ch.uuid);
     if (
       edit?.content.kind === "criterion" ||
-      edit?.content.kind === "relationship"
+      edit?.content.kind === "relationship" ||
+      edit?.content.kind === "impact"
     )
       events.set(event.id, {
         edit,
-        label: "state" in ch ? ch.state : edit.previous ? "edited" : "created",
+        label:
+          "action" in ch
+            ? "applied"
+            : "state" in ch
+              ? ch.state
+              : edit.previous
+                ? "edited"
+                : "created",
       });
   }
   return events;

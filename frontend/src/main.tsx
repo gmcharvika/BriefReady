@@ -38,6 +38,8 @@ import { ProjectHistory } from "./History";
 import { incomplete } from "./guidance";
 import { Questions } from "./Questions";
 import { Document } from "./Document";
+import { Analyzer, type Scenario } from "./Analyzer";
+import { GitCompareArrows } from "lucide-react";
 import { RequirementMap } from "./RequirementMap";
 import { Readiness } from "./Readiness";
 import { Studio } from "./Studio";
@@ -62,6 +64,7 @@ const pages = [
   "Quality cockpit",
   "Acceptance criteria",
   "Requirement map",
+  "Impact analyzer",
 ];
 const icons = [
   House,
@@ -74,6 +77,7 @@ const icons = [
   ScanSearch,
   ClipboardCheck,
   Network,
+  GitCompareArrows,
 ];
 function App() {
   const [locked, lock] = useState(false);
@@ -88,6 +92,7 @@ function App() {
   });
   const [project, setProject] = useState(emptyProject);
   const current = useRef(project);
+  const [scenario, scenarioSet] = useState<Scenario>();
   const [dirty, setDirty] = useState(false);
   const [fileMessage, notify] = useState("");
   const files = useRef<HTMLDetailsElement>(null);
@@ -124,14 +129,14 @@ function App() {
     }
   }
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !scenario) return;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, scenario]);
   const [health, H] = useState<Health>(),
     [model, L] = useState<Model>();
   const [error, E] = useState(""),
@@ -163,13 +168,14 @@ function App() {
       if (current.current !== project)
         return showFileError(Error("Project changed. Try again."));
       setScratch({ input: "", results: [] });
+      scenarioSet(undefined);
       resetWorkspace((id) => id + 1);
       replace(value, false);
       go(0);
       E("");
       notify(message);
     };
-    if (dirty)
+    if (dirty || scenario)
       ask({
         message:
           "Discard unsaved changes and replace this project? Cancel to save a copy first.",
@@ -542,6 +548,20 @@ function App() {
               analyze={(text) => send({ project_description: text, mode })}
             />
           )}
+          {brief &&
+            [1, 3].includes(page) &&
+            project.history.some(
+              (e) =>
+                e.source === "application" &&
+                e.versions.some((v) =>
+                  project.identities.some((i) => i.uuid === v.uuid),
+                ),
+            ) && (
+              <p role="note">
+                Manual wording changes retain earlier source excerpts and
+                predictions. Review labels against the edited text.
+              </p>
+            )}
           {brief && page === 1 && (
             <Review
               initialId={target}
@@ -612,8 +632,23 @@ function App() {
           )}
           {page === 4 &&
             (model ? <Lab model={model} /> : <p>Model metadata required.</p>)}
+          {page === 10 && (
+            <Analyzer
+              project={project}
+              initial={target}
+              draft={scenario}
+              setDraft={scenarioSet}
+              go={go}
+              update={(before, next) => {
+                if (current.current !== before)
+                  throw Error("Project changed. Review again.");
+                replace(next, true);
+              }}
+            />
+          )}
           {page === 9 && (
             <RequirementMap
+              initialRoot={target}
               project={project}
               go={go}
               update={(p) => replace(p, true)}

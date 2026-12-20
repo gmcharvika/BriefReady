@@ -1,5 +1,29 @@
 {
   "$defs": {
+    "AppliedProposal": {
+      "properties": {
+        "uuid": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "versionId": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "action": {
+          "const": "apply",
+          "type": "string",
+          "maxLength": 12000
+        }
+      },
+      "required": [
+        "uuid",
+        "versionId",
+        "action"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
     "BriefResponse": {
       "properties": {
         "brief_id": {
@@ -846,6 +870,15 @@
           "type": "string",
           "maxLength": 12000
         },
+        "operation": {
+          "enum": [
+            "wording",
+            "deletion",
+            "preview"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
         "proposed": {
           "maxLength": 2000,
           "minLength": 1,
@@ -863,6 +896,7 @@
       },
       "required": [
         "kind",
+        "operation",
         "proposed",
         "rationale",
         "baseline"
@@ -1034,6 +1068,9 @@
               "$ref": "#/$defs/TestResult"
             },
             {
+              "$ref": "#/$defs/AppliedProposal"
+            },
+            {
               "type": "null"
             }
           ]
@@ -1072,7 +1109,8 @@
             "correction",
             "review",
             "restore",
-            "trace"
+            "trace",
+            "application"
           ],
           "type": "string",
           "maxLength": 12000
@@ -1563,7 +1601,7 @@
       "maxLength": 12000
     },
     "schemaVersion": {
-      "const": 7,
+      "const": 8,
       "type": "integer"
     },
     "dismissals": {

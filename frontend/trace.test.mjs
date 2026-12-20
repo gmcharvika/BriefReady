@@ -161,6 +161,7 @@ export async function checkTrace(
   const baseline = p.headRevisionId;
   const proposal = {
     kind: "impact",
+    operation: "preview",
     baseline,
     proposed: "Change response target",
     rationale: "New service level",

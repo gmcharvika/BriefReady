@@ -272,6 +272,19 @@ export function checkHistory(
         new Set(event.decisions.map((d) => d.uuid)).size ===
           event.decisions.length,
     );
+    if (event.source === "application") {
+      const v = event.versions[0];
+      const previous = v && heads.get(v.uuid)?.version;
+      verify(
+        previous &&
+          event.versions.length === 1 &&
+          previous.requirement.text !== v.requirement.text &&
+          equal(v, {
+            ...previous,
+            requirement: { ...previous.requirement, text: v.requirement.text },
+          }),
+      );
+    }
     if (event.source === "review")
       verify(
         !versions.size &&

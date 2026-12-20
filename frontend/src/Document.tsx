@@ -28,6 +28,11 @@ export function Document({
 }) {
   const criteria = approvedCriteria(project);
   const title = modes[modeOf(b)] + " · " + b.brief_id;
+  const edited = new Set(
+    project.history
+      .filter((e) => e.source === "application")
+      .flatMap((e) => e.versions.map((v) => v.uuid)),
+  );
   const records = b.requirements.map((r) => {
     const source = originals.find((x) => x.id === r.id) || r;
     const links = b.clarification_questions
@@ -44,6 +49,9 @@ export function Document({
     return {
       id: r.id,
       displayId: displayIds.get(r.id),
+      ...(project.identities.some((i) => i.apiId === r.id && edited.has(i.uuid))
+        ? { manualWordingHistory: true }
+        : {}),
       original: source,
       current: r,
       links,
@@ -56,6 +64,12 @@ export function Document({
       "Project overview",
       [
         [b.original_description],
+        ...records
+          .filter((r) => r.manualWordingHistory)
+          .map((r) => [
+            r.displayId +
+              " has manual wording history. Earlier predictions and source excerpts may predate edits.",
+          ]),
         [
           b.mode === "offline_demo"
             ? "Simulated extraction and category suggestions. Classification uses the trained ML model without a Gemini cross-check."

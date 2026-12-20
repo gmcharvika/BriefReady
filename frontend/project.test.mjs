@@ -67,6 +67,7 @@ const draft = {
 };
 const analyze = { project_description: draft.draft.text, mode: "demo" };
 const project = accept(draft, draft, analyze, first);
+await (await import("./impact.test.mjs")).checkImpact(project, read);
 assert.equal(project.identities[0].displayId, "REQ-001");
 assert.throws(() => accept({ ...project }, project, request, next), /changed/);
 const q = request.answers[0].question_id;
@@ -205,7 +206,7 @@ delete legacy.history;
 delete legacy.headRevisionId;
 legacy.schemaVersion = 1;
 const migrated = await read(JSON.stringify(legacy));
-assert.equal(migrated.schemaVersion, 7);
+assert.equal(migrated.schemaVersion, 8);
 assert.equal(migrated.history.length, 1);
 assert.equal(migrated.history[0].source, "import");
 assert.equal(migrated.history[0].at, null);
@@ -264,7 +265,7 @@ for (const corrupt of [
   (p) => (p.history[2].decisions[0].state = "approved"),
   (p) => (p.history[0].at = "not-a-date"),
   (p) => (p.history[2].answers[0].answer = "Unrelated"),
-  (p) => (p.schemaVersion = 8),
+  (p) => (p.schemaVersion = 9),
   (p) => (p.projectId = "bad"),
   (p) => (p.identities[0].uuid = p.identities[1].uuid),
   (p) => (p.identities[1].apiId = p.identities[0].apiId),
@@ -306,6 +307,8 @@ const withDiscovery = await checkIntake(adapter, {
   draft,
 });
 const v4 = { ...structuredClone(withDiscovery), schemaVersion: 4 };
+for (const e of v4.history)
+  if (e.change?.content?.kind === "impact") delete e.change.content.operation;
 for (const event of v4.history)
   if (event.change?.content?.kind === "criterion")
     delete event.change.content.answerIds;

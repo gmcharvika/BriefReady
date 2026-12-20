@@ -61,15 +61,18 @@ between predictions, user corrections and human approval.
   coverage. Requirement map and List share the same recorded relationships.
   Create, review, confirm, reject, edit and recheck versioned links. See
   the [interaction guide and verification](reports/stage11.md).
+- **12** Impact analyzer compares wording, follows confirmed dependency paths
+  and highlights them on the map. Version 8 preserves proposal revisions,
+  discard decisions and explicit applications. See the [offline verification
+  and limitations](reports/stage12.md).
 
 Project files support up to 4 MiB. Treat imported decisions as user-supplied.
-The UI supports requirement, criterion and relationship decisions. Editing
-test cases and proposals remains a domain API capability.
+The UI supports requirement, criterion, relationship and proposal decisions.
+Editing test cases remains a domain API capability.
 
-**Recommended next stage** Preview proposed changes in a What-If Impact
-Analyzer using approved paths, revision pins and affected reviews. Keep
-proposals separate from confirmed changes. Test Case Studio and the
-traceability matrix remain later product work.
+**Recommended next stage** Build Test Case Studio using the existing links
+to requirements and criteria. Keep test approval separate from execution
+results. Follow with the traceability matrix.
 
 ## Product plan
 

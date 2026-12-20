@@ -13,6 +13,7 @@ const labels = {
   clarification: "Clarification",
   correction: "Category correction",
   trace: "Traceability review",
+  application: "Applied proposal",
   review: "Human review",
   restore: "Restoration",
 };
@@ -253,9 +254,11 @@ function selectable(project: Project) {
           event,
           key: event.id + "record",
           tags: [
-            record.edit.content.kind === "relationship"
-              ? "Relationship"
-              : "Criterion",
+            record.edit.content.kind === "impact"
+              ? "Proposal"
+              : record.edit.content.kind === "relationship"
+                ? "Relationship"
+                : "Criterion",
           ],
         });
       if (event.generalQuestions.length)
@@ -441,6 +444,21 @@ export function ProjectHistory({
                 </div>
                 <h2>{version && version.displayId + " · "}What changed?</h2>
                 <p role="status">{row.event.reason}</p>
+                {criterion && criterion.edit.content.kind === "impact" && (
+                  <div>
+                    <h3>Proposal {criterion.label}</h3>
+                    <p>
+                      {
+                        heads.get(criterion.edit.requirements[0].uuid)?.version
+                          .displayId
+                      }{" "}
+                      / {criterion.edit.content.operation}
+                    </p>
+                    <p>{criterion.edit.content.proposed}</p>
+                    <p>{criterion.edit.content.rationale}</p>
+                    <small>Baseline {criterion.edit.content.baseline}</small>
+                  </div>
+                )}
                 {criterion &&
                   criterion.edit.content.kind === "relationship" && (
                     <div>

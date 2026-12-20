@@ -1,0 +1,66 @@
+.impact {
+  max-width: 1080px;
+  overflow-wrap: anywhere;
+}
+.impact-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
+  gap: 14px;
+}
+.impact article,
+.impact details,
+.impact aside,
+.impact-total {
+  border: 1px solid #ded6ce;
+  padding: 18px;
+  border-radius: 16px;
+  margin: 10px 0;
+  background: #fffefa;
+}
+.impact-pair article:first-child {
+  background: #f5f0e9;
+}
+.impact textarea {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin: 6px 0;
+  resize: vertical;
+}
+.impact article p {
+  white-space: pre-wrap;
+}
+.impact aside {
+  background: #fff1d9;
+  line-height: 1.6;
+}
+.impact summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.impact-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #194c45;
+  color: white;
+}
+.impact-total button {
+  background: white;
+  color: #194c45;
+  padding: 10px;
+  border-radius: 12px;
+}
+.impact aside button {
+  margin-top: 12px;
+}
+.map-node[data-impact="true"] {
+  box-shadow:
+    0 0 0 4px #137569,
+    0 8px 20px #17474026;
+}
+.impact .map-tools select {
+  max-width: 100%;
+}

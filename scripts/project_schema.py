@@ -139,6 +139,7 @@ class Relationship(BaseModel):
 
 class Impact(BaseModel):
     kind: Literal["impact"]
+    operation: Literal["wording", "deletion", "preview"]
     proposed: str = Field(min_length=1, max_length=2000)
     rationale: str = Field(min_length=1, max_length=1000)
     baseline: str
@@ -165,13 +166,17 @@ class TestResult(BaseModel):
     evidence: str = Field(min_length=1, max_length=2000)
 
 
+class AppliedProposal(Pin):
+    action: Literal["apply"]
+
+
 class ProjectEvent(BaseModel):
     intake: Intake | DocumentIntake | None
-    change: EntityEdit | EntityReview | TestResult | None
+    change: EntityEdit | EntityReview | TestResult | AppliedProposal | None
     id: str
     parentId: str | None
     at: str | None
-    source: Literal["import", "analysis", "clarification", "correction", "review", "restore", "trace"]
+    source: Literal["import", "analysis", "clarification", "correction", "review", "restore", "trace", "application"]
     reason: str = Field(min_length=1, max_length=1000)
     briefId: str = Field(min_length=1, max_length=64)
     mode: ResponseMode
@@ -191,7 +196,7 @@ class QualityDismissal(BaseModel):
 
 class Project(BaseModel):
     format: Literal["BriefReady Project"]
-    schemaVersion: Literal[7]
+    schemaVersion: Literal[8]
     dismissals: list[QualityDismissal] = Field(max_length=10000)
     document: DocumentDraft | None
     discovery: Discovery | None

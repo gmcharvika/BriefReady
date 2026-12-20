@@ -66,7 +66,7 @@ export async function checkHistory(page, snapshot, original) {
   await button("Save project").click();
   const content = await readFile(await (await download).path());
   const saved = JSON.parse(content);
-  assert.equal(saved.schemaVersion, 7);
+  assert.equal(saved.schemaVersion, 8);
   const { adapter } = await import("./test-adapter.mjs");
   assert(adapter.coverage(snapshot)[1].covered);
   assert(!adapter.coverage(saved)[1].covered);
