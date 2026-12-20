@@ -1,3 +1,4 @@
+import { TraceIndex, traceIndex } from "./trace";
 import type {
   BriefResponse as Brief,
   Identity,
@@ -95,12 +96,14 @@ export function record(
   reason: string,
   target?: { eventId: string; uuid: string },
   answers: Brief["confirmed_answers"] = [],
+  change: ProjectEvent["change"] = null,
 ): Project {
   const b = next.brief;
   if (!b) return next;
   const { heads } = timeline(previous.history);
   const imported = source === "import";
   const event: ProjectEvent = {
+    change,
     id: imported ? next.projectId : crypto.randomUUID(),
     parentId: previous.headRevisionId,
     at: imported ? null : new Date().toISOString(),
@@ -137,11 +140,24 @@ export function record(
     !equal(questions, general(previous.brief))
   )
     event.generalQuestions = questions;
-  if (!event.decisions.length && !event.generalQuestions.length) return next;
+  if (!change && !event.decisions.length && !event.generalQuestions.length)
+    return next;
+  const affected = traceIndex(previous).apply(event);
+  for (const item of identities) {
+    if (!affected.has(item.uuid) || item.review === "pending") continue;
+    const prior = heads.get(item.uuid)!;
+    event.decisions.push({
+      uuid: item.uuid,
+      versionId: prior.versionId,
+      state: "pending",
+    });
+  }
   event.answers = answers;
   return {
     ...next,
-    identities,
+    identities: identities.map((item) =>
+      affected.has(item.uuid) ? { ...item, review: "pending" } : item,
+    ),
     headRevisionId: event.id,
     history: freezeHistory([...previous.history, structuredClone(event)]),
     updatedAt: event.at ?? next.updatedAt,
@@ -163,6 +179,7 @@ export function checkHistory(
   }
   const uuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  const trace = new TraceIndex(p.projectId);
   const events = new Map<string, ProjectEvent>();
   const heads = new Map<string, State>();
   const aliases = new Set<string>();
@@ -179,14 +196,16 @@ export function checkHistory(
     );
     verify(
       imported
-        ? !parent && event.at === null
+        ? !parent && event.id === p.projectId && event.at === null
         : event.at &&
             Number.isFinite(Date.parse(event.at)) &&
             new Date(event.at).toISOString() === event.at,
     );
     verify(
       event.reason.trim() &&
-        (event.decisions.length || event.generalQuestions.length),
+        (event.change ||
+          event.decisions.length ||
+          event.generalQuestions.length),
     );
     if (start) {
       active.clear();
@@ -200,10 +219,20 @@ export function checkHistory(
       );
     if (event.source === "restore") {
       const target = event.restoredFrom && events.get(event.restoredFrom);
+      const original =
+        target && target.versions.find((v) => v.uuid === event.restoredUuid);
+      const restored = event.versions.find(
+        (v) => v.uuid === event.restoredUuid,
+      );
       verify(
-        target &&
-          target.versions.some((v) => v.uuid === event.restoredUuid) &&
-          event.versions.some((v) => v.uuid === event.restoredUuid),
+        original &&
+          restored &&
+          equal(original.requirement, restored.requirement) &&
+          original.questions.every((q) =>
+            restored.questions.some(
+              (r) => r.id === q.id && r.user_answer === q.user_answer,
+            ),
+          ),
       );
     } else verify(event.restoredFrom === null && event.restoredUuid === null);
     const versions = new Map(event.versions.map((v) => [v.uuid, v]));
@@ -276,6 +305,12 @@ export function checkHistory(
     }
     for (const [id, answer] of latestAnswers)
       verify(questions.get(id)?.user_answer === answer);
+    const affected = trace.apply(event);
+    for (const id of affected)
+      if (heads.get(id)?.review !== "pending")
+        verify(
+          event.decisions.some((d) => d.uuid === id && d.state === "pending"),
+        );
     for (const d of event.decisions) {
       const prior = heads.get(d.uuid);
       const version = versions.get(d.uuid) ?? prior?.version;
@@ -284,7 +319,8 @@ export function checkHistory(
         verify(d.versionId === event.id && (imported || d.state === "pending"));
       else
         verify(
-          event.source === "review" &&
+          (event.source === "review" ||
+            (affected.has(d.uuid) && d.state === "pending")) &&
             d.versionId === prior?.versionId &&
             d.state !== prior.review,
         );

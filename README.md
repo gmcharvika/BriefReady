@@ -116,7 +116,7 @@ Open [BriefReady](http://127.0.0.1:5173). The client uses `http://127.0.0.1:8000
 
 Expand **Project files** in the sidebar (on narrow screens open navigation first).
 Use **New project**, **Save project** and **Open project**. Save downloads a
-version 2 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
+version 3 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
 before closing. Files are plain text, so store them privately and keep secrets
 out of all free-text fields. No autosave, browser storage or hosted database
 is used. Imported decisions are user-supplied and do not authenticate an author.
@@ -151,11 +151,22 @@ the full timeline.
 Version 1 files are validated and upgraded in memory. Their current requirements
 and review decisions form a single imported snapshot with unknown event date.
 Earlier wording and submitted answers already present in the file are preserved.
-No prior timeline is inferred. Save a separate version 2 copy to keep new
-changes. Opening, migration and committing new history enforce the same 4 MiB
+No prior timeline is inferred. Version 2 files keep their event IDs, revision
+ancestry, decisions and timestamps. Save a separate version 3 copy to keep
+new changes. Earlier clients cannot open version 3 files.
+Opening, migration and committing new history enforce the same 4 MiB
 limit. If a migration or change would exceed it, BriefReady rejects the operation
 without deleting older entries. Keep the original file and use a separate project
-if necessary. History is a local record, not a signed audit trail.
+if necessary. History is a local record with no signature.
+
+Version 3 also preserves linked acceptance criteria, test cases and results,
+relationships and proposed impacts. These records currently have a
+[domain API](STAGE8_DESIGN.md#stages-8d-and-8e). Their editors and visual
+views are planned. An approved criterion change or a change to an upstream
+requirement can reopen human review. A restoration creates a fresh revision
+and cannot reinstate an older approval. Final brief exports and clarification
+requests still use the existing brief format. Use **Save project** to retain
+the additional records.
 
 The project schema and TypeScript types are generated from Pydantic. From
 the repository root run `.\.venv\Scripts\python.exe -B scripts/project_schema.py --check`

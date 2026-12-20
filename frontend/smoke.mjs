@@ -76,6 +76,38 @@ async function checkBrowser() {
     await page.getByRole("button", { name: "Save project" }).click();
     const content = await readFile(await (await saved).path(), "utf8");
     assert(!content.includes("x".repeat(43)));
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await page.getByRole("button", { name: "Campus library" }).click();
+    await button("Analyze Requirements").click();
+    await page.getByText("5 extracted", { exact: false }).first().waitFor();
+    async function projectDownload() {
+      await page.locator(".project summary").click();
+      const event = page.waitForEvent("download");
+      await button("Save project").click();
+      const data = await readFile(await (await event).path(), "utf8");
+      assert(!data.includes("x".repeat(43)));
+      return JSON.parse(data);
+    }
+    const { populated } = await import("./test-adapter.mjs");
+    const sample = await projectDownload();
+    const v2 = {
+      ...sample,
+      schemaVersion: 2,
+      history: sample.history.map(({ change, ...event }) => event),
+    };
+    for (const file of [v2, populated(sample)]) {
+      await page.locator(".project summary").click();
+      await page.locator("input[type=file]").setInputFiles({
+        name: "hosted.briefready.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(file)),
+      });
+      await page.getByText(/Project opened/).waitFor();
+      assert.deepEqual(await projectDownload(), file === v2 ? sample : file);
+    }
+    console.log(
+      "PASS: production hosted v2 migration and populated v3 project round trip",
+    );
     await page.reload();
     await page.getByLabel("Demo code").waitFor();
     console.log(
@@ -141,7 +173,9 @@ async function checkBrowser() {
     const saved = p.waitForEvent("download");
     await btn("Save project").click();
     const path = await (await saved).path();
-    const snapshot = JSON.parse(await readFile(path, "utf8"));
+    const original = JSON.parse(await readFile(path, "utf8"));
+    const { populated } = await import("./test-adapter.mjs");
+    const snapshot = populated(original);
     assert.equal(snapshot.brief.mode, "live_gemini");
     assert.equal(snapshot.brief.confirmed_answers.length, 2);
     offline = true;
@@ -151,7 +185,7 @@ async function checkBrowser() {
     await p.locator("input[type=file]").setInputFiles({
       name: "mock.briefready.json",
       mimeType: "application/json",
-      buffer: await readFile(path),
+      buffer: Buffer.from(JSON.stringify(snapshot)),
     });
     await see("Project opened");
     await p.getByRole("button", { name: "Requirements", exact: true }).click();
@@ -162,7 +196,7 @@ async function checkBrowser() {
       .filter({ hasText: "2 seconds" })
       .waitFor();
     const { checkHistory } = await import("./history.mjs");
-    await checkHistory(p, snapshot);
+    await checkHistory(p, snapshot, original);
     assert.equal(attempted, 4);
     assert.equal(posts, 4);
     assert.deepEqual(errors, []);

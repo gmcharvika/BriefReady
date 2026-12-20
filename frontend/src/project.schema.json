@@ -300,6 +300,56 @@
       "type": "object",
       "additionalProperties": false
     },
+    "Criterion": {
+      "properties": {
+        "kind": {
+          "const": "criterion",
+          "type": "string",
+          "maxLength": 12000
+        },
+        "condition": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "expected": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "units": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "condition",
+        "expected",
+        "threshold",
+        "units"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
     "Decision": {
       "properties": {
         "uuid": {
@@ -352,6 +402,96 @@
         "name",
         "text",
         "mode"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "EntityEdit": {
+      "properties": {
+        "uuid": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 12000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin": {
+          "enum": [
+            "user",
+            "suggestion",
+            "import"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "requirements": {
+          "items": {
+            "$ref": "#/$defs/Pin"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "type": "array"
+        },
+        "content": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Criterion"
+            },
+            {
+              "$ref": "#/$defs/TestCase"
+            },
+            {
+              "$ref": "#/$defs/Relationship"
+            },
+            {
+              "$ref": "#/$defs/Impact"
+            }
+          ]
+        }
+      },
+      "required": [
+        "uuid",
+        "previous",
+        "origin",
+        "requirements",
+        "content"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "EntityReview": {
+      "properties": {
+        "uuid": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "versionId": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "reviewed",
+            "approved",
+            "rejected"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        }
+      },
+      "required": [
+        "uuid",
+        "versionId",
+        "state"
       ],
       "type": "object",
       "additionalProperties": false
@@ -450,6 +590,37 @@
       "type": "object",
       "additionalProperties": false
     },
+    "Impact": {
+      "properties": {
+        "kind": {
+          "const": "impact",
+          "type": "string",
+          "maxLength": 12000
+        },
+        "proposed": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "rationale": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "baseline": {
+          "type": "string",
+          "maxLength": 12000
+        }
+      },
+      "required": [
+        "kind",
+        "proposed",
+        "rationale",
+        "baseline"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
     "MLPrediction": {
       "properties": {
         "predicted_label": {
@@ -535,8 +706,42 @@
       "type": "object",
       "additionalProperties": false
     },
+    "Pin": {
+      "properties": {
+        "uuid": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "versionId": {
+          "type": "string",
+          "maxLength": 12000
+        }
+      },
+      "required": [
+        "uuid",
+        "versionId"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
     "ProjectEvent": {
       "properties": {
+        "change": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntityEdit"
+            },
+            {
+              "$ref": "#/$defs/EntityReview"
+            },
+            {
+              "$ref": "#/$defs/TestResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "id": {
           "type": "string",
           "maxLength": 12000
@@ -570,7 +775,8 @@
             "clarification",
             "correction",
             "review",
-            "restore"
+            "restore",
+            "trace"
           ],
           "type": "string",
           "maxLength": 12000
@@ -646,6 +852,7 @@
         }
       },
       "required": [
+        "change",
         "id",
         "parentId",
         "at",
@@ -659,6 +866,36 @@
         "decisions",
         "answers",
         "generalQuestions"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "Relationship": {
+      "properties": {
+        "kind": {
+          "const": "relationship",
+          "type": "string",
+          "maxLength": 12000
+        },
+        "relation": {
+          "enum": [
+            "depends-on",
+            "refines",
+            "conflicts-with"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "rationale": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "relation",
+        "rationale"
       ],
       "type": "object",
       "additionalProperties": false
@@ -700,6 +937,81 @@
         "requirement",
         "questions",
         "gapIds"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "TestCase": {
+      "properties": {
+        "kind": {
+          "const": "test",
+          "type": "string",
+          "maxLength": 12000
+        },
+        "given": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "when": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "then": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "criteria": {
+          "items": {
+            "$ref": "#/$defs/Pin"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "given",
+        "when",
+        "then",
+        "criteria"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "TestResult": {
+      "properties": {
+        "uuid": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "versionId": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "outcome": {
+          "enum": [
+            "passed",
+            "failed",
+            "blocked"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "evidence": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "uuid",
+        "versionId",
+        "outcome",
+        "evidence"
       ],
       "type": "object",
       "additionalProperties": false
@@ -915,7 +1227,7 @@
       "maxLength": 12000
     },
     "schemaVersion": {
-      "const": 2,
+      "const": 3,
       "type": "integer"
     },
     "projectId": {

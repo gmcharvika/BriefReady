@@ -44,6 +44,13 @@ export type ConfirmedAnswer = {
   question_id: string;
   answer: string;
 };
+export type Criterion = {
+  kind: "criterion";
+  condition: string;
+  expected: string;
+  threshold: string | null;
+  units: string | null;
+};
 export type Decision = {
   uuid: string;
   versionId: string;
@@ -53,6 +60,18 @@ export type Draft = {
   name: string;
   text: string;
   mode: "live" | "demo" | "ml_only";
+};
+export type EntityEdit = {
+  uuid: string;
+  previous: string | null;
+  origin: "user" | "suggestion" | "import";
+  requirements: Array<Pin>;
+  content: Criterion | TestCase | Relationship | Impact;
+};
+export type EntityReview = {
+  uuid: string;
+  versionId: string;
+  state: "pending" | "reviewed" | "approved" | "rejected";
 };
 export type GapIssue = {
   id: string;
@@ -68,6 +87,12 @@ export type Identity = {
   displayId: string;
   review: "pending" | "reviewed" | "approved";
 };
+export type Impact = {
+  kind: "impact";
+  proposed: string;
+  rationale: string;
+  baseline: string;
+};
 export type MLPrediction = {
   predicted_label: "F" | "A" | "L" | "LF" | "MN" | "O" | "PE" | "SC" | "SE" | "US" | "FT" | "PO";
   predicted_name: string;
@@ -79,11 +104,16 @@ export type PendingCorrection = {
   code: "F" | "A" | "L" | "LF" | "MN" | "O" | "PE" | "SC" | "SE" | "US" | "FT" | "PO";
   reason: string;
 };
+export type Pin = {
+  uuid: string;
+  versionId: string;
+};
 export type ProjectEvent = {
+  change: EntityEdit | EntityReview | TestResult | null;
   id: string;
   parentId: string | null;
   at: string | null;
-  source: "import" | "analysis" | "clarification" | "correction" | "review" | "restore";
+  source: "import" | "analysis" | "clarification" | "correction" | "review" | "restore" | "trace";
   reason: string;
   briefId: string;
   mode: "live_gemini" | "offline_demo" | "ml_only";
@@ -94,12 +124,30 @@ export type ProjectEvent = {
   answers: Array<ConfirmedAnswer>;
   generalQuestions: Array<ClarificationQuestion>;
 };
+export type Relationship = {
+  kind: "relationship";
+  relation: "depends-on" | "refines" | "conflicts-with";
+  rationale: string;
+};
 export type RequirementVersion = {
   uuid: string;
   displayId: string;
   requirement: VerifiedRequirement;
   questions: Array<ClarificationQuestion>;
   gapIds: Array<string>;
+};
+export type TestCase = {
+  kind: "test";
+  given: string;
+  when: string;
+  then: string;
+  criteria: Array<Pin>;
+};
+export type TestResult = {
+  uuid: string;
+  versionId: string;
+  outcome: "passed" | "failed" | "blocked";
+  evidence: string;
 };
 export type VerifiedRequirement = {
   id: string;
@@ -121,7 +169,7 @@ export type VerifiedRequirement = {
 };
 export type Project = {
   format: "BriefReady Project";
-  schemaVersion: 2;
+  schemaVersion: 3;
   projectId: string;
   createdAt: string;
   updatedAt: string;

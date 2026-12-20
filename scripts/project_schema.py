@@ -47,11 +47,67 @@ class Decision(BaseModel):
     state: Literal["pending", "reviewed", "approved"]
 
 
+class Pin(BaseModel):
+    uuid: str
+    versionId: str
+
+
+class Criterion(BaseModel):
+    kind: Literal["criterion"]
+    condition: str = Field(min_length=1, max_length=2000)
+    expected: str = Field(min_length=1, max_length=2000)
+    threshold: str | None = Field(max_length=100)
+    units: str | None = Field(max_length=100)
+
+
+class TestCase(BaseModel):
+    kind: Literal["test"]
+    given: str = Field(min_length=1, max_length=2000)
+    when: str = Field(min_length=1, max_length=2000)
+    then: str = Field(min_length=1, max_length=2000)
+    criteria: list[Pin] = Field(min_length=1, max_length=100)
+
+
+class Relationship(BaseModel):
+    kind: Literal["relationship"]
+    relation: Literal["depends-on", "refines", "conflicts-with"]
+    rationale: str = Field(min_length=1, max_length=1000)
+
+
+class Impact(BaseModel):
+    kind: Literal["impact"]
+    proposed: str = Field(min_length=1, max_length=2000)
+    rationale: str = Field(min_length=1, max_length=1000)
+    baseline: str
+
+
+class EntityEdit(BaseModel):
+    uuid: str
+    previous: str | None
+    origin: Literal["user", "suggestion", "import"]
+    requirements: list[Pin] = Field(min_length=1, max_length=100)
+    content: Criterion | TestCase | Relationship | Impact
+
+
+class EntityReview(BaseModel):
+    uuid: str
+    versionId: str
+    state: Literal["pending", "reviewed", "approved", "rejected"]
+
+
+class TestResult(BaseModel):
+    uuid: str
+    versionId: str
+    outcome: Literal["passed", "failed", "blocked"]
+    evidence: str = Field(min_length=1, max_length=2000)
+
+
 class ProjectEvent(BaseModel):
+    change: EntityEdit | EntityReview | TestResult | None
     id: str
     parentId: str | None
     at: str | None
-    source: Literal["import", "analysis", "clarification", "correction", "review", "restore"]
+    source: Literal["import", "analysis", "clarification", "correction", "review", "restore", "trace"]
     reason: str = Field(min_length=1, max_length=1000)
     briefId: str = Field(min_length=1, max_length=64)
     mode: ResponseMode
@@ -65,7 +121,7 @@ class ProjectEvent(BaseModel):
 
 class Project(BaseModel):
     format: Literal["BriefReady Project"]
-    schemaVersion: Literal[2]
+    schemaVersion: Literal[3]
     projectId: str
     createdAt: str
     updatedAt: str

@@ -1,12 +1,14 @@
 // Compile the same browser adapter in memory. All examples use the local model.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { build } from "esbuild";
+import { adapter } from "./test-adapter.mjs";
 import { fileURLToPath } from "node:url";
 
 // Keep failures readable when the adapter runs from an in-memory module URL.
 process.on("uncaughtException", (error) => {
-  console.error(error.stack.replace(/data:text\/javascript;base64,[\w+/=]+/g, "adapter"));
+  console.error(
+    error.stack.replace(/data:text\/javascript;base64,[\w+/=]+/g, "adapter"),
+  );
   process.exitCode = 1;
 });
 
@@ -45,17 +47,6 @@ print(json.dumps([b.model_dump(),request.model_dump(),engine.clarify(request).mo
     { cwd: root, encoding: "utf8" },
   ),
 );
-const bundle = await build({
-  stdin: {
-    contents:
-      'export * from "./src/project"; export {setDemoCode} from "./src/api";',
-    resolveDir: process.cwd(),
-  },
-  bundle: true,
-  write: false,
-  format: "esm",
-  define: { "import.meta.env.PROD": "true" },
-});
 const {
   emptyProject,
   accept,
@@ -65,10 +56,7 @@ const {
   openFile,
   setDemoCode,
   fileLimit,
-} = await import(
-  "data:text/javascript;base64," +
-    Buffer.from(bundle.outputFiles[0].contents).toString("base64")
-);
+} = adapter;
 const [first, request, next] = fixture;
 const blank = emptyProject();
 const read = (text) => openFile(new Blob([text]));
@@ -206,7 +194,7 @@ delete legacy.history;
 delete legacy.headRevisionId;
 legacy.schemaVersion = 1;
 const migrated = await read(JSON.stringify(legacy));
-assert.equal(migrated.schemaVersion, 2);
+assert.equal(migrated.schemaVersion, 3);
 assert.equal(migrated.history.length, 1);
 assert.equal(migrated.history[0].source, "import");
 assert.equal(migrated.history[0].at, null);
@@ -265,7 +253,7 @@ for (const corrupt of [
   (p) => (p.history[2].decisions[0].state = "approved"),
   (p) => (p.history[0].at = "not-a-date"),
   (p) => (p.history[2].answers[0].answer = "Unrelated"),
-  (p) => (p.schemaVersion = 3),
+  (p) => (p.schemaVersion = 4),
   (p) => (p.projectId = "bad"),
   (p) => (p.identities[0].uuid = p.identities[1].uuid),
   (p) => (p.identities[1].apiId = p.identities[0].apiId),
@@ -288,6 +276,37 @@ for (const corrupt of [
   await assert.rejects(read(JSON.stringify(bad)));
   assert.throws(() => serialize(bad));
 }
+const { checkTrace } = await import("./trace.test.mjs");
+const populated = await checkTrace(adapter, {
+  project,
+  changed,
+  analyze,
+  first,
+  request,
+  next,
+  read,
+});
+const pythonProject = execFileSync(
+  python,
+  [
+    "-B",
+    "-c",
+    `
+import sys
+sys.path.insert(0,"scripts")
+from test_offline import offline_guard
+sys.addaudithook(offline_guard)
+from project_schema import Project
+p=Project.model_validate_json(sys.stdin.buffer.read(),strict=True)
+sys.stdout.buffer.write(p.model_dump_json().encode("utf8"))
+`,
+  ],
+  { cwd: root, input: serialize(populated), encoding: "utf8" },
+);
+assert.deepEqual(JSON.parse(pythonProject), populated);
+console.log(
+  "PASS: populated browser project round trips through strict Python schema",
+);
 setDemoCode("x".repeat(43));
 assert(!serialize(changed).includes("x".repeat(43)));
 assert.throws(

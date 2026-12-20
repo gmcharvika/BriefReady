@@ -1,6 +1,8 @@
 # Stage 8 proposal · Versioned project data
 
-Design only. The first milestone is a reliable save, reopen, revise and
+The original proposal follows. See [Stages 8D and 8E](#stages-8d-and-8e) for implementation details.
+
+The first milestone is a reliable save, reopen, revise and
 compare cycle. Existing hosted and local behavior stays intact.
 
 ## Starting point
@@ -62,3 +64,88 @@ Never infer a live request on reopen. Imported provenance is user-supplied.
   malformed-file rejection, stable IDs after reorder and revision, answer
   supersession, approval invalidation, cycle-safe impact, preview cancellation,
   stale-response rejection and unchanged legacy API fixtures.
+
+## Stages 8D and 8E
+
+The browser owns portable project state. The Pydantic models in
+`scripts/project_schema.py` generate the closed JSON Schema and TypeScript
+types. The browser checks structure, then replays the history to validate
+cross-record rules. Python model validation alone checks shape. The existing
+brief endpoints, classifier, credential handling and final export formats
+remain unchanged.
+
+### Writing and reading records
+
+- Use `createEntity` in `frontend/src/project.ts` with an origin, requirement
+  pins, typed content and a reason. The returned project's last event contains
+  the allocated UUID. Its event ID is the version ID. All origins (user,
+  suggestion, import) start pending. Approval requires an explicit review.
+- Use `editEntity` with the same UUID, previous version ID, replacement links
+  and content, origin and reason. Relinking follows the same rules as editing.
+  A successful edit keeps earlier versions and starts a fresh review. Use
+  `reviewEntity` for reviewed, approved, rejected or withdrawn (pending)
+  decisions. Rejected edges leave the active graph. Use `recordTestResult`
+  for evidence of an approved test's passed, failed or blocked outcome.
+  Past runs remain in history. The index exposes the latest run per current
+  version. BriefReady does not run the tests.
+- Each operation returns a replacement project. Publish it only against the
+  same workspace object, as in the restore flow. A failed operation leaves
+  the original project intact. Names, excerpts, rationale, results and all
+  other project text remain subject to the file size and credential checks.
+- `traceIndex(project, head)` in `frontend/src/trace.ts` reconstructs any
+  recorded head. Links pair a UUID with the content event ID, independent of
+  requirement order and later reviews. Staleness is derived from history.
+  A stale record retains its historical review for inspection. It cannot
+  count toward coverage, participate in traversal, be reviewed or receive a
+  result. Edit with fresh pins and review again to reactivate it.
+- A test can span several criteria and requirements. Every linked criterion
+  must share a requirement with the test, and every test requirement needs
+  a matching criterion. All linked criteria must be current and approved
+  before the test can be approved. Threshold and units are optional text.
+  Units require a threshold. No unit conversion or numeric comparison runs.
+
+### Dependencies and impact
+
+The ordered requirement pins on a relationship mean source then target.
+For A depends-on B or A refines B, a change to B reaches A. Conflicts run
+both ways. Self-links and duplicate active or pending edges of the same type
+are rejected. Only current approved edges drive traversal. Breadth-first
+traversal visits each UUID once and retains one shortest predecessor path
+with exact edge versions. It terminates on cycles.
+
+Call `previewImpact(project, uuid, head)` to see the paths, reviews to reopen
+and affected records without editing the project. A stored proposal captures
+one root requirement pin, proposed text, rationale and the parent head.
+Replay the preview at that baseline to recover its original dependencies.
+Approving a proposal records a decision only. Applying arbitrary proposed
+text, comparing alternative scenarios and showing the graph remain future work.
+
+A requirement change or restore traverses the previous graph before retiring
+edges with revised endpoints. Affected requirement reviews reopen atomically.
+Linked criteria and tests become stale, including tests indirectly linked
+through a shared criterion. Adding or withdrawing approved criteria reopens
+affected reviews. Changing an approved criterion also retires tests pinned to
+the superseded version. A change to requirement versions, approved edges or
+approved criteria conservatively retires proposal baselines across the project.
+The requirement history screen shows review changes. Other trace events are
+available through the domain API and saved history.
+
+`coverage(project, head)` joins source excerpts, requirement identities,
+review states, approved criteria and approved tests. A requirement has design
+coverage when it has at least one current approved criterion and each such
+criterion has an approved test for that requirement. Execution success and
+requirement approval are separate signals. Missing or stale links cannot
+supply coverage.
+
+### Compatibility and limits
+
+Version 1 opens with a single imported snapshot when analyzed. Version 2
+events gain a null change field. Both migrations operate in memory and enforce
+the same 4 MiB limit as new files. No missing history or test results are
+inferred. A fresh analysis archives earlier requirements and their links,
+including when API aliases recur. Clarification rejects disappearing
+requirements. There is no individual deletion, split or merge command yet.
+Links to missing or archived requirements are rejected. Earlier heads remain
+queryable. The format provides structural consistency without authenticating
+imported authorship. Large histories replay synchronously. Performance at
+the maximum file size still needs dedicated measurement.

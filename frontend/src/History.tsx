@@ -10,6 +10,7 @@ const labels = {
   analysis: "Analysis",
   clarification: "Clarification",
   correction: "Category correction",
+  trace: "Traceability review",
   review: "Human review",
   restore: "Restoration",
 };
@@ -58,7 +59,8 @@ function changes({ event, before, after }: Entry) {
   )
     tags.push("Clarification");
   if (before.review !== after.review) tags.push("Review");
-  if (event.source === "restore") tags.push("Restored");
+  if (event.source === "restore" && event.id === after.versionId)
+    tags.push("Restored");
   return tags.length ? tags : ["Details"];
 }
 

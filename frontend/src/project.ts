@@ -12,6 +12,7 @@ import {
   freezeHistory,
 } from "./revisions";
 import schema from "./project.schema.json";
+import type { EntityEdit, EntityReview, TestResult } from "./projectTypes";
 import { names, type Project, type VerifiedRequirement } from "./projectTypes";
 
 export const fileLimit = 4 * 1024 * 1024;
@@ -216,7 +217,7 @@ export function emptyProject(): Project {
   const now = new Date().toISOString();
   return {
     format: "BriefReady Project",
-    schemaVersion: 2,
+    schemaVersion: 3,
     history: [],
     headRevisionId: null,
     projectId: crypto.randomUUID(),
@@ -338,12 +339,16 @@ function checkSafeText(text: string) {
   );
 }
 
-export function serialize(p: Project) {
-  validate(p);
+function checkedText(p: Project) {
   const text = JSON.stringify(p);
   checkSafeText(text);
   check(new Blob([text]).size <= fileLimit, oversized);
   return text;
+}
+
+export function serialize(p: Project) {
+  validate(p);
+  return checkedText(p);
 }
 
 export async function openFile(file: Blob): Promise<Project> {
@@ -369,7 +374,9 @@ export async function openFile(file: Blob): Promise<Project> {
   );
   check(
     "schemaVersion" in value &&
-      (value.schemaVersion === 1 || value.schemaVersion === 2),
+      (value.schemaVersion === 1 ||
+        value.schemaVersion === 2 ||
+        value.schemaVersion === 3),
     "Unsupported project version. Open it with a compatible version of BriefReady.",
   );
   if (value.schemaVersion === 1) {
@@ -387,7 +394,7 @@ export async function openFile(file: Blob): Promise<Project> {
     >;
     const base: Project = {
       ...legacy,
-      schemaVersion: 2,
+      schemaVersion: 3,
       headRevisionId: null,
       history: [],
     };
@@ -403,8 +410,27 @@ export async function openFile(file: Blob): Promise<Project> {
     serialize(migrated);
     return migrated;
   }
+  if (value.schemaVersion === 2) {
+    check("history" in value && Array.isArray(value.history));
+    const history = value.history.map((entry: unknown) => {
+      check(
+        entry &&
+          typeof entry === "object" &&
+          !Array.isArray(entry) &&
+          !("change" in entry) &&
+          "source" in entry &&
+          entry.source !== "trace",
+      );
+      return { ...entry, change: null };
+    });
+    const migrated = { ...value, history, schemaVersion: 3 };
+    validate(migrated);
+    checkedText(migrated);
+    freezeHistory(migrated.history);
+    return migrated;
+  }
   validate(value);
-  checkSafeText(JSON.stringify(value));
+  checkedText(value);
   freezeHistory(value.history);
   return value;
 }
@@ -431,6 +457,50 @@ export function decide(
   const updated = record(p, { ...p, identities }, "review", action);
   serialize(updated);
   return updated;
+}
+
+// Replacement payloads include all links, so relinking is a versioned edit.
+// Creation always allocates an ID. Updates and reviews pin their exact target.
+function commitChange(
+  p: Project,
+  change: EntityEdit | EntityReview | TestResult,
+  reason: string,
+) {
+  check(p.brief && p.headRevisionId);
+  const next = record(p, p, "trace", reason, undefined, [], change);
+  serialize(next);
+  return next;
+}
+
+export function createEntity(
+  p: Project,
+  data: Omit<EntityEdit, "uuid" | "previous">,
+  reason: string,
+) {
+  return commitChange(
+    p,
+    { ...data, uuid: crypto.randomUUID(), previous: null },
+    reason,
+  );
+}
+
+export function editEntity(p: Project, data: EntityEdit, reason: string) {
+  check(data.previous);
+  return commitChange(p, data, reason);
+}
+
+export function reviewEntity(
+  p: Project,
+  decision: EntityReview,
+  reason: string,
+) {
+  check("state" in decision);
+  return commitChange(p, decision, reason);
+}
+
+export function recordTestResult(p: Project, result: TestResult) {
+  check("outcome" in result);
+  return commitChange(p, result, "Test execution recorded.");
 }
 
 export function restore(p: Project, eventId: string, uuid: string) {

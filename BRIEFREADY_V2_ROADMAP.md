@@ -17,15 +17,26 @@ between predictions, user corrections and human approval.
   project. Keep the downloaded `.briefready.json` file to resume later.
   These files contain plain text and may include sensitive project content.
   No automatic storage is enabled. Final brief exports remain separate.
-
 - **8C** Project history records requirement versions, confirmed changes and
   version-specific human decisions. Filter the timeline, compare wording,
   categories and answers, and preview a restoration before creating a new
   version. Version 2 files preserve history. Version 1 opens as imported state.
+- **8D** Version 3 project history stores acceptance criteria, Given/When/Then
+  cases, execution evidence, typed relationships and proposed changes. Version
+  1 and 2 files migrate in memory. Reviews and links pin exact revisions.
+- **8E** Shared domain operations validate edits and reviews, reopen affected
+  decisions, flag stale records and calculate dependency paths and coverage.
+  See the [implementation notes](STAGE8_DESIGN.md#stages-8d-and-8e) and
+  [local regression evidence](reports/stage8de.md).
 
-Project files support up to 4 MiB. Treat imported decisions
-as user-supplied. Impact tracking, criteria, tests and
-relationship records remain future work under the [Stage 8 design](STAGE8_DESIGN.md).
+Project files support up to 4 MiB. Treat imported decisions as user-supplied.
+The current UI shows requirement decisions. Editing criteria, relationships,
+test cases and proposals remains a domain API capability.
+
+**Recommended next stage** Start discovery and intake with a guided, editable
+project description. Keep the existing analysis adapter and verify source
+preservation before adding document extraction. The map, interactive impact
+analysis, Test Case Studio and traceability matrix remain later product work.
 
 ## Product plan
 

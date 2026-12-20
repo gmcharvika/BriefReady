@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 // The API is disconnected after opening a saved mock Live Gemini project.
-export async function checkHistory(page, snapshot) {
+export async function checkHistory(page, snapshot, original) {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const files = page.locator(".project summary");
   const details = page.locator(".history-detail");
@@ -54,12 +54,25 @@ export async function checkHistory(page, snapshot) {
     .locator("article .criterion")
     .filter({ hasText: "3 seconds" })
     .waitFor();
+  for (const name of ["JSON", "Markdown"]) {
+    const exported = page.waitForEvent("download");
+    await button(name).click();
+    const text = await readFile(await (await exported).path(), "utf8");
+    assert(!text.includes("ProjectOnlyMarker"));
+    assert(text.includes("3 seconds"));
+  }
   await files.click();
   const download = page.waitForEvent("download");
   await button("Save project").click();
   const content = await readFile(await (await download).path());
   const saved = JSON.parse(content);
-  assert.equal(saved.schemaVersion, 2);
+  assert.equal(saved.schemaVersion, 3);
+  const { adapter } = await import("./test-adapter.mjs");
+  assert(adapter.coverage(snapshot)[1].covered);
+  assert(!adapter.coverage(saved)[1].covered);
+  assert(
+    [...adapter.traceIndex(saved).entities.values()].every((e) => e.stale),
+  );
   assert.equal(saved.history.length, snapshot.history.length + 2);
   assert.deepEqual(
     saved.history.slice(0, snapshot.history.length),
@@ -79,7 +92,7 @@ export async function checkHistory(page, snapshot) {
   await page.getByText(/Project opened/).waitFor();
   await button("Project history").click();
   await details.getByText(/Restored REQ-002/).waitFor();
-  const legacy = { ...snapshot, schemaVersion: 1 };
+  const legacy = { ...original, schemaVersion: 1 };
   delete legacy.history;
   delete legacy.headRevisionId;
   await files.click();
