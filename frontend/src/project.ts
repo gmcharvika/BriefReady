@@ -12,6 +12,7 @@ import {
   freezeHistory,
 } from "./revisions";
 import { validAnswers, steps, needsReview, reviewText } from "./intake";
+import { plainText, validDocument } from "./documentSource";
 import schema from "./project.schema.json";
 import type { EntityEdit, EntityReview, TestResult } from "./projectTypes";
 import { names, type Project, type VerifiedRequirement } from "./projectTypes";
@@ -218,7 +219,8 @@ export function emptyProject(): Project {
   const now = new Date().toISOString();
   return {
     format: "BriefReady Project",
-    schemaVersion: 4,
+    schemaVersion: 5,
+    document: null,
     discovery: null,
     history: [],
     headRevisionId: null,
@@ -271,6 +273,12 @@ export function validate(value: unknown): asserts value is Project {
 }
 
 function validateBase(p: Project) {
+  if (p.document) {
+    const { active, preview } = p.document;
+    check(!(active && p.discovery?.active));
+    if (preview)
+      check(validDocument(preview.source) && plainText(preview.text));
+  }
   if (p.discovery) {
     const { step, answers } = p.discovery;
     check(step >= 0 && step <= steps.length && validAnswers(answers));
@@ -335,7 +343,7 @@ function validateBase(p: Project) {
   );
 }
 
-function checkSafeText(text: string) {
+export function checkSafeText(text: string) {
   check(
     !containsDemoCode(text) &&
       !/AIza[\w-]{35}|Bearer\s+[\w.-]{16,}|(?:api[_-]?key|access[_-]?token)\s*[:=]\s*[\w.-]{12,}/i.test(
@@ -383,27 +391,31 @@ export async function openFile(file: Blob): Promise<Project> {
       (value.schemaVersion === 1 ||
         value.schemaVersion === 2 ||
         value.schemaVersion === 3 ||
-        value.schemaVersion === 4),
+        value.schemaVersion === 4 ||
+        value.schemaVersion === 5),
     "Unsupported project version. Open it with a compatible version of BriefReady.",
   );
-  if (value.schemaVersion !== 4) check(!("discovery" in value));
+  if (value.schemaVersion !== 5) check(!("document" in value));
+  if (value.schemaVersion < 4) check(!("discovery" in value));
   if (value.schemaVersion === 1) {
     // Stage 8B had exactly these fields, without the two history keys.
     const properties: Record<string, Rule> = {
       ...(schema.properties as Record<string, Rule>),
       schemaVersion: { const: 1 },
     };
+    delete properties.document;
     delete properties.discovery;
     delete properties.history;
     delete properties.headRevisionId;
     check(matches(value, { type: "object", properties }));
     const legacy = value as unknown as Omit<
       Project,
-      "schemaVersion" | "history" | "headRevisionId" | "discovery"
+      "schemaVersion" | "history" | "headRevisionId" | "discovery" | "document"
     >;
     const base: Project = {
       ...legacy,
-      schemaVersion: 4,
+      schemaVersion: 5,
+      document: null,
       discovery: null,
       headRevisionId: null,
       history: [],
@@ -436,8 +448,22 @@ export async function openFile(file: Blob): Promise<Project> {
       );
       return { ...entry, ...(v2 ? { change: null } : {}), intake: null };
     });
-    const migrated = { ...value, history, schemaVersion: 4, discovery: null };
+    const migrated = {
+      ...value,
+      history,
+      schemaVersion: 5,
+      document: null,
+      discovery: null,
+    };
     validate(migrated);
+    checkedText(migrated);
+    freezeHistory(migrated.history);
+    return migrated;
+  }
+  if (value.schemaVersion === 4) {
+    const migrated = { ...value, schemaVersion: 5, document: null };
+    validate(migrated);
+    check(!migrated.history.some((e) => e.intake?.method === "document"));
     checkedText(migrated);
     freezeHistory(migrated.history);
     return migrated;
@@ -540,6 +566,12 @@ export function accept(
     stale,
   );
   const update = "brief_id" in data;
+  if (!update && current.document?.active)
+    check(
+      current.document.preview?.text === data.project_description &&
+        data.project_description.length <= 12000,
+      stale,
+    );
   if (!update && current.discovery?.active) {
     const d = current.discovery;
     check(

@@ -1,0 +1,95 @@
+.document-input input[hidden] {
+  display: none;
+}
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 2px dashed #aaa697;
+  background: var(--paper);
+  border-radius: 14px;
+  gap: 12px;
+  padding: clamp(22px, 5vw, 74px) 16px;
+}
+.drop-zone > svg {
+  width: 42px;
+  height: 42px;
+  stroke-width: 1.4;
+  color: #526835;
+}
+.drop-zone h2,
+.drop-zone p {
+  margin: 0;
+}
+.drop-zone button:first-of-type {
+  background: var(--ink);
+  color: white;
+}
+.drop-zone button:first-of-type:hover {
+  background: #47414e;
+}
+.drop-zone.hovering {
+  border-color: #58743d;
+  background: #ecf7db;
+}
+.drop-zone.compact {
+  padding: 16px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  text-align: left;
+}
+.drop-zone.compact > div {
+  flex: 1;
+  min-width: min(130px, 100%);
+}
+.drop-zone.compact bdi {
+  font-weight: 650;
+}
+.document-input fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 18px 0;
+}
+.document-input label + label {
+  margin-top: 20px;
+}
+.document-input pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--paper);
+  padding: 16px;
+  font: inherit;
+  max-height: 320px;
+  overflow: auto;
+}
+.document-input .primary {
+  margin-left: auto;
+}
+.document-input [role="status"],
+.document-tips p {
+  font-size: 14px;
+}
+.document-input [role="alert"] {
+  color: #803624;
+}
+.document-input progress {
+  accent-color: #59713d;
+  max-width: 100%;
+}
+@media (max-width: 550px) {
+  .intake-switch {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .intake-switch button {
+    flex: 1;
+    padding: 8px 5px;
+    font-size: 13px;
+  }
+  .drop-zone.compact > div {
+    flex-basis: 70%;
+  }
+}

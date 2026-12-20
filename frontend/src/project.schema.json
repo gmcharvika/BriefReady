@@ -501,6 +501,123 @@
       "type": "object",
       "additionalProperties": false
     },
+    "DocumentDraft": {
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "preview": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DocumentPreview"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "active",
+        "preview"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "DocumentIntake": {
+      "properties": {
+        "method": {
+          "const": "document",
+          "type": "string",
+          "maxLength": 12000
+        },
+        "description": {
+          "maxLength": 12000,
+          "minLength": 10,
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/DocumentSource"
+        }
+      },
+      "required": [
+        "method",
+        "description",
+        "source"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "DocumentPreview": {
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/DocumentSource"
+        },
+        "text": {
+          "maxLength": 20000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "text"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "DocumentSource": {
+      "properties": {
+        "filename": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "pdf",
+            "docx",
+            "txt"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "size": {
+          "type": "integer"
+        },
+        "pages": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blankPages": {
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 25,
+          "type": "array"
+        },
+        "original": {
+          "maxLength": 20000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "filename",
+        "format",
+        "size",
+        "pages",
+        "blankPages",
+        "original"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
     "Draft": {
       "properties": {
         "name": {
@@ -887,6 +1004,9 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Intake"
+            },
+            {
+              "$ref": "#/$defs/DocumentIntake"
             },
             {
               "type": "null"
@@ -1395,8 +1515,18 @@
       "maxLength": 12000
     },
     "schemaVersion": {
-      "const": 4,
+      "const": 5,
       "type": "integer"
+    },
+    "document": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DocumentDraft"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "discovery": {
       "anyOf": [
@@ -1515,6 +1645,7 @@
   "required": [
     "format",
     "schemaVersion",
+    "document",
     "discovery",
     "projectId",
     "createdAt",

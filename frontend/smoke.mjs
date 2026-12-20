@@ -95,6 +95,7 @@ async function checkBrowser() {
       schemaVersion: 2,
       history: sample.history.map(({ change, intake, ...event }) => event),
     };
+    delete v2.document;
     delete v2.discovery;
     const expected = {
       ...sample,
@@ -112,7 +113,7 @@ async function checkBrowser() {
       assert.deepEqual(await projectDownload(), file === v2 ? expected : file);
     }
     console.log(
-      "PASS: production hosted v2 migration and populated v4 project round trip",
+      "PASS: production hosted v2 migration and populated v5 project round trip",
     );
     await button("Guided discovery").click();
     await button("Learning space").click();
@@ -122,6 +123,13 @@ async function checkBrowser() {
     assert.deepEqual(guided.discovery.answers.users.selected, ["Teachers"]);
     assert.deepEqual(guided.history, traced.history);
     console.log("PASS: hosted guided draft preserves existing trace history");
+    const { checkDocuments } = await import("./documents.mjs");
+    await checkDocuments(
+      page,
+      () => 0,
+      () => {},
+      true,
+    );
     await page.reload();
     await page.getByLabel("Demo code").waitFor();
     console.log(
@@ -233,9 +241,14 @@ async function checkBrowser() {
   };
   assert.equal(await p.evaluate(() => window.devicePixelRatio), 1);
   const { checkDiscovery } = await import("./discovery.mjs");
-  await checkDiscovery(p, () => attempted, capture);
+  if (!process.argv.includes("--documents"))
+    await checkDiscovery(p, () => attempted, capture);
   assert.deepEqual(errors, []);
   if (process.argv.includes("--discovery")) return;
+  const { checkDocuments } = await import("./documents.mjs");
+  await checkDocuments(p, () => attempted, capture);
+  assert.deepEqual(errors, []);
+  if (process.argv.includes("--documents")) return;
   await capture("workspace");
   await btn("Project history").click();
   await see("No changes yet");

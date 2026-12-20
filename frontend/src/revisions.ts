@@ -1,3 +1,4 @@
+import { validDocument, plainText } from "./documentSource";
 import { validAnswers } from "./intake";
 import { TraceIndex, traceIndex } from "./trace";
 import type {
@@ -106,11 +107,17 @@ export function record(
   const event: ProjectEvent = {
     intake:
       source === "analysis"
-        ? {
-            method: next.discovery?.active ? "guided" : "direct",
-            description: b.original_description,
-            answers: next.discovery?.active ? next.discovery.answers : null,
-          }
+        ? next.document?.active && next.document.preview
+          ? {
+              method: "document",
+              description: b.original_description,
+              source: next.document.preview.source,
+            }
+          : {
+              method: next.discovery?.active ? "guided" : "direct",
+              description: b.original_description,
+              answers: next.discovery?.active ? next.discovery.answers : null,
+            }
         : null,
     change,
     id: imported ? next.projectId : crypto.randomUUID(),
@@ -221,9 +228,13 @@ export function checkHistory(
       verify(
         event.source === "analysis" &&
           event.intake.description.trim().length >= 10 &&
-          (event.intake.method === "guided"
-            ? event.intake.answers && validAnswers(event.intake.answers)
-            : event.intake.answers === null),
+          (event.intake.method === "document"
+            ? validDocument(event.intake.source) &&
+              plainText(event.intake.description) &&
+              event.intake.description.length <= 12000
+            : event.intake.method === "guided"
+              ? event.intake.answers && validAnswers(event.intake.answers)
+              : event.intake.answers === null),
       );
     }
     if (start) {

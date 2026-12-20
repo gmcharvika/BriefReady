@@ -133,11 +133,42 @@ and mode. The other draft and structured answers are excluded from the request. 
 the guided answers, even when omitted from the submitted description.
 Keep sensitive details and credentials out of both drafts.
 
+### Import a document
+
+Choose **Import document** in Workspace. Drop one file on the outlined
+area or use **Choose file**. PDF, DOCX and UTF-8 TXT are read in your browser.
+The file stays local. Check the editable preview, especially reading order,
+line breaks, table cells and names. Enter a project name and select the
+analysis mode. **Analyze Requirements** asks for confirmation before sending
+the preview text and mode. Only the submitted text becomes the analysis
+description. Do not include credentials or confidential information.
+
+- One file up to 3 MiB. Extraction stops at 20 seconds and rejects text over
+  20,000 characters. Analysis accepts 10 to 12,000 characters. Shorten longer
+  previews yourself or split the file. No automatic shortening is applied.
+- PDFs may have up to 25 pages. Pages without selectable text are flagged.
+  Image-only documents need a text-based copy. There is no OCR.
+- Word imports use the main document body, including paragraphs and table
+  text. Images, headers, footers, comments and separate notes are excluded.
+  Formatting and layout are not preserved. Protected files and some complex
+  or highly compressed archives require a simpler export.
+- Choose **Cancel extraction** to stop reading. Replacing a file keeps the
+  old preview until extraction succeeds. **Restore original** discards edits
+  after confirmation. **Remove** clears the current preview. Direct input
+  and guided discovery keep their own drafts.
+
+**Project privacy** Project downloads contain the filename, size, original extracted
+text, edits and PDF page information in plain text. Removing sensitive text
+from the preview does not remove it from the original. Earlier analyses retain
+their sources after removal or replacement. Redact the source document before
+importing it if those details must stay out of the project. Use a final brief
+export for sharing after checking its contents.
+
 ### Project files
 
 Expand **Project files** in the sidebar (on narrow screens open navigation first).
 Use **New project**, **Save project** and **Open project**. Save downloads a
-version 4 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
+version 5 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
 before closing. Files are plain text, so store them privately and keep secrets
 out of all free-text fields. No autosave, browser storage or hosted database
 is used. Imported decisions are user-supplied and do not authenticate an author.
@@ -176,14 +207,16 @@ No prior timeline is inferred. Version 2 files keep their event IDs, revision
 ancestry, decisions and timestamps. Version 3 files retain linked records
 and their history. Version 4 adds discovery drafts and records the input
 method and submitted description on new analysis events in Project history.
-Earlier methods remain unknown. Keep your original file when saving a new
-version 4 copy. Earlier clients cannot open version 4 files.
+Version 5 adds the document draft and original extraction for document
+analyses. Versions 1 through 4 open without a document draft. Earlier methods
+remain unknown where unrecorded. Keep your original file when saving a new
+version 5 copy. Earlier clients cannot open version 5 files.
 Opening, migration and committing new history enforce the same 4 MiB
 limit. If a migration or change would exceed it, BriefReady rejects the operation
 without deleting older entries. Keep the original file and use a separate project
 if necessary. History is a local record with no signature.
 
-Version 4 preserves linked acceptance criteria, test cases and results,
+Version 5 preserves linked acceptance criteria, test cases and results,
 relationships and proposed impacts. These records currently have a
 [domain API](STAGE8_DESIGN.md#stages-8d-and-8e). Their editors and visual
 views are planned. An approved criterion change or a change to an upstream
@@ -212,8 +245,8 @@ npm.cmd test -- --hosted
 ```
 
 Use `node smoke.mjs --discovery --screenshots` for just the guided Chrome
-workflow. Use `npm.cmd test -- --screenshots` for guided and direct workflows.
-Both write local images to the ignored `frontend/screenshots/` directory.
+workflow or `node smoke.mjs --documents --screenshots` for document intake.
+Use `npm.cmd test -- --screenshots` for all three workflows. These write local images to the ignored `frontend/screenshots/` directory.
 
 Reviews include approvals. Pending means no human review on this version. Changes to a requirement or its linked questions clear that review. The match rate compares ML to the indicated source only where a suggestion exists.
 

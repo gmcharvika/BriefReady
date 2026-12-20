@@ -62,6 +62,7 @@ function App() {
   const [prompt, ask] = useState<{ message: string; proceed: () => void }>();
   const [page, P] = useState(0),
     [menu, M] = useState(false);
+  const [workspaceId, resetWorkspace] = useState(0);
   const [project, setProject] = useState(emptyProject);
   const current = useRef(project);
   const [dirty, setDirty] = useState(false);
@@ -138,6 +139,7 @@ function App() {
     const proceed = () => {
       if (current.current !== project)
         return showFileError(Error("Project changed. Try again."));
+      resetWorkspace((id) => id + 1);
       replace(value, false);
       go(0);
       E("");
@@ -227,6 +229,9 @@ function App() {
       return;
     }
     const message = [
+      !update && project.document?.active
+        ? "Send the reviewed preview text for analysis? The file itself stays on this device."
+        : "",
       !update && brief
         ? "A successful analysis starts a fresh brief. Earlier versions remain in Project history for reference. Unsubmitted answers and corrections will be cleared."
         : "",
@@ -467,9 +472,27 @@ function App() {
           )}
           {page === 0 && (
             <Workspace
+              key={workspaceId}
               draft={draft}
+              documentDraft={project.document}
+              setDocument={(document) =>
+                change({
+                  document,
+                  discovery: project.discovery
+                    ? { ...project.discovery, active: false }
+                    : null,
+                })
+              }
+              confirm={(message, proceed) => ask({ message, proceed })}
               discovery={project.discovery}
-              setDiscovery={(discovery) => change({ discovery })}
+              setDiscovery={(discovery) =>
+                change({
+                  discovery,
+                  document: project.document
+                    ? { ...project.document, active: false }
+                    : null,
+                })
+              }
               set={D}
               sample={(newDraft) => {
                 if (!draft.name && !draft.text) D(newDraft);

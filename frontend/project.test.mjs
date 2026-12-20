@@ -190,12 +190,13 @@ assert.equal(
   next.requirements[0].source_excerpt,
 );
 const legacy = structuredClone(approvedAnswer);
+delete legacy.document;
 delete legacy.discovery;
 delete legacy.history;
 delete legacy.headRevisionId;
 legacy.schemaVersion = 1;
 const migrated = await read(JSON.stringify(legacy));
-assert.equal(migrated.schemaVersion, 4);
+assert.equal(migrated.schemaVersion, 5);
 assert.equal(migrated.history.length, 1);
 assert.equal(migrated.history[0].source, "import");
 assert.equal(migrated.history[0].at, null);
@@ -254,7 +255,7 @@ for (const corrupt of [
   (p) => (p.history[2].decisions[0].state = "approved"),
   (p) => (p.history[0].at = "not-a-date"),
   (p) => (p.history[2].answers[0].answer = "Unrelated"),
-  (p) => (p.schemaVersion = 5),
+  (p) => (p.schemaVersion = 6),
   (p) => (p.projectId = "bad"),
   (p) => (p.identities[0].uuid = p.identities[1].uuid),
   (p) => (p.identities[1].apiId = p.identities[0].apiId),
@@ -295,6 +296,64 @@ const withDiscovery = await checkIntake(adapter, {
   analyze,
   draft,
 });
+const v4 = { ...withDiscovery, schemaVersion: 4 };
+delete v4.document;
+assert.deepEqual(await read(JSON.stringify(v4)), withDiscovery);
+const source = {
+  filename: "Library.pdf",
+  format: "pdf",
+  size: 4000,
+  original: "Initial draft with source material.",
+  pages: 3,
+  blankPages: [2],
+};
+const documentProject = {
+  ...withDiscovery,
+  discovery: { ...withDiscovery.discovery, active: false },
+  document: {
+    active: true,
+    preview: { source, text: first.original_description },
+  },
+};
+assert.deepEqual(await read(serialize(documentProject)), documentProject);
+const fromFile = accept(documentProject, documentProject, analyze, first);
+const intake = fromFile.history.at(-1).intake;
+assert.equal(intake.method, "document");
+assert(Object.isFrozen(intake.source));
+assert.deepEqual(intake.source, source);
+assert.deepEqual(await read(serialize({ ...fromFile, document: null })), {
+  ...fromFile,
+  document: null,
+});
+const stalePreview = {
+  ...documentProject,
+  document: { active: true, preview: { source, text: "A different preview" } },
+};
+assert.throws(() => accept(stalePreview, stalePreview, analyze, first));
+for (const mutate of [
+  (p) => (p.document.preview.source.pages = 26),
+  (p) => (p.document.preview.source.blankPages = [2, 2]),
+  (p) => (p.document.preview.source.original = "X".repeat(20001)),
+  (p) => (p.document.preview.source.original = "Bearer " + "x".repeat(20)),
+  (p) => (p.document.preview.source.size = 3145729),
+  (p) => (p.document.preview.source.filename = "../test.pdf"),
+  (p) => (p.document.preview.source.format = "txt"),
+  (p) => (p.document.preview.text = "a\0b"),
+  (p) => (p.discovery.active = true),
+  (p) => (p.history.at(-1).intake.source.filename = "fake.docx"),
+  (p) => (p.history.at(-1).intake.source.bytes = "binary"),
+  (p) => {
+    p.schemaVersion = 4;
+    delete p.document;
+  },
+]) {
+  const bad = structuredClone(fromFile);
+  mutate(bad);
+  await assert.rejects(read(JSON.stringify(bad)));
+}
+console.log(
+  "PASS: v4 migration, original and edited text, stale preview, immutable provenance and invalid source rejection",
+);
 const pythonProject = execFileSync(
   python,
   [
@@ -310,9 +369,9 @@ p=Project.model_validate_json(sys.stdin.buffer.read(),strict=True)
 sys.stdout.buffer.write(p.model_dump_json().encode("utf8"))
 `,
   ],
-  { cwd: root, input: serialize(withDiscovery), encoding: "utf8" },
+  { cwd: root, input: serialize(fromFile), encoding: "utf8" },
 );
-assert.deepEqual(JSON.parse(pythonProject), withDiscovery);
+assert.deepEqual(JSON.parse(pythonProject), fromFile);
 console.log(
   "PASS: populated browser project round trips through strict Python schema",
 );

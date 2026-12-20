@@ -83,6 +83,27 @@ export type DiscoveryEdit = {
   generated: string;
   text: string;
 };
+export type DocumentDraft = {
+  active: boolean;
+  preview: DocumentPreview | null;
+};
+export type DocumentIntake = {
+  method: "document";
+  description: string;
+  source: DocumentSource;
+};
+export type DocumentPreview = {
+  source: DocumentSource;
+  text: string;
+};
+export type DocumentSource = {
+  filename: string;
+  format: "pdf" | "docx" | "txt";
+  size: number;
+  pages: number | null;
+  blankPages: Array<number>;
+  original: string;
+};
 export type Draft = {
   name: string;
   text: string;
@@ -141,7 +162,7 @@ export type Pin = {
   versionId: string;
 };
 export type ProjectEvent = {
-  intake: Intake | null;
+  intake: Intake | DocumentIntake | null;
   change: EntityEdit | EntityReview | TestResult | null;
   id: string;
   parentId: string | null;
@@ -202,7 +223,8 @@ export type VerifiedRequirement = {
 };
 export type Project = {
   format: "BriefReady Project";
-  schemaVersion: 4;
+  schemaVersion: 5;
+  document: DocumentDraft | null;
   discovery: Discovery | null;
   projectId: string;
   createdAt: string;

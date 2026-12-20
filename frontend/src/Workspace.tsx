@@ -15,7 +15,8 @@ import {
   reviewText,
   needsReview,
 } from "./intake";
-import type { Draft, Discovery } from "./projectTypes";
+import { DocumentInput } from "./DocumentInput";
+import type { Draft, Discovery, DocumentDraft } from "./projectTypes";
 const examples = [
   {
     name: "Campus library",
@@ -40,6 +41,9 @@ export function Workspace({
   draft,
   discovery,
   setDiscovery,
+  documentDraft,
+  setDocument,
+  confirm,
   set,
   sample,
   live,
@@ -49,6 +53,9 @@ export function Workspace({
 }: {
   draft: Draft;
   discovery: Discovery | null;
+  documentDraft: DocumentDraft | null;
+  setDocument: (d: DocumentDraft) => void;
+  confirm: (message: string, proceed: () => void) => void;
   setDiscovery: (d: Discovery) => void;
   sample: (d: Draft) => void;
   set: (d: Draft) => void;
@@ -58,6 +65,7 @@ export function Workspace({
   existing: boolean;
 }) {
   const { name, mode } = draft;
+  const doc = documentDraft?.active ? documentDraft : null;
   const guide = discovery?.active ? discovery : null;
   const text = guide ? reviewText(guide) : draft.text;
   const unresolved = guide && needsReview(guide);
@@ -77,8 +85,12 @@ export function Workspace({
         >
           <button
             type="button"
-            aria-pressed={!guide}
-            onClick={() => guide && setDiscovery({ ...guide, active: false })}
+            aria-pressed={!guide && !doc}
+            onClick={() =>
+              doc
+                ? setDocument({ ...doc, active: false })
+                : guide && setDiscovery({ ...guide, active: false })
+            }
           >
             Direct input
           </button>
@@ -94,12 +106,31 @@ export function Workspace({
           >
             Guided discovery
           </button>
+          <button
+            type="button"
+            aria-pressed={!!doc}
+            onClick={() =>
+              !doc &&
+              setDocument({
+                active: true,
+                preview: documentDraft?.preview ?? null,
+              })
+            }
+          >
+            Import document
+          </button>
         </div>
-        {!guide && (
+        {doc && (
+          <p>
+            Text extraction runs in your browser. Only the reviewed text is sent
+            when you confirm analysis.
+          </p>
+        )}
+        {!guide && !doc && (
           <p>
             Write a description or use guided discovery for step-by-step help.
-            Both drafts share the project name and analysis mode. Switching
-            keeps your text.
+            All drafts share the project name and analysis mode. Switching keeps
+            your text.
           </p>
         )}
       </header>
@@ -110,84 +141,96 @@ export function Workspace({
           className="columns"
           onSubmit={(e) => {
             e.preventDefault();
-            if (valid && ready && (mode !== "live" || live) && !guide)
+            if (valid && ready && (mode !== "live" || live) && !guide && !doc)
               analyze(text);
           }}
         >
-          <section className="editor">
-            {guide && (
-              <>
-                <Progress d={guide} set={setDiscovery} />
-                <Reconcile d={guide} set={setDiscovery} />
-              </>
-            )}
-            <label>
-              Project name
-              <input
-                required
-                maxLength={100}
-                value={name}
-                placeholder="e.g. Campus library portal"
-                onChange={(e) => set({ ...draft, name: e.target.value })}
-              />
-            </label>
-            <label>
-              Project description
-              <div className="paper">
-                <textarea
-                  value={text}
+          {doc ? (
+            <DocumentInput
+              draft={draft}
+              set={set}
+              preview={doc.preview}
+              update={(preview) => setDocument({ active: true, preview })}
+              ready={ready && (mode !== "live" || live)}
+              analyze={analyze}
+              confirm={confirm}
+            />
+          ) : (
+            <section className="editor">
+              {guide && (
+                <>
+                  <Progress d={guide} set={setDiscovery} />
+                  <Reconcile d={guide} set={setDiscovery} />
+                </>
+              )}
+              <label>
+                Project name
+                <input
                   required
-                  maxLength={12000}
-                  placeholder="What are you building? Describe who will use it, what they need to do, and any constraints such as performance or security."
-                  aria-label="Project description"
-                  onChange={(e) => {
-                    const text = e.target.value;
-                    if (!guide) return set({ ...draft, text });
-                    const generated = describe(guide.answers);
-                    setDiscovery({
-                      ...guide,
-                      edit:
-                        text === generated
-                          ? null
-                          : {
-                              generated: guide.edit?.generated ?? generated,
-                              text,
-                            },
-                    });
-                  }}
+                  maxLength={100}
+                  value={name}
+                  placeholder="e.g. Campus library portal"
+                  onChange={(e) => set({ ...draft, name: e.target.value })}
                 />
-                <footer>
-                  <span>
-                    {text && text.trim().length < 10
-                      ? "Enter at least 10 characters"
-                      : guide
-                        ? guide.edit
-                          ? "Edited description"
-                          : text
-                            ? "From your answers"
-                            : "No answers yet. Add text or edit a step."
-                        : "Plain text"}
-                  </span>
-                  <span>{text.length.toLocaleString("en-US")} / 12,000</span>
-                </footer>
+              </label>
+              <label>
+                Project description
+                <div className="paper">
+                  <textarea
+                    value={text}
+                    required
+                    maxLength={12000}
+                    placeholder="What are you building? Describe who will use it, what they need to do, and any constraints such as performance or security."
+                    aria-label="Project description"
+                    onChange={(e) => {
+                      const text = e.target.value;
+                      if (!guide) return set({ ...draft, text });
+                      const generated = describe(guide.answers);
+                      setDiscovery({
+                        ...guide,
+                        edit:
+                          text === generated
+                            ? null
+                            : {
+                                generated: guide.edit?.generated ?? generated,
+                                text,
+                              },
+                      });
+                    }}
+                  />
+                  <footer>
+                    <span>
+                      {text && text.trim().length < 10
+                        ? "Enter at least 10 characters"
+                        : guide
+                          ? guide.edit
+                            ? "Edited description"
+                            : text
+                              ? "From your answers"
+                              : "No answers yet. Add text or edit a step."
+                          : "Plain text"}
+                    </span>
+                    <span>{text.length.toLocaleString("en-US")} / 12,000</span>
+                  </footer>
+                </div>
+              </label>
+              <div className="actions">
+                <span>
+                  {existing
+                    ? "A new analysis replaces the current brief."
+                    : "Save project from Project files · No autosave"}
+                </span>
+                <button
+                  type={guide ? "button" : "submit"}
+                  onClick={guide ? () => analyze(text) : undefined}
+                  className="primary"
+                  disabled={!valid || !ready || (mode === "live" && !live)}
+                >
+                  Analyze Requirements <ArrowRight />
+                </button>
               </div>
-            </label>
-            <div className="actions">
-              <span>
-                {existing
-                  ? "A new analysis replaces the current brief."
-                  : "Save project from Project files · No autosave"}
-              </span>
-              <button
-                type={guide ? "button" : "submit"}
-                onClick={guide ? () => analyze(text) : undefined}
-                className="primary"
-                disabled={!valid || !ready || (mode === "live" && !live)}
-              >
-                Analyze Requirements <ArrowRight />
-              </button>
-            </div>
-          </section>
+            </section>
+          )}
           <aside>
             <div className="mode">
               <label>
@@ -214,7 +257,23 @@ export function Workspace({
                     : "Project text and refinements will be sent to Gemini."}
               </p>
             </div>
-            {guide ? (
+            {doc ? (
+              <div className="document-tips">
+                <h3>Before you analyze</h3>
+                <p>
+                  Review the reading order and remove sensitive details. The
+                  analysis limit is 12,000 characters.
+                </p>
+                <p>
+                  PDFs need selectable text. Word imports include the main text
+                  and tables. Images, headers and footers are excluded.
+                </p>
+                <p>
+                  Save project keeps the original extraction and edits in plain
+                  text. The file itself is excluded.
+                </p>
+              </div>
+            ) : guide ? (
               <AnswerList d={guide} set={setDiscovery} />
             ) : (
               <>

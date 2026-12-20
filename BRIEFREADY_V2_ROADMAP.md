@@ -33,16 +33,21 @@ between predictions, user corrections and human approval.
   Version 4 files save both drafts, the current step, manual edits and the
   source of new analyses. Versions 1 through 3 migrate in memory. See the
   [verification record](reports/stage9a.md).
+- **9B** Import a PDF, DOCX or UTF-8 TXT file in the browser. Review the
+  original extraction, edit the preview and confirm before sending text.
+  Version 5 keeps the source and submitted description in history. Older
+  files migrate without inventing document sources. See the
+  [limits and verification record](reports/stage9b.md).
 
 Project files support up to 4 MiB. Treat imported decisions as user-supplied.
 The current UI shows requirement decisions. Editing criteria, relationships,
 test cases and proposals remains a domain API capability.
 
-**Recommended next stage** Plan Stage 9B document intake with explicit size
-limits, safe extraction, source references and an editable preview. Review
-parser dependencies before implementation. Project imports remain limited
-to BriefReady JSON. The map, interactive impact analysis, Test Case Studio
-and traceability matrix remain later product work.
+**Recommended next stage** Begin requirement quality checks with explainable
+ambiguity findings linked to the exact source and revision. Keep the user's
+wording and approval decisions intact until they explicitly make changes.
+The map, interactive impact analysis, Test Case Studio and traceability
+matrix remain later product work.
 
 ## Product plan
 

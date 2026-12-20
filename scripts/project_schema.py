@@ -46,6 +46,31 @@ class Discovery(BaseModel):
     edit: DiscoveryEdit | None
 
 
+class DocumentSource(BaseModel):
+    filename: str = Field(min_length=1, max_length=200)
+    format: Literal["pdf", "docx", "txt"]
+    size: int
+    pages: int | None
+    blankPages: list[int] = Field(max_length=25)
+    original: str = Field(min_length=1, max_length=20000)
+
+
+class DocumentPreview(BaseModel):
+    source: DocumentSource
+    text: str = Field(max_length=20000)
+
+
+class DocumentDraft(BaseModel):
+    active: bool
+    preview: DocumentPreview | None
+
+
+class DocumentIntake(BaseModel):
+    method: Literal["document"]
+    description: str = Field(min_length=10, max_length=12000)
+    source: DocumentSource
+
+
 class Intake(BaseModel):
     method: Literal["direct", "guided"]
     description: str = Field(min_length=10, max_length=12000)
@@ -140,7 +165,7 @@ class TestResult(BaseModel):
 
 
 class ProjectEvent(BaseModel):
-    intake: Intake | None
+    intake: Intake | DocumentIntake | None
     change: EntityEdit | EntityReview | TestResult | None
     id: str
     parentId: str | None
@@ -159,7 +184,8 @@ class ProjectEvent(BaseModel):
 
 class Project(BaseModel):
     format: Literal["BriefReady Project"]
-    schemaVersion: Literal[4]
+    schemaVersion: Literal[5]
+    document: DocumentDraft | None
     discovery: Discovery | None
     projectId: str
     createdAt: str

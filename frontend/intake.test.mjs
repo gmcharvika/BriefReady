@@ -15,6 +15,7 @@ export async function checkIntake(
   } = api;
   const legacy = structuredClone(populated);
   legacy.schemaVersion = 3;
+  delete legacy.document;
   delete legacy.discovery;
   for (const event of legacy.history) delete event.intake;
   const migrated = await read(JSON.stringify(legacy));

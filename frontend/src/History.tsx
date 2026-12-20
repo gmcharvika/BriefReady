@@ -421,12 +421,28 @@ export function ProjectHistory({
                     <summary>
                       {row.event.intake.method === "guided"
                         ? "Guided discovery"
-                        : "Direct input"}{" "}
+                        : row.event.intake.method === "document"
+                          ? row.event.intake.source.filename
+                          : "Direct input"}{" "}
                       · Submitted description
                     </summary>
                     <blockquote style={{ whiteSpace: "pre-wrap" }}>
                       {row.event.intake.description}
                     </blockquote>
+                    {row.event.intake.method === "document" && (
+                      <>
+                        <b>
+                          Original extraction{" "}
+                          {row.event.intake.source.original ===
+                          row.event.intake.description
+                            ? "(unchanged)"
+                            : "(edited before analysis)"}
+                        </b>
+                        <blockquote style={{ whiteSpace: "pre-wrap" }}>
+                          {row.event.intake.source.original}
+                        </blockquote>
+                      </>
+                    )}
                   </details>
                 )}
                 {entry && version && current ? (
