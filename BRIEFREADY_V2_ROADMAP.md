@@ -18,8 +18,13 @@ between predictions, user corrections and human approval.
   These files contain plain text and may include sensitive project content.
   No automatic storage is enabled. Final brief exports remain separate.
 
-The first file format supports projects up to 4 MiB. Treat imported decisions
-as user-supplied. Full revision history, impact tracking, criteria, tests and
+- **8C** Project history records requirement versions, confirmed changes and
+  version-specific human decisions. Filter the timeline, compare wording,
+  categories and answers, and preview a restoration before creating a new
+  version. Version 2 files preserve history. Version 1 opens as imported state.
+
+Project files support up to 4 MiB. Treat imported decisions
+as user-supplied. Impact tracking, criteria, tests and
 relationship records remain future work under the [Stage 8 design](STAGE8_DESIGN.md).
 
 ## Product plan

@@ -154,13 +154,15 @@ async function checkBrowser() {
       buffer: await readFile(path),
     });
     await see("Project opened");
-    await p.getByRole("button", {name: "Requirements", exact: true}).click();
+    await p.getByRole("button", { name: "Requirements", exact: true }).click();
     await see("Gemini suggestion");
     await btn("Final brief").first().click();
     await p
       .locator("article .criterion")
       .filter({ hasText: "2 seconds" })
       .waitFor();
+    const { checkHistory } = await import("./history.mjs");
+    await checkHistory(p, snapshot);
     assert.equal(attempted, 4);
     assert.equal(posts, 4);
     assert.deepEqual(errors, []);
@@ -183,6 +185,9 @@ async function checkBrowser() {
   };
   assert.equal(await p.evaluate(() => window.devicePixelRatio), 1);
   await capture("workspace");
+  await btn("Project history").click();
+  await see("No changes yet");
+  await btn("Workspace").click();
   assert(
     await p
       .locator("option[value=live]")
@@ -292,6 +297,7 @@ async function checkBrowser() {
       "Clarifications",
       "Final brief",
       "Model lab",
+      "Project history",
     ]) {
       await btn("Toggle navigation").click();
       await p.locator("nav .links").getByRole("button", { name: page }).click();

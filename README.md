@@ -116,7 +116,7 @@ Open [BriefReady](http://127.0.0.1:5173). The client uses `http://127.0.0.1:8000
 
 Expand **Project files** in the sidebar (on narrow screens open navigation first).
 Use **New project**, **Save project** and **Open project**. Save downloads a
-version 1 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
+version 2 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
 before closing. Files are plain text, so store them privately and keep secrets
 out of all free-text fields. No autosave, browser storage or hosted database
 is used. Imported decisions are user-supplied and do not authenticate an author.
@@ -128,6 +128,34 @@ retains UUIDs and API IDs even when reordered. Open validates before replacing
 your work and does not submit project text. Analysis and clarification still
 require the API. A project saved in live mode requires local live access and
 confirmation to submit further live changes.
+
+### Project history
+
+Select **Project history** in the sidebar. The newest changes appear first.
+Filter by requirement or change type, then select an entry to see its source,
+time, reason, wording, category, answers and review decision. Strikethrough
+shows removals and underline shows additions. **Compare versions** compares
+an earlier version with the latest one for that requirement. Draft typing,
+navigation and saving do not create history entries.
+
+**Restore this version** previews the proposed changes, including requirements
+affected by a shared answer. Confirm to append a new version with review
+required. Existing approvals remain attached to the versions reviewed. A
+restore runs locally, retains drafts and later questions, and uses the recorded
+predictions without calling a model. Restoring an unanswered question reopens
+it. Its superseded answers stay in project history outside the active API
+answer list. After a fresh analysis, previous requirements are read-only.
+Final brief exports describe the active brief. Save the project file to keep
+the full timeline.
+
+Version 1 files are validated and upgraded in memory. Their current requirements
+and review decisions form a single imported snapshot with unknown event date.
+Earlier wording and submitted answers already present in the file are preserved.
+No prior timeline is inferred. Save a separate version 2 copy to keep new
+changes. Opening, migration and committing new history enforce the same 4 MiB
+limit. If a migration or change would exceed it, BriefReady rejects the operation
+without deleting older entries. Keep the original file and use a separate project
+if necessary. History is a local record, not a signed audit trail.
 
 The project schema and TypeScript types are generated from Pydantic. From
 the repository root run `.\.venv\Scripts\python.exe -B scripts/project_schema.py --check`

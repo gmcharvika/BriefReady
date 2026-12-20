@@ -4,6 +4,12 @@ import { execFileSync } from "node:child_process";
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
 
+// Keep failures readable when the adapter runs from an in-memory module URL.
+process.on("uncaughtException", (error) => {
+  console.error(error.stack.replace(/data:text\/javascript;base64,[\w+/=]+/g, "adapter"));
+  process.exitCode = 1;
+});
+
 const root = fileURLToPath(new URL("../", import.meta.url));
 const python =
   process.platform === "win32"
@@ -142,6 +148,50 @@ assert.equal(
   "Within 2 seconds.",
 );
 assert.deepEqual(await read(serialize(revised)), revised);
+// A shared answer can change without changing the text or the classifier.
+const shared = structuredClone(first);
+const linked = first.requirements.slice(0, 2).map((r) => r.id);
+shared.clarification_questions[0].related_requirement_ids = linked;
+const initialShared = accept(draft, draft, analyze, shared);
+const approveAll = (p) =>
+  p.identities.reduce((value, i) => decide(value, i.apiId, "approved"), p);
+const allApproved = approveAll(initialShared);
+const answerOnly = structuredClone(shared);
+answerOnly.confirmed_answers = request.answers;
+answerOnly.clarification_questions[0].status = "answered";
+answerOnly.clarification_questions[0].user_answer = request.answers[0].answer;
+answerOnly.summary.open_questions_count--;
+answerOnly.summary.answered_questions_count++;
+answerOnly.unresolved_questions_count--;
+const submitted = accept(
+  allApproved,
+  allApproved,
+  { ...request, corrections: [] },
+  answerOnly,
+);
+assert.deepEqual(
+  submitted.identities.map((i) => i.review),
+  ["pending", "pending", "approved"],
+);
+const restoredShared = restore(
+  approveAll(submitted),
+  initialShared.headRevisionId,
+  initialShared.identities[0].uuid,
+);
+assert.deepEqual(
+  restoredShared.identities.map((i) => i.review),
+  ["pending", "pending", "approved"],
+);
+assert.equal(restoredShared.history.at(-1).versions.length, 2);
+assert.deepEqual(await read(serialize(restoredShared)), restoredShared);
+const generalBrief = structuredClone(first);
+generalBrief.clarification_questions[0].related_requirement_ids = [];
+const generalProject = accept(draft, draft, analyze, generalBrief);
+assert.equal(generalProject.history[0].generalQuestions.length, 1);
+assert.equal(
+  accept(generalProject, generalProject, analyze, generalBrief).history.length,
+  2,
+);
 const wordItem = changed.identities.find(
   (i) => i.apiId === next.requirements[0].id,
 );
@@ -214,6 +264,7 @@ for (const corrupt of [
   (p) => (p.headRevisionId = p.projectId),
   (p) => (p.history[2].decisions[0].state = "approved"),
   (p) => (p.history[0].at = "not-a-date"),
+  (p) => (p.history[2].answers[0].answer = "Unrelated"),
   (p) => (p.schemaVersion = 3),
   (p) => (p.projectId = "bad"),
   (p) => (p.identities[0].uuid = p.identities[1].uuid),

@@ -11,6 +11,7 @@ type State = {
   version: RequirementVersion;
   versionId: string;
   review: Identity["review"];
+  recorded: ProjectEvent;
 };
 export type Entry = {
   event: ProjectEvent;
@@ -65,7 +66,12 @@ export function timeline(history: ProjectEvent[]) {
       const before = heads.get(d.uuid);
       const version = versions.get(d.uuid) ?? before?.version;
       if (!version) throw Error("Missing version in project history.");
-      const after = { version, versionId: d.versionId, review: d.state };
+      const after = {
+        version,
+        versionId: d.versionId,
+        review: d.state,
+        recorded: event,
+      };
       entries.push({ event, before, after });
       heads.set(d.uuid, after);
     }
@@ -124,7 +130,12 @@ export function record(
     return { ...item, review: state };
   });
   const questions = general(b);
-  if (!previous.brief || !equal(questions, general(previous.brief)))
+  if (
+    source === "analysis" ||
+    imported ||
+    !previous.brief ||
+    !equal(questions, general(previous.brief))
+  )
     event.generalQuestions = questions;
   if (!event.decisions.length && !event.generalQuestions.length) return next;
   event.answers = answers;
@@ -258,8 +269,13 @@ export function checkHistory(
       );
       questions.set(q.id, q);
     }
-    for (const a of event.answers)
+    const latestAnswers = new Map<string, string>();
+    for (const a of event.answers) {
       verify(questions.has(a.question_id) && a.answer.trim());
+      latestAnswers.set(a.question_id, a.answer);
+    }
+    for (const [id, answer] of latestAnswers)
+      verify(questions.get(id)?.user_answer === answer);
     for (const d of event.decisions) {
       const prior = heads.get(d.uuid);
       const version = versions.get(d.uuid) ?? prior?.version;
@@ -272,7 +288,12 @@ export function checkHistory(
             d.versionId === prior?.versionId &&
             d.state !== prior.review,
         );
-      heads.set(d.uuid, { version, versionId: d.versionId, review: d.state });
+      heads.set(d.uuid, {
+        version,
+        versionId: d.versionId,
+        review: d.state,
+        recorded: event,
+      });
     }
     parent = event;
     events.set(event.id, event);
@@ -313,7 +334,8 @@ export function restoreSnapshot(
     throw Error("This version belongs to an earlier analysis.");
   const b = structuredClone(p.brief);
   const r = structuredClone(target.requirement);
-  const prior = snapshot(b, item);
+  // Keep the comparison independent of edits to the cloned questions below.
+  const prior = snapshot(p.brief, item);
   b.requirements = b.requirements.map((v) => (v.id === r.id ? r : v));
   const appended: Brief["confirmed_answers"] = [];
   const reopen = new Set<string>();

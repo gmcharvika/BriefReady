@@ -6,6 +6,7 @@ import {
   MessagesSquare,
   FileText,
   FlaskConical,
+  History,
   Folder,
   ChevronRight,
   Menu,
@@ -29,6 +30,7 @@ import { accept, decide, emptyProject, openFile, serialize } from "./project";
 import { names, type Project, type Draft } from "./projectTypes";
 import { Workspace } from "./Workspace";
 import { Review } from "./Review";
+import { ProjectHistory } from "./History";
 import { Questions } from "./Questions";
 import { Document } from "./Document";
 import { Lab } from "./Lab";
@@ -43,8 +45,16 @@ const pages = [
   "Clarifications",
   "Final brief",
   "Model lab",
+  "Project history",
 ];
-const icons = [House, ListChecks, MessagesSquare, FileText, FlaskConical];
+const icons = [
+  House,
+  ListChecks,
+  MessagesSquare,
+  FileText,
+  FlaskConical,
+  History,
+];
 function App() {
   const [locked, lock] = useState(false);
   const [disconnected, setDisconnected] = useState(false);
@@ -217,7 +227,7 @@ function App() {
     }
     const message = [
       !update && brief
-        ? "A successful analysis replaces the existing brief, answers and approvals."
+        ? "A successful analysis starts a fresh brief. Earlier versions remain in Project history for reference. Unsubmitted answers and corrections will be cleared."
         : "",
       data.mode === "live"
         ? "This sends the project and included review history to Gemini."
@@ -331,9 +341,12 @@ function App() {
                 event.target.value = "";
                 if (!file) return;
                 try {
+                  const opened = await openFile(file);
                   replaceWorkspace(
-                    await openFile(file),
-                    "Project opened. Drafts and review decisions restored.",
+                    opened,
+                    opened.history[0]?.source === "import"
+                      ? "Project opened. Earlier review decisions are preserved as imported state. Save a new copy to keep history."
+                      : "Project opened. Drafts, history and review decisions restored.",
                   );
                 } catch (err) {
                   showFileError(err);
@@ -367,7 +380,11 @@ function App() {
       <main ref={main} tabIndex={-1}>
         <div className="top">
           <span>
-            {page === 4 ? "Evaluation" : page === 0 ? "Project space" : name}{" "}
+            {page === 4
+              ? "Evaluation"
+              : page === 0
+                ? "Project space"
+                : name || "Project space"}{" "}
             <ChevronRight /> <b>{pages[page]}</b>
           </span>
           {page > 0 && page < 4 ? (
@@ -527,6 +544,21 @@ function App() {
           )}
           {page === 4 &&
             (model ? <Lab model={model} /> : <p>Model metadata required.</p>)}
+          {page === 5 && (
+            <ProjectHistory
+              project={project}
+              apply={(before, after) => {
+                if (current.current !== before)
+                  return E("The project changed. Reopen the restore preview.");
+                replace(after, true);
+                E("");
+                notify(
+                  "Version restored. Review required before approving again.",
+                );
+                main.current?.focus();
+              }}
+            />
+          )}
         </div>
       </main>
       {locked && (
