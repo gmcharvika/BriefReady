@@ -93,9 +93,15 @@ async function checkBrowser() {
     const v2 = {
       ...sample,
       schemaVersion: 2,
-      history: sample.history.map(({ change, ...event }) => event),
+      history: sample.history.map(({ change, intake, ...event }) => event),
     };
-    for (const file of [v2, populated(sample)]) {
+    delete v2.discovery;
+    const expected = {
+      ...sample,
+      history: sample.history.map((e) => ({ ...e, intake: null })),
+    };
+    const traced = populated(sample);
+    for (const file of [v2, traced]) {
       await page.locator(".project summary").click();
       await page.locator("input[type=file]").setInputFiles({
         name: "hosted.briefready.json",
@@ -103,11 +109,19 @@ async function checkBrowser() {
         buffer: Buffer.from(JSON.stringify(file)),
       });
       await page.getByText(/Project opened/).waitFor();
-      assert.deepEqual(await projectDownload(), file === v2 ? sample : file);
+      assert.deepEqual(await projectDownload(), file === v2 ? expected : file);
     }
     console.log(
-      "PASS: production hosted v2 migration and populated v3 project round trip",
+      "PASS: production hosted v2 migration and populated v4 project round trip",
     );
+    await button("Guided discovery").click();
+    await button("Learning space").click();
+    await button("Next").click();
+    await button("Teachers").click();
+    const guided = await projectDownload();
+    assert.deepEqual(guided.discovery.answers.users.selected, ["Teachers"]);
+    assert.deepEqual(guided.history, traced.history);
+    console.log("PASS: hosted guided draft preserves existing trace history");
     await page.reload();
     await page.getByLabel("Demo code").waitFor();
     console.log(
@@ -218,6 +232,10 @@ async function checkBrowser() {
     });
   };
   assert.equal(await p.evaluate(() => window.devicePixelRatio), 1);
+  const { checkDiscovery } = await import("./discovery.mjs");
+  await checkDiscovery(p, () => attempted, capture);
+  assert.deepEqual(errors, []);
+  if (process.argv.includes("--discovery")) return;
   await capture("workspace");
   await btn("Project history").click();
   await see("No changes yet");

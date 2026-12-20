@@ -378,6 +378,129 @@
       "type": "object",
       "additionalProperties": false
     },
+    "Discovery": {
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "answers": {
+          "$ref": "#/$defs/DiscoveryAnswers"
+        },
+        "edit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DiscoveryEdit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "active",
+        "step",
+        "answers",
+        "edit"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "DiscoveryAnswer": {
+      "properties": {
+        "selected": {
+          "items": {
+            "type": "string",
+            "maxLength": 12000
+          },
+          "maxItems": 6,
+          "type": "array"
+        },
+        "custom": {
+          "maxLength": 600,
+          "type": "string"
+        }
+      },
+      "required": [
+        "selected",
+        "custom"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "DiscoveryAnswers": {
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/DiscoveryAnswer"
+        },
+        "purpose": {
+          "$ref": "#/$defs/DiscoveryAnswer"
+        },
+        "users": {
+          "$ref": "#/$defs/DiscoveryAnswer"
+        },
+        "features": {
+          "$ref": "#/$defs/DiscoveryAnswer"
+        },
+        "platforms": {
+          "$ref": "#/$defs/DiscoveryAnswer"
+        },
+        "design": {
+          "$ref": "#/$defs/DiscoveryAnswer"
+        },
+        "performance": {
+          "$ref": "#/$defs/DiscoveryAnswer"
+        },
+        "security": {
+          "$ref": "#/$defs/DiscoveryAnswer"
+        },
+        "operations": {
+          "$ref": "#/$defs/DiscoveryAnswer"
+        },
+        "constraints": {
+          "$ref": "#/$defs/DiscoveryAnswer"
+        },
+        "additional": {
+          "$ref": "#/$defs/DiscoveryAnswer"
+        }
+      },
+      "required": [
+        "kind",
+        "purpose",
+        "users",
+        "features",
+        "platforms",
+        "design",
+        "performance",
+        "security",
+        "operations",
+        "constraints",
+        "additional"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "DiscoveryEdit": {
+      "properties": {
+        "generated": {
+          "maxLength": 12000,
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 12000,
+          "type": "string"
+        }
+      },
+      "required": [
+        "generated",
+        "text"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
     "Draft": {
       "properties": {
         "name": {
@@ -621,6 +744,40 @@
       "type": "object",
       "additionalProperties": false
     },
+    "Intake": {
+      "properties": {
+        "method": {
+          "enum": [
+            "direct",
+            "guided"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "description": {
+          "maxLength": 12000,
+          "minLength": 10,
+          "type": "string"
+        },
+        "answers": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DiscoveryAnswers"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "method",
+        "description",
+        "answers"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
     "MLPrediction": {
       "properties": {
         "predicted_label": {
@@ -726,6 +883,16 @@
     },
     "ProjectEvent": {
       "properties": {
+        "intake": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Intake"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "change": {
           "anyOf": [
             {
@@ -852,6 +1019,7 @@
         }
       },
       "required": [
+        "intake",
         "change",
         "id",
         "parentId",
@@ -1227,8 +1395,18 @@
       "maxLength": 12000
     },
     "schemaVersion": {
-      "const": 3,
+      "const": 4,
       "type": "integer"
+    },
+    "discovery": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Discovery"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "projectId": {
       "type": "string",
@@ -1337,6 +1515,7 @@
   "required": [
     "format",
     "schemaVersion",
+    "discovery",
     "projectId",
     "createdAt",
     "updatedAt",

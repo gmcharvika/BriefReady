@@ -416,6 +416,19 @@ export function ProjectHistory({
                 </div>
                 <h2>{version && version.displayId + " · "}What changed?</h2>
                 <p role="status">{row.event.reason}</p>
+                {row.event.intake && (
+                  <details>
+                    <summary>
+                      {row.event.intake.method === "guided"
+                        ? "Guided discovery"
+                        : "Direct input"}{" "}
+                      · Submitted description
+                    </summary>
+                    <blockquote style={{ whiteSpace: "pre-wrap" }}>
+                      {row.event.intake.description}
+                    </blockquote>
+                  </details>
+                )}
                 {entry && version && current ? (
                   <>
                     <div className="history-tools">

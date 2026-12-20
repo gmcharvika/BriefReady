@@ -38,6 +38,7 @@ import "@fontsource-variable/dm-sans/index.css";
 import "@fontsource-variable/newsreader/index.css";
 import "./style.css";
 import "./atelier.css";
+import "./discovery.css";
 
 const pages = [
   "Workspace",
@@ -467,6 +468,8 @@ function App() {
           {page === 0 && (
             <Workspace
               draft={draft}
+              discovery={project.discovery}
+              setDiscovery={(discovery) => change({ discovery })}
               set={D}
               sample={(newDraft) => {
                 if (!draft.name && !draft.text) D(newDraft);
@@ -480,7 +483,7 @@ function App() {
               live={live}
               ready={ready}
               existing={!!brief}
-              analyze={() => send({ project_description: draft.text, mode })}
+              analyze={(text) => send({ project_description: text, mode })}
             />
           )}
           {brief && page === 1 && (

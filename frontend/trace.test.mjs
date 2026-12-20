@@ -20,10 +20,14 @@ export async function checkTrace(
   const legacy = {
     ...changed,
     schemaVersion: 2,
-    history: changed.history.map(({ change, ...event }) => event),
+    history: changed.history.map(({ change, intake, ...event }) => event),
   };
+  delete legacy.discovery;
   const migrated = await read(JSON.stringify(legacy));
-  assert.deepEqual(migrated, changed);
+  assert.deepEqual(migrated, {
+    ...changed,
+    history: changed.history.map((e) => ({ ...e, intake: null })),
+  });
   assert.deepEqual(await read(JSON.stringify(legacy)), migrated);
   await assert.rejects(read(JSON.stringify({ ...changed, schemaVersion: 2 })));
   const [a, b, c] = project.identities.map(({ uuid }) => ({

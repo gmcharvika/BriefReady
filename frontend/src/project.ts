@@ -11,6 +11,7 @@ import {
   restoreSnapshot,
   freezeHistory,
 } from "./revisions";
+import { validAnswers, steps, needsReview, reviewText } from "./intake";
 import schema from "./project.schema.json";
 import type { EntityEdit, EntityReview, TestResult } from "./projectTypes";
 import { names, type Project, type VerifiedRequirement } from "./projectTypes";
@@ -217,7 +218,8 @@ export function emptyProject(): Project {
   const now = new Date().toISOString();
   return {
     format: "BriefReady Project",
-    schemaVersion: 3,
+    schemaVersion: 4,
+    discovery: null,
     history: [],
     headRevisionId: null,
     projectId: crypto.randomUUID(),
@@ -269,6 +271,10 @@ export function validate(value: unknown): asserts value is Project {
 }
 
 function validateBase(p: Project) {
+  if (p.discovery) {
+    const { step, answers } = p.discovery;
+    check(step >= 0 && step <= steps.length && validAnswers(answers));
+  }
   check(
     [p.createdAt, p.updatedAt].every(
       (t) => Number.isFinite(Date.parse(t)) && new Date(t).toISOString() === t,
@@ -376,25 +382,29 @@ export async function openFile(file: Blob): Promise<Project> {
     "schemaVersion" in value &&
       (value.schemaVersion === 1 ||
         value.schemaVersion === 2 ||
-        value.schemaVersion === 3),
+        value.schemaVersion === 3 ||
+        value.schemaVersion === 4),
     "Unsupported project version. Open it with a compatible version of BriefReady.",
   );
+  if (value.schemaVersion !== 4) check(!("discovery" in value));
   if (value.schemaVersion === 1) {
     // Stage 8B had exactly these fields, without the two history keys.
     const properties: Record<string, Rule> = {
       ...(schema.properties as Record<string, Rule>),
       schemaVersion: { const: 1 },
     };
+    delete properties.discovery;
     delete properties.history;
     delete properties.headRevisionId;
     check(matches(value, { type: "object", properties }));
     const legacy = value as unknown as Omit<
       Project,
-      "schemaVersion" | "history" | "headRevisionId"
+      "schemaVersion" | "history" | "headRevisionId" | "discovery"
     >;
     const base: Project = {
       ...legacy,
-      schemaVersion: 3,
+      schemaVersion: 4,
+      discovery: null,
       headRevisionId: null,
       history: [],
     };
@@ -410,20 +420,23 @@ export async function openFile(file: Blob): Promise<Project> {
     serialize(migrated);
     return migrated;
   }
-  if (value.schemaVersion === 2) {
+  if (value.schemaVersion === 2 || value.schemaVersion === 3) {
+    const v2 = value.schemaVersion === 2;
     check("history" in value && Array.isArray(value.history));
     const history = value.history.map((entry: unknown) => {
       check(
         entry &&
           typeof entry === "object" &&
           !Array.isArray(entry) &&
-          !("change" in entry) &&
-          "source" in entry &&
-          entry.source !== "trace",
+          !("intake" in entry) &&
+          (!v2 ||
+            (!("change" in entry) &&
+              "source" in entry &&
+              entry.source !== "trace")),
       );
-      return { ...entry, change: null };
+      return { ...entry, ...(v2 ? { change: null } : {}), intake: null };
     });
-    const migrated = { ...value, history, schemaVersion: 3 };
+    const migrated = { ...value, history, schemaVersion: 4, discovery: null };
     validate(migrated);
     checkedText(migrated);
     freezeHistory(migrated.history);
@@ -527,6 +540,15 @@ export function accept(
     stale,
   );
   const update = "brief_id" in data;
+  if (!update && current.discovery?.active) {
+    const d = current.discovery;
+    check(
+      d.step === steps.length &&
+        !needsReview(d) &&
+        reviewText(d) === data.project_description,
+      stale,
+    );
+  }
   const prior = update ? current.brief : null;
   const notes = update ? { ...current.notes } : {};
   const corrections = update ? { ...current.corrections } : {};

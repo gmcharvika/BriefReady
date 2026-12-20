@@ -1,3 +1,4 @@
+import { validAnswers } from "./intake";
 import { TraceIndex, traceIndex } from "./trace";
 import type {
   BriefResponse as Brief,
@@ -103,6 +104,14 @@ export function record(
   const { heads } = timeline(previous.history);
   const imported = source === "import";
   const event: ProjectEvent = {
+    intake:
+      source === "analysis"
+        ? {
+            method: next.discovery?.active ? "guided" : "direct",
+            description: b.original_description,
+            answers: next.discovery?.active ? next.discovery.answers : null,
+          }
+        : null,
     change,
     id: imported ? next.projectId : crypto.randomUUID(),
     parentId: previous.headRevisionId,
@@ -186,6 +195,7 @@ export function checkHistory(
   const active = new Map<string, string>();
   const questions = new Map<string, Brief["clarification_questions"][number]>();
   let parent: ProjectEvent | undefined;
+  let intake: ProjectEvent["intake"] = null;
   for (const event of p.history) {
     const imported = event.source === "import";
     const start = imported || event.source === "analysis";
@@ -207,7 +217,17 @@ export function checkHistory(
           event.decisions.length ||
           event.generalQuestions.length),
     );
+    if (event.intake) {
+      verify(
+        event.source === "analysis" &&
+          event.intake.description.trim().length >= 10 &&
+          (event.intake.method === "guided"
+            ? event.intake.answers && validAnswers(event.intake.answers)
+            : event.intake.answers === null),
+      );
+    }
     if (start) {
+      intake = event.intake;
       active.clear();
       questions.clear();
       verify(event.versions.length);
@@ -337,7 +357,8 @@ export function checkHistory(
   verify((parent?.id ?? null) === p.headRevisionId);
   if (!p.brief) return verify(!parent);
   verify(
-    parent?.briefId === p.brief.brief_id &&
+    (!intake || intake.description === p.brief.original_description) &&
+      parent?.briefId === p.brief.brief_id &&
       parent.mode === p.brief.mode &&
       active.size === p.identities.length,
   );

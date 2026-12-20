@@ -56,6 +56,33 @@ export type Decision = {
   versionId: string;
   state: "pending" | "reviewed" | "approved";
 };
+export type Discovery = {
+  active: boolean;
+  step: number;
+  answers: DiscoveryAnswers;
+  edit: DiscoveryEdit | null;
+};
+export type DiscoveryAnswer = {
+  selected: Array<string>;
+  custom: string;
+};
+export type DiscoveryAnswers = {
+  kind: DiscoveryAnswer;
+  purpose: DiscoveryAnswer;
+  users: DiscoveryAnswer;
+  features: DiscoveryAnswer;
+  platforms: DiscoveryAnswer;
+  design: DiscoveryAnswer;
+  performance: DiscoveryAnswer;
+  security: DiscoveryAnswer;
+  operations: DiscoveryAnswer;
+  constraints: DiscoveryAnswer;
+  additional: DiscoveryAnswer;
+};
+export type DiscoveryEdit = {
+  generated: string;
+  text: string;
+};
 export type Draft = {
   name: string;
   text: string;
@@ -93,6 +120,11 @@ export type Impact = {
   rationale: string;
   baseline: string;
 };
+export type Intake = {
+  method: "direct" | "guided";
+  description: string;
+  answers: DiscoveryAnswers | null;
+};
 export type MLPrediction = {
   predicted_label: "F" | "A" | "L" | "LF" | "MN" | "O" | "PE" | "SC" | "SE" | "US" | "FT" | "PO";
   predicted_name: string;
@@ -109,6 +141,7 @@ export type Pin = {
   versionId: string;
 };
 export type ProjectEvent = {
+  intake: Intake | null;
   change: EntityEdit | EntityReview | TestResult | null;
   id: string;
   parentId: string | null;
@@ -169,7 +202,8 @@ export type VerifiedRequirement = {
 };
 export type Project = {
   format: "BriefReady Project";
-  schemaVersion: 3;
+  schemaVersion: 4;
+  discovery: Discovery | null;
   projectId: string;
   createdAt: string;
   updatedAt: string;

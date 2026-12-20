@@ -190,11 +190,12 @@ assert.equal(
   next.requirements[0].source_excerpt,
 );
 const legacy = structuredClone(approvedAnswer);
+delete legacy.discovery;
 delete legacy.history;
 delete legacy.headRevisionId;
 legacy.schemaVersion = 1;
 const migrated = await read(JSON.stringify(legacy));
-assert.equal(migrated.schemaVersion, 3);
+assert.equal(migrated.schemaVersion, 4);
 assert.equal(migrated.history.length, 1);
 assert.equal(migrated.history[0].source, "import");
 assert.equal(migrated.history[0].at, null);
@@ -253,7 +254,7 @@ for (const corrupt of [
   (p) => (p.history[2].decisions[0].state = "approved"),
   (p) => (p.history[0].at = "not-a-date"),
   (p) => (p.history[2].answers[0].answer = "Unrelated"),
-  (p) => (p.schemaVersion = 4),
+  (p) => (p.schemaVersion = 5),
   (p) => (p.projectId = "bad"),
   (p) => (p.identities[0].uuid = p.identities[1].uuid),
   (p) => (p.identities[1].apiId = p.identities[0].apiId),
@@ -286,6 +287,14 @@ const populated = await checkTrace(adapter, {
   next,
   read,
 });
+const { checkIntake } = await import("./intake.test.mjs");
+const withDiscovery = await checkIntake(adapter, {
+  populated,
+  read,
+  first,
+  analyze,
+  draft,
+});
 const pythonProject = execFileSync(
   python,
   [
@@ -301,9 +310,9 @@ p=Project.model_validate_json(sys.stdin.buffer.read(),strict=True)
 sys.stdout.buffer.write(p.model_dump_json().encode("utf8"))
 `,
   ],
-  { cwd: root, input: serialize(populated), encoding: "utf8" },
+  { cwd: root, input: serialize(withDiscovery), encoding: "utf8" },
 );
-assert.deepEqual(JSON.parse(pythonProject), populated);
+assert.deepEqual(JSON.parse(pythonProject), withDiscovery);
 console.log(
   "PASS: populated browser project round trips through strict Python schema",
 );

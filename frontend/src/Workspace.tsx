@@ -7,7 +7,15 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { modes, type Mode } from "./api";
-import type { Draft } from "./projectTypes";
+import { Progress, Questions, AnswerList, Reconcile } from "./Discovery";
+import {
+  startDiscovery,
+  steps,
+  describe,
+  reviewText,
+  needsReview,
+} from "./intake";
+import type { Draft, Discovery } from "./projectTypes";
 const examples = [
   {
     name: "Campus library",
@@ -30,6 +38,8 @@ const examples = [
 ];
 export function Workspace({
   draft,
+  discovery,
+  setDiscovery,
   set,
   sample,
   live,
@@ -38,124 +48,201 @@ export function Workspace({
   existing,
 }: {
   draft: Draft;
+  discovery: Discovery | null;
+  setDiscovery: (d: Discovery) => void;
   sample: (d: Draft) => void;
   set: (d: Draft) => void;
   live: boolean;
   ready: boolean;
-  analyze: () => void;
+  analyze: (text: string) => void;
   existing: boolean;
 }) {
-  const { name, text, mode } = draft;
-  const valid = name.trim() && text.trim().length >= 10;
+  const { name, mode } = draft;
+  const guide = discovery?.active ? discovery : null;
+  const text = guide ? reviewText(guide) : draft.text;
+  const unresolved = guide && needsReview(guide);
+  const valid =
+    name.trim() &&
+    text.trim().length >= 10 &&
+    text.length <= 12000 &&
+    !unresolved;
   return (
     <>
       <header>
         <h1>Project workspace</h1>
-        <p>
-          Describe your software project to extract and classify its
-          requirements.
-        </p>
+        <div
+          className="intake-switch"
+          role="group"
+          aria-label="Description method"
+        >
+          <button
+            type="button"
+            aria-pressed={!guide}
+            onClick={() => guide && setDiscovery({ ...guide, active: false })}
+          >
+            Direct input
+          </button>
+          <button
+            type="button"
+            aria-pressed={!!guide}
+            onClick={() =>
+              !guide &&
+              setDiscovery(
+                discovery ? { ...discovery, active: true } : startDiscovery(),
+              )
+            }
+          >
+            Guided discovery
+          </button>
+        </div>
+        {!guide && (
+          <p>
+            Write a description or use guided discovery for step-by-step help.
+            Both drafts share the project name and analysis mode. Switching
+            keeps your text.
+          </p>
+        )}
       </header>
-      <form
-        className="columns"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (valid && ready) analyze();
-        }}
-      >
-        <section className="editor">
-          <label>
-            Project name
-            <input
-              required
-              maxLength={100}
-              value={name}
-              placeholder="e.g. Campus library portal"
-              onChange={(e) => set({ ...draft, name: e.target.value })}
-            />
-          </label>
-          <label>
-            Project description
-            <div className="paper">
-              <textarea
-                value={text}
-                required
-                maxLength={12000}
-                placeholder="What are you building? Describe who will use it, what they need to do, and any constraints such as performance or security."
-                onChange={(e) => set({ ...draft, text: e.target.value })}
-              />
-              <footer>
-                <span>
-                  {text && text.trim().length < 10
-                    ? "Enter at least 10 characters"
-                    : "Plain text"}
-                </span>
-                <span>{text.length.toLocaleString("en-US")} / 12,000</span>
-              </footer>
-            </div>
-          </label>
-          <div className="actions">
-            <span>
-              {existing
-                ? "A new analysis replaces the current brief."
-                : "Save project from Project files · No autosave"}
-            </span>
-            <button
-              className="primary"
-              disabled={!valid || !ready || (mode === "live" && !live)}
-            >
-              Analyze Requirements <ArrowRight />
-            </button>
-          </div>
-        </section>
-        <aside>
-          <div className="mode">
+      {guide && guide.step < steps.length ? (
+        <Questions d={guide} set={setDiscovery} />
+      ) : (
+        <form
+          className="columns"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valid && ready && (mode !== "live" || live) && !guide)
+              analyze(text);
+          }}
+        >
+          <section className="editor">
+            {guide && (
+              <>
+                <Progress d={guide} set={setDiscovery} />
+                <Reconcile d={guide} set={setDiscovery} />
+              </>
+            )}
             <label>
-              <SlidersHorizontal /> Analysis mode
-              <select
-                value={mode}
-                onChange={(e) =>
-                  set({ ...draft, mode: e.target.value as Mode })
-                }
-              >
-                {(Object.keys(modes) as Mode[]).map((m) => (
-                  <option key={m} disabled={m === "live" && !live} value={m}>
-                    {modes[m]}
-                    {m === "live" && !live ? " · unavailable" : ""}
-                  </option>
-                ))}
-              </select>
+              Project name
+              <input
+                required
+                maxLength={100}
+                value={name}
+                placeholder="e.g. Campus library portal"
+                onChange={(e) => set({ ...draft, name: e.target.value })}
+              />
             </label>
-            <p>
-              {mode === "demo"
-                ? "Simulated extraction with real classification by the trained ML model."
-                : mode === "ml_only"
-                  ? "Local sentence splitting and ML classification. No AI questions."
-                  : "Project text and refinements will be sent to Gemini."}
-            </p>
-          </div>
-          <h3>Try a sample project</h3>
-          {examples.map((x) => (
-            <button
-              type="button"
-              key={x.name}
-              className="example"
-              onClick={() => {
-                sample({ mode, name: x.name, text: x.text });
-              }}
-            >
-              <i>
-                <x.icon />
-              </i>
+            <label>
+              Project description
+              <div className="paper">
+                <textarea
+                  value={text}
+                  required
+                  maxLength={12000}
+                  placeholder="What are you building? Describe who will use it, what they need to do, and any constraints such as performance or security."
+                  aria-label="Project description"
+                  onChange={(e) => {
+                    const text = e.target.value;
+                    if (!guide) return set({ ...draft, text });
+                    const generated = describe(guide.answers);
+                    setDiscovery({
+                      ...guide,
+                      edit:
+                        text === generated
+                          ? null
+                          : {
+                              generated: guide.edit?.generated ?? generated,
+                              text,
+                            },
+                    });
+                  }}
+                />
+                <footer>
+                  <span>
+                    {text && text.trim().length < 10
+                      ? "Enter at least 10 characters"
+                      : guide
+                        ? guide.edit
+                          ? "Edited description"
+                          : text
+                            ? "From your answers"
+                            : "No answers yet. Add text or edit a step."
+                        : "Plain text"}
+                  </span>
+                  <span>{text.length.toLocaleString("en-US")} / 12,000</span>
+                </footer>
+              </div>
+            </label>
+            <div className="actions">
               <span>
-                {x.name}
-                <sub>{x.kind}</sub>
+                {existing
+                  ? "A new analysis replaces the current brief."
+                  : "Save project from Project files · No autosave"}
               </span>
-              <ArrowUpRight />
-            </button>
-          ))}
-        </aside>
-      </form>
+              <button
+                type={guide ? "button" : "submit"}
+                onClick={guide ? () => analyze(text) : undefined}
+                className="primary"
+                disabled={!valid || !ready || (mode === "live" && !live)}
+              >
+                Analyze Requirements <ArrowRight />
+              </button>
+            </div>
+          </section>
+          <aside>
+            <div className="mode">
+              <label>
+                <SlidersHorizontal /> Analysis mode
+                <select
+                  value={mode}
+                  onChange={(e) =>
+                    set({ ...draft, mode: e.target.value as Mode })
+                  }
+                >
+                  {(Object.keys(modes) as Mode[]).map((m) => (
+                    <option key={m} disabled={m === "live" && !live} value={m}>
+                      {modes[m]}
+                      {m === "live" && !live ? " · unavailable" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>
+                {mode === "demo"
+                  ? "The demo simulates finding requirements with fixed rules. A trained model sorts them."
+                  : mode === "ml_only"
+                    ? "A machine learning model sorts each sentence. No follow-up questions."
+                    : "Project text and refinements will be sent to Gemini."}
+              </p>
+            </div>
+            {guide ? (
+              <AnswerList d={guide} set={setDiscovery} />
+            ) : (
+              <>
+                <h3>Try a sample project</h3>
+                {examples.map((x) => (
+                  <button
+                    type="button"
+                    key={x.name}
+                    className="example"
+                    onClick={() => {
+                      sample({ mode, name: x.name, text: x.text });
+                    }}
+                  >
+                    <i>
+                      <x.icon />
+                    </i>
+                    <span>
+                      {x.name}
+                      <sub>{x.kind}</sub>
+                    </span>
+                    <ArrowUpRight />
+                  </button>
+                ))}
+              </>
+            )}
+          </aside>
+        </form>
+      )}
     </>
   );
 }

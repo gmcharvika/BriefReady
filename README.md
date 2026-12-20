@@ -112,11 +112,32 @@ Open [BriefReady](http://127.0.0.1:5173). The client uses `http://127.0.0.1:8000
 - `Document.tsx` exports the last submitted brief, including unresolved items, independently of review filters. JSON wraps the original response with `projectName`, `sessionApprovals` and `requirementRecords` (original and current requirements, linked questions, answers and review state). The final JSON is a report. Use Project files to save an editable workspace. Browser printing supports Save as PDF.
 - `Lab.tsx` combines model metadata with the repository evaluation report bundled at build time. Rebuild when evaluation artifacts change.
 
+### Guided discovery
+
+Start in **Direct input** to write your own description or choose **Guided
+discovery**. The two drafts share a project name and analysis mode.
+Switching preserves both drafts. Choose a project type to see relevant
+people and feature suggestions. Nothing is selected automatically. A change
+of type keeps earlier selections visible so you can remove them yourself.
+
+Use the suggestions, type your own answers or leave questions blank. Open
+**Help and example** for ideas. Use **Back**, the **Your answers** list or
+**Review now** to revisit answers and skip ahead. Each topic accepts 600
+characters of custom text and up to six selections (one for project type).
+The guide uses fixed local prompts. It makes no analysis requests.
+
+Review the generated description and edit it before choosing **Analyze
+Requirements**. If answers change after a manual edit, compare the two texts
+and explicitly choose which to keep. Analysis uses the displayed description
+and mode. The other draft and structured answers are excluded from the request. A project download includes both drafts and
+the guided answers, even when omitted from the submitted description.
+Keep sensitive details and credentials out of both drafts.
+
 ### Project files
 
 Expand **Project files** in the sidebar (on narrow screens open navigation first).
 Use **New project**, **Save project** and **Open project**. Save downloads a
-version 3 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
+version 4 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
 before closing. Files are plain text, so store them privately and keep secrets
 out of all free-text fields. No autosave, browser storage or hosted database
 is used. Imported decisions are user-supplied and do not authenticate an author.
@@ -152,14 +173,17 @@ Version 1 files are validated and upgraded in memory. Their current requirements
 and review decisions form a single imported snapshot with unknown event date.
 Earlier wording and submitted answers already present in the file are preserved.
 No prior timeline is inferred. Version 2 files keep their event IDs, revision
-ancestry, decisions and timestamps. Save a separate version 3 copy to keep
-new changes. Earlier clients cannot open version 3 files.
+ancestry, decisions and timestamps. Version 3 files retain linked records
+and their history. Version 4 adds discovery drafts and records the input
+method and submitted description on new analysis events in Project history.
+Earlier methods remain unknown. Keep your original file when saving a new
+version 4 copy. Earlier clients cannot open version 4 files.
 Opening, migration and committing new history enforce the same 4 MiB
 limit. If a migration or change would exceed it, BriefReady rejects the operation
 without deleting older entries. Keep the original file and use a separate project
 if necessary. History is a local record with no signature.
 
-Version 3 also preserves linked acceptance criteria, test cases and results,
+Version 4 preserves linked acceptance criteria, test cases and results,
 relationships and proposed impacts. These records currently have a
 [domain API](STAGE8_DESIGN.md#stages-8d-and-8e). Their editors and visual
 views are planned. An approved criterion change or a change to an upstream
@@ -187,7 +211,11 @@ npm.cmd test -- --mock-live
 npm.cmd test -- --hosted
 ```
 
-Only `npm.cmd test -- --screenshots` writes five sample-project screens at three viewport sizes to the ignored `frontend/screenshots/` directory. Reviews include approvals. Pending means no human review on this version. Changes to a requirement or its linked questions clear that review. The match rate compares ML to the indicated source only where a suggestion exists.
+Use `node smoke.mjs --discovery --screenshots` for just the guided Chrome
+workflow. Use `npm.cmd test -- --screenshots` for guided and direct workflows.
+Both write local images to the ignored `frontend/screenshots/` directory.
+
+Reviews include approvals. Pending means no human review on this version. Changes to a requirement or its linked questions clear that review. The match rate compares ML to the indicated source only where a suggestion exists.
 
 Stage 4 passed ESLint, TypeScript, the Vite production build, the 70 backend tests and the Chrome smoke test. Browser checks include offline analysis, ML-only mode, correction, approval, filtering, answer revisions, unresolved exports, print rendering, errors, cancellation, keyboard navigation and mobile/tablet overflow checks.
 

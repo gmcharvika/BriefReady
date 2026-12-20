@@ -1,0 +1,215 @@
+.intake-switch {
+  display: inline-flex;
+  padding: 4px;
+  gap: 3px;
+  background: #e9e5dc;
+  border-radius: 11px;
+  max-width: 100%;
+}
+.intake-switch button {
+  background: transparent;
+  border-color: transparent;
+  padding: 9px 16px;
+}
+.intake-switch button[aria-pressed="true"] {
+  color: white;
+  background: var(--ink);
+}
+.intake-switch + p {
+  font-size: 14px;
+  margin: 12px 0 0;
+}
+.editor:has(.guide-progress) .paper textarea {
+  field-sizing: content;
+  max-height: 60vh;
+}
+.guide-progress {
+  margin: 0 0 20px;
+}
+.guide-progress h2 {
+  margin: 0 0 12px;
+  scroll-margin-top: 80px;
+}
+.guide-progress h2:focus {
+  outline: none;
+}
+.guide-progress small {
+  display: block;
+  font:
+    650 13px/1.5 "DM Sans Variable",
+    sans-serif;
+  letter-spacing: 0.04em;
+  color: #536236;
+  margin-bottom: 5px;
+}
+.guide-progress progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border: none;
+  background: #e2ded4;
+  border-radius: 9px;
+  overflow: hidden;
+  accent-color: #577133;
+}
+.guide-progress progress::-webkit-progress-bar {
+  background: #e2ded4;
+}
+.guide-progress progress::-webkit-progress-value {
+  background: #577133;
+  border-radius: 9px;
+}
+.guide-progress progress::-moz-progress-bar {
+  background: #577133;
+}
+.guide-progress p,
+.guide p {
+  font-size: 14px;
+}
+.guide-card,
+.guide-reconcile {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  padding: clamp(15px, 2vw, 26px);
+}
+.guide fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.guide fieldset + fieldset {
+  margin-top: 24px;
+}
+.guide legend {
+  font-size: 18px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  padding: 0;
+}
+.guide fieldset p {
+  margin: 5px 0 11px;
+}
+.guide fieldset label {
+  margin-top: 14px;
+}
+.guide textarea {
+  margin-top: 6px;
+  line-height: 1.5;
+  background: #faf8f3;
+}
+.suggestions,
+.guide-actions,
+.guide-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.suggestions button {
+  border-radius: 20px;
+  padding: 8px 13px;
+  min-height: 40px;
+  gap: 5px;
+}
+.suggestions button[aria-pressed="true"] {
+  background: #e7f5c8;
+  border-color: #59703b;
+  color: #2f401f;
+}
+.guide-actions {
+  margin-top: 18px;
+}
+.guide-actions .primary {
+  margin-left: auto;
+}
+.guide-help {
+  margin-top: 5px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.guide-help summary {
+  font-size: 14px;
+  cursor: pointer;
+  padding: 6px 0;
+  color: #4b5e30;
+  font-weight: 650;
+}
+.guide-help small {
+  font-size: 12px;
+}
+.guide-help details {
+  margin: 0;
+  flex: 1;
+  min-width: min(100%, 160px);
+}
+.answer-list {
+  padding: 6px 0;
+}
+.answer-list h3 {
+  margin: 0 0 10px;
+}
+.mode + .answer-list {
+  margin-top: 20px;
+}
+.answer-list button {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+  background: transparent;
+  padding: 10px 12px;
+}
+.answer-list small {
+  display: block;
+  font-size: 13px;
+  font-weight: 450;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.answer-list span {
+  min-width: 0;
+}
+.answer-list [aria-current] {
+  box-shadow: inset 3px 0 #59703b;
+  background: #e8ecdd;
+}
+.guide-reconcile {
+  margin-bottom: 20px;
+  background: #f9ecd4;
+}
+.guide-reconcile h3 {
+  margin-top: 0;
+}
+.guide-reconcile blockquote {
+  margin: 8px 0;
+  white-space: pre-wrap;
+}
+@media (max-width: 500px) {
+  .intake-switch {
+    display: flex;
+  }
+  .intake-switch button {
+    padding: 9px;
+    flex: 1;
+  }
+  .guide-actions .primary {
+    width: 100%;
+  }
+  .guide-actions button:not(.primary) {
+    flex: auto;
+  }
+}
+@media (forced-colors: active) {
+  .intake-switch [aria-pressed="true"],
+  .suggestions [aria-pressed="true"],
+  .answer-list [aria-current] {
+    outline: 2px solid Highlight;
+  }
+}

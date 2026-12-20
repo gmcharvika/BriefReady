@@ -28,15 +28,21 @@ between predictions, user corrections and human approval.
   decisions, flag stale records and calculate dependency paths and coverage.
   See the [implementation notes](STAGE8_DESIGN.md#stages-8d-and-8e) and
   [local regression evidence](reports/stage8de.md).
+- **9A** Guided discovery is optional alongside direct input. Seven question
+  groups lead to an editable review. Suggestions and examples stay local.
+  Version 4 files save both drafts, the current step, manual edits and the
+  source of new analyses. Versions 1 through 3 migrate in memory. See the
+  [verification record](reports/stage9a.md).
 
 Project files support up to 4 MiB. Treat imported decisions as user-supplied.
 The current UI shows requirement decisions. Editing criteria, relationships,
 test cases and proposals remains a domain API capability.
 
-**Recommended next stage** Start discovery and intake with a guided, editable
-project description. Keep the existing analysis adapter and verify source
-preservation before adding document extraction. The map, interactive impact
-analysis, Test Case Studio and traceability matrix remain later product work.
+**Recommended next stage** Plan Stage 9B document intake with explicit size
+limits, safe extraction, source references and an editable preview. Review
+parser dependencies before implementation. Project imports remain limited
+to BriefReady JSON. The map, interactive impact analysis, Test Case Studio
+and traceability matrix remain later product work.
 
 ## Product plan
 

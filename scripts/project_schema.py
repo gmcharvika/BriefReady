@@ -15,6 +15,43 @@ from briefready.schemas import (
 )
 
 
+class DiscoveryAnswer(BaseModel):
+    selected: list[str] = Field(max_length=6)
+    custom: str = Field(max_length=600)
+
+
+class DiscoveryAnswers(BaseModel):
+    kind: DiscoveryAnswer
+    purpose: DiscoveryAnswer
+    users: DiscoveryAnswer
+    features: DiscoveryAnswer
+    platforms: DiscoveryAnswer
+    design: DiscoveryAnswer
+    performance: DiscoveryAnswer
+    security: DiscoveryAnswer
+    operations: DiscoveryAnswer
+    constraints: DiscoveryAnswer
+    additional: DiscoveryAnswer
+
+
+class DiscoveryEdit(BaseModel):
+    generated: str = Field(max_length=12000)
+    text: str = Field(max_length=12000)
+
+
+class Discovery(BaseModel):
+    active: bool
+    step: int
+    answers: DiscoveryAnswers
+    edit: DiscoveryEdit | None
+
+
+class Intake(BaseModel):
+    method: Literal["direct", "guided"]
+    description: str = Field(min_length=10, max_length=12000)
+    answers: DiscoveryAnswers | None
+
+
 class Draft(BaseModel):
     name: str = Field(max_length=100)
     text: str = Field(max_length=12000)
@@ -103,6 +140,7 @@ class TestResult(BaseModel):
 
 
 class ProjectEvent(BaseModel):
+    intake: Intake | None
     change: EntityEdit | EntityReview | TestResult | None
     id: str
     parentId: str | None
@@ -121,7 +159,8 @@ class ProjectEvent(BaseModel):
 
 class Project(BaseModel):
     format: Literal["BriefReady Project"]
-    schemaVersion: Literal[3]
+    schemaVersion: Literal[4]
+    discovery: Discovery | None
     projectId: str
     createdAt: str
     updatedAt: str
