@@ -286,7 +286,7 @@ export function Studio({
   project: Project;
   initialId: string;
   update: (p: Project) => void;
-  go: (i: number) => void;
+  go: (i: number, id?: string) => void;
 }) {
   const data = useMemo(() => studioData(project), [project]);
   const { active, records, evidence, forRequirement, targeted } = data;
@@ -633,6 +633,9 @@ export function Studio({
                     requirement reviews. Save the project to keep your
                     decisions.
                   </p>
+                  <button onClick={() => go(11, current.uuid)}>
+                    Test cases
+                  </button>
                   <button onClick={() => go(2)}>Clarifications</button>
                   <button onClick={() => go(5)}>Project history</button>
                 </aside>

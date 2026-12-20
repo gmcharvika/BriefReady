@@ -548,6 +548,7 @@ export function RequirementMap({
               <button onClick={() => go(2, selected.uuid)}>
                 Related questions
               </button>
+              <button onClick={() => go(11, selected.uuid)}>Test cases</button>
               <button onClick={() => go(8, selected.uuid)}>
                 View criteria
               </button>

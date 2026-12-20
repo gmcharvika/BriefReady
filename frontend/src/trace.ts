@@ -438,6 +438,7 @@ export function traceEvents(p: Project) {
     if ("content" in ch) latest.set(ch.uuid, ch);
     const edit = latest.get(ch.uuid);
     if (
+      edit?.content.kind === "test" ||
       edit?.content.kind === "criterion" ||
       edit?.content.kind === "relationship" ||
       edit?.content.kind === "impact"
@@ -445,13 +446,15 @@ export function traceEvents(p: Project) {
       events.set(event.id, {
         edit,
         label:
-          "action" in ch
-            ? "applied"
-            : "state" in ch
-              ? ch.state
-              : edit.previous
-                ? "edited"
-                : "created",
+          "outcome" in ch
+            ? "execution " + ch.outcome
+            : "action" in ch
+              ? "applied"
+              : "state" in ch
+                ? ch.state
+                : edit.previous
+                  ? "edited"
+                  : "created",
       });
   }
   return events;

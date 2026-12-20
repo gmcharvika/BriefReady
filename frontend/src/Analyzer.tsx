@@ -309,11 +309,18 @@ export function Analyzer({
                 {c.kind} {e.uuid.slice(0, 8)} · {e.review} → stale
               </b>{" "}
               · {reason}.{" "}
-              {c.kind === "criterion"
-                ? [c.condition, c.expected, c.threshold, c.units].join(" ")
-                : c.kind === "test"
-                  ? [c.given, c.when, c.then, e.result?.outcome].join(" ")
-                  : ""}
+              {c.kind === "criterion" ? (
+                [c.condition, c.expected, c.threshold, c.units].join(" ")
+              ) : c.kind === "test" ? (
+                <>
+                  {[c.given, c.when, c.then, e.result?.outcome].join(" ")}{" "}
+                  <button onClick={() => go(11, e.uuid)}>
+                    Inspect test {e.uuid.slice(0, 8)}
+                  </button>
+                </>
+              ) : (
+                ""
+              )}
             </p>
           );
         })}

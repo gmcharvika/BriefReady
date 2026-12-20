@@ -39,7 +39,8 @@ import { incomplete } from "./guidance";
 import { Questions } from "./Questions";
 import { Document } from "./Document";
 import { Analyzer, type Scenario } from "./Analyzer";
-import { GitCompareArrows } from "lucide-react";
+import { TestStudio } from "./TestStudio";
+import { ListTodo, GitCompareArrows } from "lucide-react";
 import { RequirementMap } from "./RequirementMap";
 import { Readiness } from "./Readiness";
 import { Studio } from "./Studio";
@@ -65,6 +66,7 @@ const pages = [
   "Acceptance criteria",
   "Requirement map",
   "Impact analyzer",
+  "Test Case Studio",
 ];
 const icons = [
   House,
@@ -78,6 +80,7 @@ const icons = [
   ClipboardCheck,
   Network,
   GitCompareArrows,
+  ListTodo,
 ];
 function App() {
   const [locked, lock] = useState(false);
@@ -632,6 +635,14 @@ function App() {
           )}
           {page === 4 &&
             (model ? <Lab model={model} /> : <p>Model metadata required.</p>)}
+          {page === 11 && (
+            <TestStudio
+              project={project}
+              initial={target}
+              update={(p) => replace(p, true)}
+              go={go}
+            />
+          )}
           {page === 10 && (
             <Analyzer
               project={project}
@@ -664,6 +675,7 @@ function App() {
           )}
           {page === 7 && (
             <Quality
+              tests={(id) => go(11, id)}
               criteria={(id) => go(8, id)}
               initialId={target}
               project={project}

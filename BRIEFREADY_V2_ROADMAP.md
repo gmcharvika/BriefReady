@@ -66,13 +66,18 @@ between predictions, user corrections and human approval.
   discard decisions and explicit applications. See the [offline verification
   and limitations](reports/stage12.md).
 
+- **13** Test Case Studio links versioned scenarios to criteria and requirements.
+  Review designs, inspect coverage and export filtered CSV or Markdown.
+  See [verification and limitations](reports/stage13.md).
+
 Project files support up to 4 MiB. Treat imported decisions as user-supplied.
 The UI supports requirement, criterion, relationship and proposal decisions.
-Editing test cases remains a domain API capability.
+Test design is editable in the Studio. Recording execution results remains a
+domain API operation.
 
-**Recommended next stage** Build Test Case Studio using the existing links
-to requirements and criteria. Keep test approval separate from execution
-results. Follow with the traceability matrix.
+**Recommended next stage** Build the traceability matrix using source,
+requirement, criterion and test revisions. Show approval and execution
+separately, including gaps and stale evidence.
 
 ## Product plan
 

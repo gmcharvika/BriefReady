@@ -1,0 +1,104 @@
+.tc,
+.tc-editor {
+  overflow-wrap: anywhere;
+}
+.tc-counts,
+.tc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.tc-counts div {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--paper);
+  font-size: 14px;
+}
+.tc-counts div:last-child {
+  background: #194c45;
+  color: white;
+}
+.tc-counts strong {
+  display: block;
+  font:
+    600 28px "Newsreader Variable",
+    serif;
+  margin-bottom: 6px;
+}
+.tc-grid {
+  grid-template-columns: minmax(255px, 2fr) minmax(0, 3fr);
+  align-items: start;
+}
+.tc .map-tools select,
+.tc .map-tools input {
+  margin: 6px 0;
+  min-width: 0;
+}
+.tc select {
+  max-width: 100%;
+}
+.tc-list {
+  max-height: 72vh;
+  overflow: auto;
+  padding: 4px;
+}
+.tc-list button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  margin-bottom: 8px;
+  white-space: normal;
+  transition: background 0.18s;
+}
+.tc-list button[aria-pressed="true"] {
+  background: #edf0df;
+  box-shadow: inset 4px 0 #42634a;
+  color: var(--ink);
+}
+.tc-list small {
+  display: block;
+  margin: 10px 0;
+}
+.tc-list button span:last-child {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tc dt {
+  text-transform: capitalize;
+  color: #255348;
+  font-weight: bold;
+}
+.tc dd {
+  margin: 4px 0 12px;
+  white-space: pre-wrap;
+}
+.tc .ac-card:focus {
+  outline: 2px solid #42634a;
+}
+.tc-editor textarea {
+  resize: vertical;
+}
+@media (max-width: 800px) {
+  .tc-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tc-list {
+    max-height: 36vh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-list button {
+    transition: none;
+  }
+}

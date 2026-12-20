@@ -181,6 +181,27 @@ your work and does not submit project text. Analysis and clarification still
 require the API. A project saved in live mode requires local live access and
 confirmation to submit further live changes.
 
+### Test Case Studio
+
+Open **Test Case Studio** from the sidebar or follow a requirement from the
+Quality cockpit, map or Acceptance criteria. Select a criterion for a local
+Given/When/Then suggestion, or choose **Custom test**. A test needs at least
+one linked requirement and a current criterion for every selected requirement.
+Draft criteria can inform pending tests. Approve every linked criterion before
+approving the design. Suggestions reuse the recorded wording and targets.
+Review every step, especially when a criterion describes an exception or limit.
+
+Saving a revision resets its design review. Check the earlier evidence in the
+details panel before updating a stale test. Coverage counts requirements with
+approved criteria where every approved criterion has a current approved test.
+Approval never runs a test. Results, if present, belong to a specific revision.
+Project history retains previous revisions and recorded results.
+
+Search by ID or step, then filter by requirement or status. CSV and Markdown
+downloads include all matching tests, including pending, rejected and stale
+records when visible. They contain project text and revision identifiers.
+Use **Save project** for the editable project and its full history.
+
 ### What-if impact analyzer
 
 Choose **Impact analyzer** or **Explore impact** on a map card. Compare the
@@ -348,6 +369,7 @@ npm.cmd run lint
 npm.cmd run build
 npm.cmd test -- --map
 npm.cmd test -- --impact
+npm.cmd test -- --cases
 npm.cmd test -- --criteria
 npm.cmd test
 npm.cmd test -- --mock-live

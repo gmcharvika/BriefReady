@@ -67,6 +67,7 @@ const draft = {
 };
 const analyze = { project_description: draft.draft.text, mode: "demo" };
 const project = accept(draft, draft, analyze, first);
+await (await import("./cases.test.mjs")).checkCases(project, read);
 await (await import("./impact.test.mjs")).checkImpact(project, read);
 assert.equal(project.identities[0].displayId, "REQ-001");
 assert.throws(() => accept({ ...project }, project, request, next), /changed/);

@@ -130,6 +130,10 @@ async function checkBrowser() {
     console.log(
       "PASS: hosted suggestion saved as draft only, unchanged brief and history",
     );
+    await button("Test Case Studio").click();
+    await page.locator(".tc-counts").getByText("1 / 5").waitFor();
+    await page.getByText(/Execution on this revision/).waitFor();
+    console.log("PASS: hosted Test Case Studio reads approved test coverage");
     await button("Impact analyzer").click();
     await page
       .getByRole("combobox", { name: "Requirement", exact: true })
@@ -309,6 +313,13 @@ async function checkBrowser() {
     });
   };
   assert.equal(await p.evaluate(() => window.devicePixelRatio), 1);
+  if (process.argv.includes("--cases")) {
+    const { checkCases } = await import("./cases.mjs");
+    await checkCases(p, capture);
+    assert.equal(attempted, 1);
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes("--impact")) {
     const { checkAnalyzer } = await import("./impact.mjs");
     await checkAnalyzer(p, capture);
@@ -506,6 +517,8 @@ async function checkBrowser() {
       "Quality cockpit",
       "Acceptance criteria",
       "Requirement map",
+      "Impact analyzer",
+      "Test Case Studio",
     ]) {
       await btn("Toggle navigation").click();
       await p.locator("nav .links").getByRole("button", { name: page }).click();

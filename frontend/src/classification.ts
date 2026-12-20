@@ -80,7 +80,7 @@ export const group = (code: Code) =>
   code === "F" ? "Functional" : "Non-functional";
 
 // Treat even quoted cells as potentially executable in spreadsheet apps.
-function safeCell(value: string) {
+export function safeCell(value: string) {
   return /^[\s\p{Cf}]*[=+@\-＝＋＠－]/u.test(value) ? "'" + value : value;
 }
 export function exportRows(rows: Result[], format: "csv" | "clipboard") {

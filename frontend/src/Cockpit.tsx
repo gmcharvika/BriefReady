@@ -14,11 +14,13 @@ const mismatch = ({ r }: QualityRow) =>
   r.gemini_suggested_category !== r.ml_prediction.predicted_label;
 export function Quality({
   criteria,
+  tests,
   initialId,
   project,
   update,
   start,
 }: {
+  tests: (id: string) => void;
   criteria: (id: string) => void;
   initialId: string;
   project: Project;
@@ -341,6 +343,9 @@ export function Quality({
                 observable?
               </p>
             )}
+            <button onClick={() => tests(x.subject.uuid)}>
+              Tests for {x.displayId}
+            </button>
             <button onClick={() => criteria(x.subject.uuid)}>
               Criteria for {x.displayId}
             </button>

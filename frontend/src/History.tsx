@@ -254,11 +254,13 @@ function selectable(project: Project) {
           event,
           key: event.id + "record",
           tags: [
-            record.edit.content.kind === "impact"
-              ? "Proposal"
-              : record.edit.content.kind === "relationship"
-                ? "Relationship"
-                : "Criterion",
+            record.edit.content.kind === "test"
+              ? "Test case"
+              : record.edit.content.kind === "impact"
+                ? "Proposal"
+                : record.edit.content.kind === "relationship"
+                  ? "Relationship"
+                  : "Criterion",
           ],
         });
       if (event.generalQuestions.length)
@@ -444,6 +446,32 @@ export function ProjectHistory({
                 </div>
                 <h2>{version && version.displayId + " · "}What changed?</h2>
                 <p role="status">{row.event.reason}</p>
+                {criterion && criterion.edit.content.kind === "test" && (
+                  <div>
+                    <h3>
+                      Test case TC-{criterion.edit.uuid.slice(0, 8)} /{" "}
+                      {criterion.label}
+                    </h3>
+                    <p>
+                      {criterion.edit.origin} /{" "}
+                      {criterion.edit.requirements
+                        .map((r) => heads.get(r.uuid)?.version.displayId)
+                        .join(", ")}
+                    </p>
+                    <p>Given {criterion.edit.content.given}</p>
+                    <p>When {criterion.edit.content.when}</p>
+                    <p>Then {criterion.edit.content.then}</p>
+                    <p>
+                      Criteria{" "}
+                      {criterion.edit.content.criteria
+                        .map((c) => "AC-" + c.uuid.slice(0, 8))
+                        .join(", ")}
+                    </p>
+                    {row.event.change && "outcome" in row.event.change && (
+                      <p>{row.event.change.evidence}</p>
+                    )}
+                  </div>
+                )}
                 {criterion && criterion.edit.content.kind === "impact" && (
                   <div>
                     <h3>Proposal {criterion.label}</h3>
