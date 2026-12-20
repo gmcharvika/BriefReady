@@ -56,12 +56,31 @@ export async function checkTrace(
       relation,
       rationale: "Integration",
     });
+  const advice = (at) =>
+    api.guidance({
+      ...at,
+      brief: {
+        ...at.brief,
+        clarification_questions: [
+          {
+            ...at.brief.clarification_questions[0],
+            related_requirement_ids: [at.identities[0].apiId],
+            related_gap_ids: [],
+          },
+        ],
+      },
+    })[0];
   const dep = edge(b, a);
+  assert.equal(advice(p).downstream.length, 0);
   assert.equal(previewImpact(p, a.uuid).paths.size, 1);
   approve(dep);
+  assert.equal(advice(p).downstream.length, 1);
+  assert.equal(advice(p).priority, "Medium");
   assert.equal(previewImpact(p, b.uuid).paths.size, 1);
   const refinement = approve(edge(c, b, "refines"));
   approve(edge(a, c));
+  assert.equal(advice(p).downstream.length, 2);
+  assert.equal(advice(p).priority, "High");
   const preview = previewImpact(p, a.uuid);
   assert.equal(preview.paths.size, 3);
   assert.deepEqual(preview.paths.get(c.uuid), {
@@ -73,6 +92,7 @@ export async function checkTrace(
   assert.throws(() => edge(a, a));
   assert.throws(() => edge(b, a));
   approve(edge(c, a, "conflicts-with"));
+  assert.match(advice(p).why, /approved link identifies a conflict/);
   assert.throws(() => edge(a, c, "conflicts-with"));
   assert.equal(previewImpact(p, a.uuid).paths.get(c.uuid).from, a.uuid);
   assert.equal(previewImpact(p, c.uuid).paths.get(a.uuid).from, c.uuid);
@@ -219,6 +239,7 @@ export async function checkTrace(
   p = decide(p, p.identities[0].apiId, "approved");
   const restored = restore(p, a.versionId, a.uuid);
   assert.equal(restored.identities[0].review, "pending");
+  assert.equal(advice(restored).downstream.length, 0);
   assert(current(fresh, restored).stale && current(ac, restored).stale);
   assert.deepEqual(await read(serialize(restored)), restored);
   const forged = structuredClone(restored);

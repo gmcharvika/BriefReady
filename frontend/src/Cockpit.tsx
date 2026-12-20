@@ -12,10 +12,12 @@ const mismatch = ({ r }: QualityRow) =>
   !!r.gemini_suggested_category &&
   r.gemini_suggested_category !== r.ml_prediction.predicted_label;
 export function Quality({
+  initialId,
   project,
   update,
   start,
 }: {
+  initialId: string;
   project: Project;
   update: (p: Project) => void;
   start: () => void;
@@ -26,7 +28,7 @@ export function Quality({
   );
   const [metric, select] = useState("");
   const [inverse, invert] = useState(false);
-  const [query, search] = useState("");
+  const [query, search] = useState(initialId);
   const [rule, filter] = useState("");
   const [state, status] = useState("all");
   const [message, announce] = useState("");
@@ -107,6 +109,7 @@ export function Quality({
   ];
   const selected = metrics.find((m) => m.label === metric);
   const term = query.trim().toLowerCase();
+  const exact = rows.find((x) => x.displayId.toLowerCase() === term);
   const matches = (f: QualityRow["findings"][number]) =>
     (!rule || rule === f.record.rule) &&
     (state === "all" || f.dismissed === (state === "dismissed"));
@@ -114,12 +117,14 @@ export function Quality({
     (x) =>
       (!selected || selected.match(x) !== inverse) &&
       (!term ||
-        [
-          x.displayId,
-          x.r.text,
-          x.source,
-          ...x.linked.map((q) => q.question),
-        ].some((t) => t.toLowerCase().includes(term))) &&
+        (exact
+          ? x === exact
+          : [
+              x.displayId,
+              x.r.text,
+              x.source,
+              ...x.linked.map((q) => q.question),
+            ].some((t) => t.toLowerCase().includes(term)))) &&
       ((!rule && state === "all") || x.findings.some(matches)),
   );
   function choose(label: string) {

@@ -33,6 +33,7 @@ import { names, type Project, type Draft } from "./projectTypes";
 import { Workspace } from "./Workspace";
 import { Review } from "./Review";
 import { ProjectHistory } from "./History";
+import { incomplete } from "./guidance";
 import { Questions } from "./Questions";
 import { Document } from "./Document";
 import { Quality } from "./Cockpit";
@@ -193,7 +194,9 @@ function App() {
       showFileError(err);
     }
   }
-  function go(i: number) {
+  const [target, focusRequirement] = useState("");
+  function go(i: number, targetId = "") {
+    focusRequirement(targetId);
     closeFiles();
     notify("");
     P(i);
@@ -238,6 +241,10 @@ function App() {
       return;
     }
     const update = "brief_id" in data;
+    if (update && data.answers.some((a) => incomplete(a.answer))) {
+      E("Complete the suggested answer before submitting.");
+      return;
+    }
     if (data.mode === "live" && !live) {
       E("Live AI is unavailable.");
       return;
@@ -527,6 +534,7 @@ function App() {
           )}
           {brief && page === 1 && (
             <Review
+              initialId={target}
               brief={brief}
               model={
                 model ?? {
@@ -564,9 +572,15 @@ function App() {
           )}
           {brief && page === 2 && (
             <Questions
-              displayIds={displayIds}
-              brief={brief}
-              notes={notes}
+              project={project}
+              inspect={(uuid, cockpit) => {
+                const identity = identities.find((i) => i.uuid === uuid);
+                if (identity)
+                  go(
+                    cockpit ? 7 : 1,
+                    cockpit ? identity.displayId : identity.apiId,
+                  );
+              }}
               set={T}
               save={() => send(clarification(brief, answers, []))}
             />
@@ -588,6 +602,7 @@ function App() {
             (model ? <Lab model={model} /> : <p>Model metadata required.</p>)}
           {page === 7 && (
             <Quality
+              initialId={target}
               project={project}
               update={(p) => replace(p, true)}
               start={() => go(0)}

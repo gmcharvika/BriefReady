@@ -1,0 +1,110 @@
+.clarify-tools,
+.question-links,
+.question-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.clarify-tools {
+  padding: 16px 0;
+  border-block: 1px solid var(--line);
+  align-items: end;
+  margin-top: 16px;
+}
+.clarify-tools label {
+  min-width: 0;
+  flex: 0 1 200px;
+}
+.clarify-tools select {
+  margin-top: 5px;
+  display: block;
+  width: 100%;
+}
+.clarify-tools span {
+  margin: auto 0 auto auto;
+  color: #55514b;
+}
+.clarify .question {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(16px, 2vw, 24px);
+  margin: 0 0 18px;
+}
+.clarify .question p,
+.clarify details p {
+  line-height: 1.55;
+  color: #524f4b;
+  margin: 8px 0;
+}
+.clarify .question h3 {
+  font-size: 21px;
+  line-height: 1.35;
+}
+.question-meta b {
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 4px 10px;
+  background: #e7edd9;
+  color: #405224;
+}
+.question-meta [data-priority="High"] {
+  color: #8b391d;
+  background: #fbe5d9;
+}
+.question-meta [data-priority="Medium"] {
+  color: #6e4c1b;
+  background: #f9edcd;
+}
+.clarify .question small {
+  font-size: 14px;
+}
+.clarify .why {
+  font-size: 14px;
+}
+.clarify .question blockquote {
+  border-left: 3px solid #beb6d7;
+  margin: 18px 0;
+}
+.clarify .question-links button {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  min-height: 38px;
+  font-size: 13px;
+}
+.answer-idea {
+  background: #edf0df;
+  border-radius: 10px;
+  padding: 16px;
+  margin: 16px 0;
+}
+.clarify .answer-idea button {
+  margin-top: 2px;
+}
+.clarify textarea {
+  width: 100%;
+  margin-top: 6px;
+}
+.clarify .question button + button {
+  margin-left: 6px;
+}
+.clarify .question-links button + button {
+  margin-left: 0;
+}
+.clarify .panel {
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+}
+@media (max-width: 720px) {
+  .clarify-tools label {
+    flex: 1 1 170px;
+  }
+  .clarify .panel {
+    position: static;
+    max-height: none;
+  }
+  .clarify .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

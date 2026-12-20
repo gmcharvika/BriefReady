@@ -1,3 +1,4 @@
+import { incomplete } from "./guidance";
 import type { PendingCorrection } from "./projectTypes";
 import { useState, useRef } from "react";
 import {
@@ -82,6 +83,7 @@ const suggestion = (r: Requirement) =>
 const differs = (r: Requirement) =>
   !!suggestion(r) && suggestion(r) !== r.ml_prediction.predicted_label;
 export function Review({
+  initialId,
   brief: b,
   model: m,
   approved,
@@ -97,6 +99,7 @@ export function Review({
   note,
   save,
 }: {
+  initialId: string;
   brief: Brief;
   model: Pick<Model, "class_labels" | "class_names">;
   approved: string[];
@@ -115,7 +118,7 @@ export function Review({
   const [query, Q] = useState(""),
     [category, C] = useState(""),
     [filter, F] = useState("All"),
-    [id, select] = useState("");
+    [id, select] = useState(initialId);
   const all = b.requirements,
     comparable = all.filter(suggestion),
     disagreements = comparable.filter(differs).length;
@@ -334,12 +337,19 @@ export function Review({
                         value={notes[q.id] ?? ""}
                         onChange={(e) => note(q.id, e.target.value)}
                       />
+                      {incomplete(notes[q.id]) && (
+                        <p>
+                          Suggested draft. Replace all marked parts before
+                          saving.
+                        </p>
+                      )}
                       <div className="actions">
                         <button onClick={() => note(q.id, null)}>Skip</button>
                         <button
                           className="primary"
                           disabled={
                             !notes[q.id]?.trim() ||
+                            incomplete(notes[q.id]) ||
                             b.confirmed_answers.length >= 100
                           }
                           onClick={() => save(q.id)}

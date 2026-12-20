@@ -181,6 +181,25 @@ your work and does not submit project text. Analysis and clarification still
 require the API. A project saved in live mode requires local live access and
 confirmation to submit further live changes.
 
+### Clarifications
+
+Open **Clarifications** after analysis. Questions appear in priority order.
+Select **How priority works** for the rules. Use the priority and status
+filters to inspect open, answered, deferred or drafted questions. A shared
+question counts once. Open a linked requirement or its quality findings
+without submitting anything.
+
+Write a custom answer or select **Use suggestion** to copy a local template
+into an empty draft. Replace every marked part, including the brackets.
+**Clear draft** removes the pending text. **Decide later** keeps a question
+open. Use **Answer now** to resume. **Revise answer** keeps the saved answer
+in effect until you explicitly submit the revision.
+
+**Submit answers** sends all nonblank drafts through the existing clarification
+workflow. Clear filters if they hide any drafts. Saving a project preserves
+drafts and deferrals without confirming them. Guidance requires no extra
+model calls. See the [priority rules and limitations](reports/stage10b.md).
+
 ### Quality cockpit
 
 Choose **Quality cockpit** to inspect the current brief locally. Select a count

@@ -47,14 +47,18 @@ between predictions, user corrections and human approval.
   possible duplicates and conflicts, excerpts and criteria. Version 6 saves
   reversible dismissals against exact requirement revisions. See the
   [rules, denominators and verification](reports/stage10a.md).
+- **10B** Clarifications ranks existing questions using current gaps, approved
+  links and active quality suggestions. Filter by priority or answer status,
+  inspect related requirements, edit an optional starting point or decide
+  later. Version 6 keeps drafts separate from submitted answers. See the
+  [priority rules and verification](reports/stage10b.md).
 
 Project files support up to 4 MiB. Treat imported decisions as user-supplied.
 The current UI shows requirement decisions. Editing criteria, relationships,
 test cases and proposals remains a domain API capability.
 
-**Recommended next stage** Prioritize clarification questions using explicit
-links to open findings and affected requirements. Keep suggested answers
-separate from confirmed decisions.
+**Recommended next stage** Add reviewable acceptance criteria with measurable
+targets, explicit approval and links to the current requirement revisions.
 The map, interactive impact analysis, Test Case Studio and traceability
 matrix remain later product work.
 

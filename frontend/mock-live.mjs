@@ -56,7 +56,10 @@ export async function checkMockLive(page) {
   for (const seconds of [3, 2]) {
     if (history.length) await click("Revise answer");
     const answer = "Search results must appear within " + seconds + " seconds.";
-    await page.locator(".question textarea").first().fill(answer);
+    await page
+      .getByRole("region", { name: "Q-001" })
+      .locator("textarea")
+      .fill(answer);
     await click("Submit answers");
     const updated = await confirm("/api/clarify");
     history.push({ question_id: "Q-001", answer });

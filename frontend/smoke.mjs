@@ -116,6 +116,20 @@ async function checkBrowser() {
     console.log(
       "PASS: production hosted v2 migration and populated v6 project round trip",
     );
+    await page
+      .locator("nav button")
+      .filter({ hasText: "Clarifications" })
+      .click();
+    const entry = page.getByRole("region", { name: "Q-001" });
+    await entry.getByRole("button", { name: "Use suggestion" }).click();
+    const suggestionDraft = await projectDownload();
+    assert.match(suggestionDraft.notes["Q-001"], /time and unit/);
+    assert.deepEqual(suggestionDraft.history, traced.history);
+    assert.deepEqual(suggestionDraft.brief, traced.brief);
+    await entry.getByRole("button", { name: "Clear draft" }).click();
+    console.log(
+      "PASS: hosted suggestion saved as draft only, unchanged brief and history",
+    );
     await button("Quality cockpit").click();
     await page.getByRole("button", { name: /Test coverage/ }).click();
     assert.equal(await page.locator(".q-item").count(), 1);
@@ -262,7 +276,10 @@ async function checkBrowser() {
   await btn("Quality cockpit").press("Enter");
   await see("No requirements yet");
   await btn("Go to workspace").click();
-  if (!process.argv.includes("--cockpit")) {
+  if (
+    !process.argv.includes("--cockpit") &&
+    !process.argv.includes("--guidance")
+  ) {
     if (!process.argv.includes("--classifier")) {
       const { checkDiscovery } = await import("./discovery.mjs");
       if (!process.argv.includes("--documents"))
@@ -294,6 +311,15 @@ async function checkBrowser() {
   await btn("Campus library").click();
   await btn("Analyze Requirements").click();
   await see("5 extracted");
+  if (process.argv.includes("--guidance")) {
+    await btn("Clarifications").first().click();
+    const { checkGuidance } = await import("./guidance.mjs");
+    const start = attempted;
+    await checkGuidance(p, capture);
+    assert.equal(attempted, start);
+    assert.deepEqual(errors, []);
+    return;
+  }
   const startPosts = attempted;
   const { checkCockpit } = await import("./cockpit.mjs");
   await checkCockpit(p, capture);
@@ -346,15 +372,28 @@ async function checkBrowser() {
   assert.equal(await p.locator(".q-item").count(), 2);
   await btn("Requirements").first().click();
   await btn("Clarifications").first().click();
-  await p.locator(".question textarea").first().fill("Under two seconds");
-  await btn("Skip for now").last().click();
+  const { checkGuidance } = await import("./guidance.mjs");
+  const earlier = attempted;
+  await checkGuidance(p, capture, "REQ-008");
+  assert.equal(attempted, earlier);
   await btn("Submit answers").click();
   await see("1 answer saved");
+  await see("1 open");
   await capture("clarifications");
   await btn("Revise answer").click();
   await p.locator(".question textarea").first().fill("Under one second");
   await btn("Submit answers").click();
   await see("Saved answer · Under one second");
+  const answerStatus = p.getByRole("combobox", { name: "Answer status" });
+  await answerStatus.selectOption("answered");
+  assert.equal(await p.locator(".question").count(), 1);
+  await p.getByText("Answer history", { exact: true }).click();
+  await see("Answer 1 · Under two seconds");
+  await see("Answer 2 · Under one second");
+  await answerStatus.selectOption("later");
+  assert.equal(await p.locator(".question").count(), 1);
+  await btn("Answer now").waitFor();
+  await answerStatus.selectOption("");
   await btn("Final brief").first().click();
   await p.locator("article").waitFor();
   await see("Confirmed criterion · Q-001 · Under one second");

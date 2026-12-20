@@ -1,132 +1,306 @@
-import type { Brief } from "./api";
+import { useMemo, useState } from "react";
+import type { Project } from "./projectTypes";
+import { guidance, priorities, incomplete } from "./guidance";
+import "./questions.css";
 
 export function Questions({
-  displayIds,
-  brief: b,
-  notes,
+  project,
+  inspect,
   set,
   save,
 }: {
-  displayIds: Map<string, string>;
-  brief: Brief;
-  notes: Record<string, string | null>;
+  project: Project;
+  inspect: (uuid: string, cockpit: boolean) => void;
   set: (v: Record<string, string | null>) => void;
   save: () => void;
 }) {
-  const count = Object.values(notes).filter((v) => v?.trim()).length;
+  const { notes } = project;
+  const b = project.brief!;
+  const [priority, prioritize] = useState("");
+  const [status, filter] = useState("");
+  // Typing edits notes only. Rebuild when confirmed content or evidence changes.
+  const items = useMemo(
+    () => guidance(project),
+    [
+      project.projectId,
+      project.brief,
+      project.history,
+      project.headRevisionId,
+      project.resolvedGaps,
+      project.dismissals,
+    ],
+  );
+  const open = items.filter(({ q }) => q.status === "open").length;
+  const visible = items.filter(
+    ({ q, priority: level }) =>
+      (!priority || priority === level) &&
+      (!status ||
+        status === q.status ||
+        (status === "later" && notes[q.id] === null && q.status === "open") ||
+        (status === "draft" && !!notes[q.id]?.trim())),
+  );
+  const drafts = Object.keys(notes).filter((id) => notes[id]?.trim());
+  const count = drafts.length;
+  const hidden = drafts.some((id) => !visible.some(({ q }) => q.id === id));
+  const unfinished = drafts.some((id) => incomplete(notes[id]));
+  const reset = () => {
+    prioritize("");
+    filter("");
+  };
+  const draft = (id: string, value: string | null) =>
+    set({ ...notes, [id]: value });
+
   return (
     <>
-      <h1>Clarifications</h1>
-      <div className="actions">
-        <p>
-          {b.unresolved_questions_count} open ·{" "}
-          {b.summary.answered_questions_count} answered
-        </p>
-      </div>
-      <div className="columns">
-        <div>
-          {!b.clarification_questions.length && (
-            <p>No questions returned for this analysis.</p>
-          )}
-          {b.clarification_questions.map((q) => (
-            <section className="question" key={q.id}>
-              <small>
-                {q.id} / {q.status} ·{" "}
-                {q.related_requirement_ids
-                  .map((id) => displayIds.get(id) ?? id)
-                  .join(", ")}
-              </small>
-              <h3>{q.question}</h3>
-              {q.user_answer ? (
-                <>
-                  <p>
-                    <b>Saved answer</b> · {q.user_answer}
-                  </p>
-                  <details>
-                    <summary>Answer history</summary>
-                    {b.confirmed_answers
-                      .filter((a) => a.question_id === q.id)
-                      .map((a, i) => (
-                        <p key={i}>
-                          Answer {i + 1} · {a.answer}
-                        </p>
-                      ))}
-                  </details>
-                </>
-              ) : (
-                <>
-                  <p>{q.reason}</p>
-                  {b.requirements
-                    .filter((r) => q.related_requirement_ids.includes(r.id))
-                    .map((r) => (
-                      <blockquote key={r.id}>{r.text}</blockquote>
-                    ))}
-                </>
-              )}
-              {q.user_answer && notes[q.id] == null ? (
-                <button onClick={() => set({ ...notes, [q.id]: "" })}>
-                  Revise answer
-                </button>
-              ) : notes[q.id] === null ? (
-                <button onClick={() => set({ ...notes, [q.id]: "" })}>
-                  Answer now
-                </button>
-              ) : (
-                <>
-                  <label>
-                    {q.user_answer ? "Revise answer" : "Your answer"}
-                    <textarea
-                      maxLength={2000}
-                      rows={3}
-                      placeholder={
-                        q.user_answer || "Add measurable criteria or context…"
-                      }
-                      value={notes[q.id] ?? ""}
-                      onChange={(e) =>
-                        set({ ...notes, [q.id]: e.target.value })
-                      }
-                    />
-                  </label>
-                  <button
-                    onClick={() => {
-                      const updated = { ...notes };
-                      delete updated[q.id];
-                      set({ ...updated, [q.id]: null });
-                    }}
-                  >
-                    {q.user_answer ? "Keep previous answer" : "Skip for now"}
-                  </button>
-                </>
-              )}
-            </section>
-          ))}
-        </div>
-        <aside className="panel">
-          <h3>Update the brief</h3>
+      <div className="clarify">
+        <h1>Clarifications</h1>
+        <div className="actions">
           <p>
-            Skipped questions stay open. Only submitted answers appear in the
-            brief.
+            {open} open · {items.length - open} answered
           </p>
-          <button
-            className="primary"
-            disabled={
-              !count || count > 50 || count + b.confirmed_answers.length > 100
-            }
-            onClick={save}
-          >
-            Submit answers ({count})
-          </button>
-          {count > 50 && <p>Submit up to 50 answers per round.</p>}
-          {count + b.confirmed_answers.length > 100 && (
-            <p>History is limited to 100 answers.</p>
-          )}
-          {b.gaps.length > 0 && <h3>Open gaps</h3>}
-          {b.gaps.map((g) => (
-            <p key={g.id}>
-              <b>{g.id}</b> · {g.description}
+        </div>
+        {!!items.length && (
+          <>
+            <div className="clarify-tools">
+              <label>
+                Priority
+                <select
+                  value={priority}
+                  onChange={(e) => prioritize(e.target.value)}
+                >
+                  <option value="">All priorities</option>
+                  {priorities.map((p) => (
+                    <option key={p}>{p}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Answer status
+                <select value={status} onChange={(e) => filter(e.target.value)}>
+                  <option value="">All questions</option>
+                  <option value="open">Open</option>
+                  <option value="answered">Answered</option>
+                  <option value="draft">With drafts</option>
+                  <option value="later">Decide later</option>
+                </select>
+              </label>
+              <button onClick={reset}>Clear filters</button>
+              <span role="status">
+                Showing {visible.length} of {items.length}
+              </span>
+            </div>
+            <details>
+              <summary>How priority works</summary>
+              <p>
+                High means a severe gap, a possible conflict or at least two
+                more requirements reached through approved links. Medium means a
+                medium gap, a shared decision, one further link or an active
+                quality suggestion beyond missing criteria. Otherwise priority
+                is low.
+              </p>
+              <p>
+                These are local review hints based on the current brief,
+                including for answered questions. Drafts and deferred questions
+                do not change confirmed decisions.
+              </p>
+            </details>
+          </>
+        )}
+        <div className="columns">
+          <div>
+            {!b.clarification_questions.length && (
+              <p>No questions returned for this analysis.</p>
+            )}
+            {!!items.length && !visible.length && (
+              <p>No questions match these filters.</p>
+            )}
+            {visible.map(
+              ({
+                q,
+                priority: level,
+                why,
+                impact,
+                related,
+                downstream,
+                suggestion,
+              }) => (
+                <section className="question" key={q.id} aria-label={q.id}>
+                  <div className="question-meta">
+                    <b data-priority={level}>{level}</b>
+                    <small>
+                      {q.id} / {q.status}
+                      {notes[q.id] === null && !q.user_answer
+                        ? " / Decide later"
+                        : notes[q.id]?.trim()
+                          ? " / Draft"
+                          : ""}
+                    </small>
+                  </div>
+                  <h3>{q.question}</h3>
+                  <p>{q.reason || impact}</p>
+                  <p className="why">
+                    <strong>Why {level.toLowerCase()}?</strong> {why}
+                  </p>
+                  {related.map((x) => (
+                    <blockquote key={x.subject.uuid}>
+                      {x.r.text}
+                      {x.displayId !== x.r.id && (
+                        <p>Source ID {x.r.id} in this analysis</p>
+                      )}
+                      <div className="question-links">
+                        <button onClick={() => inspect(x.subject.uuid, false)}>
+                          View {x.displayId}
+                        </button>
+                        <button onClick={() => inspect(x.subject.uuid, true)}>
+                          Quality for {x.displayId} (
+                          {x.findings.filter((f) => !f.dismissed).length}{" "}
+                          active)
+                        </button>
+                      </div>
+                    </blockquote>
+                  ))}
+                  {!!downstream.length && (
+                    <details>
+                      <summary>
+                        Other affected requirements ({downstream.length})
+                      </summary>
+                      {downstream.map((x) => (
+                        <div className="question-links" key={x.subject.uuid}>
+                          <button
+                            onClick={() => inspect(x.subject.uuid, false)}
+                          >
+                            View {x.displayId}
+                          </button>
+                          <button onClick={() => inspect(x.subject.uuid, true)}>
+                            Quality for {x.displayId}
+                          </button>
+                        </div>
+                      ))}
+                    </details>
+                  )}
+                  {q.user_answer ? (
+                    <>
+                      <p>
+                        <b>Saved answer</b> · {q.user_answer}
+                      </p>
+                      <details>
+                        <summary>Answer history</summary>
+                        {b.confirmed_answers
+                          .filter((a) => a.question_id === q.id)
+                          .map((a, i) => (
+                            <p key={i}>
+                              Answer {i + 1} · {a.answer}
+                            </p>
+                          ))}
+                      </details>
+                    </>
+                  ) : null}
+                  {q.user_answer && notes[q.id] == null ? (
+                    <button onClick={() => set({ ...notes, [q.id]: "" })}>
+                      Revise answer
+                    </button>
+                  ) : notes[q.id] === null ? (
+                    <button onClick={() => set({ ...notes, [q.id]: "" })}>
+                      Answer now
+                    </button>
+                  ) : (
+                    <>
+                      <div className="answer-idea">
+                        <strong>Suggested starting point</strong>
+                        <p>{suggestion}</p>
+                        <button
+                          disabled={!!notes[q.id]?.trim()}
+                          onClick={() => draft(q.id, suggestion)}
+                        >
+                          Use suggestion
+                        </button>
+                      </div>
+                      <label>
+                        {q.user_answer ? "Revise answer" : "Your answer"}
+                        <textarea
+                          aria-label={
+                            (q.user_answer
+                              ? "Revise answer "
+                              : "Your answer ") + q.id
+                          }
+                          maxLength={2000}
+                          rows={3}
+                          placeholder={
+                            q.user_answer ||
+                            "Add measurable criteria or context…"
+                          }
+                          value={notes[q.id] ?? ""}
+                          onChange={(e) =>
+                            set({ ...notes, [q.id]: e.target.value })
+                          }
+                        />
+                      </label>
+                      {incomplete(notes[q.id]) && (
+                        <p role="status">
+                          Replace every marked part, including the brackets, or
+                          write your own answer.
+                        </p>
+                      )}
+                      {notes[q.id] && (
+                        <button onClick={() => draft(q.id, "")}>
+                          Clear draft
+                        </button>
+                      )}
+                      <button
+                        disabled={!!notes[q.id]?.trim()}
+                        onClick={() => draft(q.id, null)}
+                      >
+                        {q.user_answer
+                          ? "Keep previous answer"
+                          : "Decide later"}
+                      </button>
+                    </>
+                  )}
+                </section>
+              ),
+            )}
+          </div>
+          <aside className="panel">
+            <h3>Update the brief</h3>
+            <p>
+              Type your own answer or edit a suggestion. Clear a draft before
+              choosing Decide later. Deferred questions stay open. Only
+              submitted answers enter the brief.
             </p>
-          ))}
-        </aside>
+            <button
+              className="primary"
+              disabled={
+                !count ||
+                hidden ||
+                unfinished ||
+                count > 50 ||
+                count + b.confirmed_answers.length > 100
+              }
+              onClick={save}
+            >
+              Submit answers ({count})
+            </button>
+            {hidden && (
+              <p>
+                Some drafts are hidden. Clear filters to review them before
+                submitting.
+              </p>
+            )}
+            {unfinished && (
+              <p>Complete or clear suggested drafts before submitting.</p>
+            )}
+            {count > 50 && <p>Submit up to 50 answers per round.</p>}
+            {count + b.confirmed_answers.length > 100 && (
+              <p>History is limited to 100 answers.</p>
+            )}
+            {b.gaps.length > 0 && <h3>Open gaps</h3>}
+            {b.gaps.map((g) => (
+              <p key={g.id}>
+                <b>{g.id}</b> · {g.description}
+              </p>
+            ))}
+          </aside>
+        </div>
       </div>
     </>
   );

@@ -103,6 +103,8 @@ assert.throws(
 const frozen = serialize(changed);
 const firstId = project.identities[0].uuid;
 const restored = restore(changed, project.headRevisionId, firstId);
+const { checkAdvice } = await import("./guidance.test.mjs");
+await checkAdvice(project, changed, read);
 const { checkQuality } = await import("./quality.test.mjs");
 await checkQuality({ project, changed, pending, restored, read });
 assert.equal(serialize(changed), frozen);
