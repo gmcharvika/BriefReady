@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, History as Clock, RotateCcw } from "lucide-react";
-import { criterionEvents } from "./criteria";
+import { traceEvents } from "./trace";
+import { types } from "./graph";
 import { restore } from "./project";
 import { timeline, type Entry } from "./revisions";
 import type { Project, ProjectEvent, RequirementVersion } from "./projectTypes";
@@ -216,7 +217,7 @@ function Comparison({
 
 function selectable(project: Project) {
   const history = project.history;
-  const criteria = criterionEvents(project);
+  const changesByEvent = traceEvents(project);
   const { heads, entries } = timeline(history);
   const numbers = new Map<string, number>();
   const counts = new Map<string, number>();
@@ -246,14 +247,23 @@ function selectable(project: Project) {
         key: event.id + entry.after.version.uuid,
         tags: changes(entry),
       }));
-      if (criteria.has(event.id))
-        list.push({ event, key: event.id + "criterion", tags: ["Criterion"] });
+      const record = changesByEvent.get(event.id);
+      if (record)
+        list.push({
+          event,
+          key: event.id + "record",
+          tags: [
+            record.edit.content.kind === "relationship"
+              ? "Relationship"
+              : "Criterion",
+          ],
+        });
       if (event.generalQuestions.length)
         list.push({ event, key: event.id, tags: ["Clarification"] });
       return list;
     })
     .reverse();
-  return { rows, heads, numbers, criteria };
+  return { rows, heads, numbers, changesByEvent };
 }
 
 export function ProjectHistory({
@@ -263,7 +273,7 @@ export function ProjectHistory({
   project: Project;
   apply: (before: Project, after: Project) => void;
 }) {
-  const { rows, heads, numbers, criteria } = useMemo(
+  const { rows, heads, numbers, changesByEvent } = useMemo(
     () => selectable(project),
     [project.history],
   );
@@ -279,13 +289,13 @@ export function ProjectHistory({
       (!requirement ||
         r.entry?.after.version.uuid === requirement ||
         (!r.entry &&
-          criteria
+          changesByEvent
             .get(r.event.id)
             ?.edit.requirements.some((a) => a.uuid === requirement))) &&
       (!kind || r.tags.includes(kind)),
   );
   const row = visible.find((r) => r.key === selected) ?? visible[0];
-  const criterion = row && criteria.get(row.event.id);
+  const criterion = row && changesByEvent.get(row.event.id);
   const entry = row?.entry;
   const version = entry?.after.version;
   const current = version && heads.get(version.uuid);
@@ -397,9 +407,10 @@ export function ProjectHistory({
                             {labels[item.event.source]}
                           </strong>
                           <span>
-                            {item.tags.includes("Criterion")
-                              ? "Criterion " +
-                                criteria.get(item.event.id)?.label
+                            {!item.entry && changesByEvent.has(item.event.id)
+                              ? item.tags[0] +
+                                " " +
+                                changesByEvent.get(item.event.id)?.label
                               : item.tags.join(" · ")}
                             {item.event.source === "review" && item.entry
                               ? " · " + states[item.entry.after.review]
@@ -430,6 +441,33 @@ export function ProjectHistory({
                 </div>
                 <h2>{version && version.displayId + " · "}What changed?</h2>
                 <p role="status">{row.event.reason}</p>
+                {criterion &&
+                  criterion.edit.content.kind === "relationship" && (
+                    <div>
+                      <h3>Relationship {criterion.label}</h3>
+                      <p>
+                        {criterion.edit.requirements
+                          .map(
+                            (r) =>
+                              heads.get(r.uuid)?.version.displayId +
+                              " (revision " +
+                              numbers.get(r.versionId + r.uuid) +
+                              ")",
+                          )
+                          .join(
+                            " " +
+                              types[
+                                criterion.edit.content.relation
+                              ].label.toLowerCase() +
+                              " ",
+                          )}
+                      </p>
+                      <p>{criterion.edit.content.rationale}</p>
+                      <small>
+                        {criterion.edit.origin} / {criterion.edit.uuid}
+                      </small>
+                    </div>
+                  )}
                 {criterion && criterion.edit.content.kind === "criterion" && (
                   <div>
                     <h3>Criterion {criterion.label}</h3>

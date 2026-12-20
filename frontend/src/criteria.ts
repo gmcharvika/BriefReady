@@ -134,20 +134,3 @@ export function approvedCriteria(p: Project) {
       }),
     }));
 }
-
-export function criterionEvents(p: Project) {
-  const latest = new Map<string, EntityEdit>();
-  const events = new Map<string, { edit: EntityEdit; label: string }>();
-  for (const event of p.history) {
-    const ch = event.change;
-    if (!ch) continue;
-    if ("content" in ch) latest.set(ch.uuid, ch);
-    const edit = latest.get(ch.uuid);
-    if (edit?.content.kind === "criterion")
-      events.set(event.id, {
-        edit,
-        label: "state" in ch ? ch.state : edit.previous ? "edited" : "created",
-      });
-  }
-  return events;
-}

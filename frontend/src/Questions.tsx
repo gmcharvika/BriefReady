@@ -4,11 +4,13 @@ import { guidance, priorities, incomplete } from "./guidance";
 import "./questions.css";
 
 export function Questions({
+  initialTarget,
   project,
   inspect,
   set,
   save,
 }: {
+  initialTarget: string;
   project: Project;
   inspect: (uuid: string, cockpit: boolean) => void;
   set: (v: Record<string, string | null>) => void;
@@ -17,7 +19,10 @@ export function Questions({
   const { notes } = project;
   const b = project.brief!;
   const [priority, prioritize] = useState("");
-  const [status, filter] = useState("");
+  const [status, filter] = useState(initialTarget === "open" ? "open" : "");
+  const [target, focus] = useState(
+    initialTarget === "open" ? "" : initialTarget,
+  );
   // Typing edits notes only. Rebuild when confirmed content or evidence changes.
   const items = useMemo(
     () => guidance(project),
@@ -32,7 +37,8 @@ export function Questions({
   );
   const open = items.filter(({ q }) => q.status === "open").length;
   const visible = items.filter(
-    ({ q, priority: level }) =>
+    ({ q, priority: level, related }) =>
+      (!target || related.some((x) => x.subject.uuid === target)) &&
       (!priority || priority === level) &&
       (!status ||
         status === q.status ||
@@ -44,6 +50,7 @@ export function Questions({
   const hidden = drafts.some((id) => !visible.some(({ q }) => q.id === id));
   const unfinished = drafts.some((id) => incomplete(notes[id]));
   const reset = () => {
+    focus("");
     prioritize("");
     filter("");
   };
@@ -59,6 +66,13 @@ export function Questions({
             {open} open · {items.length - open} answered
           </p>
         </div>
+        {target && (
+          <p>
+            Linked to{" "}
+            {project.identities.find((i) => i.uuid === target)?.displayId}.{" "}
+            <button onClick={() => focus("")}>Show all requirements</button>
+          </p>
+        )}
         {!!items.length && (
           <>
             <div className="clarify-tools">

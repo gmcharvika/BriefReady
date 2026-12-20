@@ -363,3 +363,23 @@ export function coverage(p: Project, head = p.headRevisionId) {
     };
   });
 }
+
+export function traceEvents(p: Project) {
+  const latest = new Map<string, EntityEdit>();
+  const events = new Map<string, { edit: EntityEdit; label: string }>();
+  for (const event of p.history) {
+    const ch = event.change;
+    if (!ch) continue;
+    if ("content" in ch) latest.set(ch.uuid, ch);
+    const edit = latest.get(ch.uuid);
+    if (
+      edit?.content.kind === "criterion" ||
+      edit?.content.kind === "relationship"
+    )
+      events.set(event.id, {
+        edit,
+        label: "state" in ch ? ch.state : edit.previous ? "edited" : "created",
+      });
+  }
+  return events;
+}

@@ -181,6 +181,33 @@ your work and does not submit project text. Analysis and clarification still
 require the API. A project saved in live mode requires local live access and
 confirmation to submit further live changes.
 
+### Workspace readiness and Requirement map
+
+With an active brief, Workspace shows counts for open questions, requirements
+awaiting human review and requirements without approved test coverage. Select
+a count to inspect those records. The counts describe the submitted brief
+even while you edit the next description.
+
+Open **Requirement map** and choose a card or switch to **List**. Both
+views use the same records. Search by ID, wording or source. Filter by
+category, review state or connection. Select **Inspect selection** to move
+keyboard focus to the details, evidence and relationship controls.
+
+Drag the background or swipe to pan. With keyboard focus on the canvas,
+use arrow keys to pan, Tab to reach cards and Enter to select. Use the
+zoom buttons, **Fit** to see the whole map and **Reset** for the original
+scale and position. Colors accompany text labels and the list spells out
+each direction. On dense maps with more than 150 visible links, the canvas
+draws the selected requirement's links. List retains all matching links.
+
+**Add relationship** saves a pending link between current revisions.
+Dependencies and refinements point from the dependent or more specific
+requirement to its target. Conflicts are symmetric. Dashed links await
+confirmation. Solid links are confirmed. Only confirmed current links drive
+dependency traversal. Check stale links against both current revisions,
+save and confirm again. Save the project to retain decisions. See
+[Stage 11 verification](reports/stage11.md) for limitations.
+
 ### Clarifications
 
 Open **Clarifications** after analysis. Questions appear in priority order.
@@ -277,7 +304,7 @@ if necessary. History is a local record with no signature.
 
 The [domain API](STAGE8_DESIGN.md#stages-8d-and-8e) preserves linked
 acceptance criteria, test cases and results, relationships and proposals.
-The acceptance criteria editor uses the same operations. An approved criterion change or a change to an upstream
+The criteria and relationship editors use these same operations. An approved criterion change or a change to an upstream
 requirement can reopen human review. A restoration creates a fresh revision
 and cannot reinstate an older approval. Clarification requests keep the existing
 API contract. Use **Save project** to retain all records and review history.
@@ -296,6 +323,7 @@ Run inside `frontend` with ports 18752 and 18751 free. The Windows smoke test us
 node project.test.mjs
 npm.cmd run lint
 npm.cmd run build
+npm.cmd test -- --map
 npm.cmd test -- --criteria
 npm.cmd test
 npm.cmd test -- --mock-live

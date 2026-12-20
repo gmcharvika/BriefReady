@@ -130,6 +130,16 @@ async function checkBrowser() {
     console.log(
       "PASS: hosted suggestion saved as draft only, unchanged brief and history",
     );
+    await button("Requirement map").click();
+    assert.equal(await page.locator(".map-node").count(), 5);
+    assert.equal(
+      await page.locator("path[data-relation=depends-on]").count(),
+      1,
+    );
+    await page
+      .locator(".map-link")
+      .getByText("Confirmed", { exact: true })
+      .waitFor();
     await button("Acceptance criteria").click();
     await page
       .getByRole("combobox", { name: "Requirement", exact: true })
@@ -289,6 +299,13 @@ async function checkBrowser() {
     });
   };
   assert.equal(await p.evaluate(() => window.devicePixelRatio), 1);
+  if (process.argv.includes("--map")) {
+    const { checkMap } = await import("./map.mjs");
+    await checkMap(p, capture);
+    assert.equal(attempted, 2);
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes("--criteria")) {
     const { checkStudio } = await import("./studio.mjs");
     await checkStudio(p, capture);
@@ -471,6 +488,7 @@ async function checkBrowser() {
       "Classifier",
       "Quality cockpit",
       "Acceptance criteria",
+      "Requirement map",
     ]) {
       await btn("Toggle navigation").click();
       await p.locator("nav .links").getByRole("button", { name: page }).click();

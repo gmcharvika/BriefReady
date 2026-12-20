@@ -30,9 +30,15 @@ export function Quality({
     [project],
   );
   const studio = useMemo(() => studioData(project), [project]);
-  const [metric, select] = useState("");
-  const [inverse, invert] = useState(false);
-  const [query, search] = useState(initialId);
+  const [metric, select] = useState(
+    initialId === "#pending"
+      ? "Human reviewed"
+      : initialId === "#coverage"
+        ? "Test coverage"
+        : "",
+  );
+  const [inverse, invert] = useState(initialId.startsWith("#"));
+  const [query, search] = useState(initialId.startsWith("#") ? "" : initialId);
   const [rule, filter] = useState("");
   const [state, status] = useState("all");
   const [message, announce] = useState("");
@@ -202,12 +208,24 @@ export function Quality({
       </div>
       <div id="q-list">
         <div className="q-title">
-          <h2>{metric || "All requirements"}</h2>
+          <h2>
+            {inverse
+              ? metric === "Human reviewed"
+                ? "Awaiting human review"
+                : metric === "Test coverage"
+                  ? "Without test coverage"
+                  : "Outside this count"
+              : metric || "All requirements"}
+          </h2>
           <button onClick={() => choose("")}>Reset filters</button>
         </div>
         <p>
-          {selected?.hint ??
-            "Choose a count to inspect it. Counts use current requirements unless labelled questions or model differences. Each requirement counts once per measure."}
+          {inverse && metric === "Human reviewed"
+            ? "These requirements still need human review on their current revision."
+            : inverse && metric === "Test coverage"
+              ? "These requirements lack approved criteria or approved test links for one or more current criteria."
+              : (selected?.hint ??
+                "Choose a count to inspect it. Counts use current requirements unless labelled questions or model differences. Each requirement counts once per measure.")}
         </p>
         {selected?.positive && (
           <button

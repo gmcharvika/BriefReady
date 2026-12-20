@@ -15,6 +15,7 @@ import {
   Tags,
   ScanSearch,
   ClipboardCheck,
+  Network,
 } from "lucide-react";
 import {
   api,
@@ -37,6 +38,8 @@ import { ProjectHistory } from "./History";
 import { incomplete } from "./guidance";
 import { Questions } from "./Questions";
 import { Document } from "./Document";
+import { RequirementMap } from "./RequirementMap";
+import { Readiness } from "./Readiness";
 import { Studio } from "./Studio";
 import { Quality } from "./Cockpit";
 import { Classifier } from "./Classifier";
@@ -58,6 +61,7 @@ const pages = [
   "Classifier",
   "Quality cockpit",
   "Acceptance criteria",
+  "Requirement map",
 ];
 const icons = [
   House,
@@ -69,6 +73,7 @@ const icons = [
   Tags,
   ScanSearch,
   ClipboardCheck,
+  Network,
 ];
 function App() {
   const [locked, lock] = useState(false);
@@ -497,6 +502,7 @@ function App() {
           {answers.length > 0 && page > 0 && page < 4 && (
             <p>Pending answers excluded until submitted.</p>
           )}
+          {page === 0 && brief && <Readiness project={project} go={go} />}
           {page === 0 && (
             <Workspace
               key={workspaceId}
@@ -576,6 +582,7 @@ function App() {
           )}
           {brief && page === 2 && (
             <Questions
+              initialTarget={target}
               project={project}
               inspect={(uuid, cockpit) => {
                 const identity = identities.find((i) => i.uuid === uuid);
@@ -605,6 +612,13 @@ function App() {
           )}
           {page === 4 &&
             (model ? <Lab model={model} /> : <p>Model metadata required.</p>)}
+          {page === 9 && (
+            <RequirementMap
+              project={project}
+              go={go}
+              update={(p) => replace(p, true)}
+            />
+          )}
           {page === 8 && (
             <Studio
               project={project}

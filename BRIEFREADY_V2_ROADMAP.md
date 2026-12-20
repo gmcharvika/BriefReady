@@ -57,15 +57,19 @@ between predictions, user corrections and human approval.
   records confirmed answer IDs within pinned requirement revisions. Only
   current approved criteria enter final exports. See the [verification
   record](reports/stage10c.md).
+- **11** Workspace links to outstanding questions, human reviews and test
+  coverage. Requirement map and List share the same recorded relationships.
+  Create, review, confirm, reject, edit and recheck versioned links. See
+  the [interaction guide and verification](reports/stage11.md).
 
 Project files support up to 4 MiB. Treat imported decisions as user-supplied.
-The UI supports requirement and criterion decisions. Editing relationships,
+The UI supports requirement, criterion and relationship decisions. Editing
 test cases and proposals remains a domain API capability.
 
-**Recommended next stage** Build a readiness overview linking outstanding questions,
-missing evidence and reviews to the relevant project views.
-The map, interactive impact analysis, Test Case Studio and traceability
-matrix remain later product work.
+**Recommended next stage** Preview proposed changes in a What-If Impact
+Analyzer using approved paths, revision pins and affected reviews. Keep
+proposals separate from confirmed changes. Test Case Studio and the
+traceability matrix remain later product work.
 
 ## Product plan
 
