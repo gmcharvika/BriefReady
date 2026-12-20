@@ -178,6 +178,11 @@ export type ProjectEvent = {
   answers: Array<ConfirmedAnswer>;
   generalQuestions: Array<ClarificationQuestion>;
 };
+export type QualityDismissal = {
+  rule: "vague" | "target" | "compound" | "actor" | "action" | "duplicate" | "conflict" | "source" | "criteria";
+  subject: Pin;
+  peer: Pin | null;
+};
 export type Relationship = {
   kind: "relationship";
   relation: "depends-on" | "refines" | "conflicts-with";
@@ -223,7 +228,8 @@ export type VerifiedRequirement = {
 };
 export type Project = {
   format: "BriefReady Project";
-  schemaVersion: 5;
+  schemaVersion: 6;
+  dismissals: Array<QualityDismissal>;
   document: DocumentDraft | null;
   discovery: Discovery | null;
   projectId: string;

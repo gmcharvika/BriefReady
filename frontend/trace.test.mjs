@@ -22,6 +22,7 @@ export async function checkTrace(
     schemaVersion: 2,
     history: changed.history.map(({ change, intake, ...event }) => event),
   };
+  delete legacy.dismissals;
   delete legacy.document;
   delete legacy.discovery;
   const migrated = await read(JSON.stringify(legacy));

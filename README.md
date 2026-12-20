@@ -168,7 +168,7 @@ export for sharing after checking its contents.
 
 Expand **Project files** in the sidebar (on narrow screens open navigation first).
 Use **New project**, **Save project** and **Open project**. Save downloads a
-version 5 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
+version 6 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
 before closing. Files are plain text, so store them privately and keep secrets
 out of all free-text fields. No autosave, browser storage or hosted database
 is used. Imported decisions are user-supplied and do not authenticate an author.
@@ -180,6 +180,23 @@ retains UUIDs and API IDs even when reordered. Open validates before replacing
 your work and does not submit project text. Analysis and clarification still
 require the API. A project saved in live mode requires local live access and
 confirmation to submit further live changes.
+
+### Quality cockpit
+
+Choose **Quality cockpit** to inspect the current brief locally. Select a count
+to see its definition and affected requirements. Filter by rule, suggestion
+status, text or display ID. For coverage, reviews and source matches, use
+**Show requirements outside this count** to find missing evidence.
+
+Each suggestion gives the original requirement text, reason and a review
+step. **Dismiss** applies to the current requirement revision and, for a
+pair, its counterpart. Use **Dismissed** and **Restore** to undo it. Save
+the project to keep dismissals. A later revision can trigger the same rule
+again. Dismissing changes neither the requirement nor approval or coverage.
+
+The English wording checks are approximate. The cockpit uses counts and
+shows when a comparison is unavailable. See the [rules and counting
+method](reports/stage10a.md) for limitations.
 
 ### Project history
 
@@ -210,7 +227,8 @@ method and submitted description on new analysis events in Project history.
 Version 5 adds the document draft and original extraction for document
 analyses. Versions 1 through 4 open without a document draft. Earlier methods
 remain unknown where unrecorded. Keep your original file when saving a new
-version 5 copy. Earlier clients cannot open version 5 files.
+version 6 copy. Versions 1 through 5 open with no dismissed quality suggestions.
+Earlier clients cannot open version 6 files.
 Opening, migration and committing new history enforce the same 4 MiB
 limit. If a migration or change would exceed it, BriefReady rejects the operation
 without deleting older entries. Keep the original file and use a separate project

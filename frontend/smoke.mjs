@@ -95,6 +95,7 @@ async function checkBrowser() {
       schemaVersion: 2,
       history: sample.history.map(({ change, intake, ...event }) => event),
     };
+    delete v2.dismissals;
     delete v2.document;
     delete v2.discovery;
     const expected = {
@@ -113,7 +114,15 @@ async function checkBrowser() {
       assert.deepEqual(await projectDownload(), file === v2 ? expected : file);
     }
     console.log(
-      "PASS: production hosted v2 migration and populated v5 project round trip",
+      "PASS: production hosted v2 migration and populated v6 project round trip",
+    );
+    await button("Quality cockpit").click();
+    await page.getByRole("button", { name: /Test coverage/ }).click();
+    assert.equal(await page.locator(".q-item").count(), 1);
+    assert.match(await page.locator(".q-item").innerText(), /REQ-002/);
+    await button("Workspace").click();
+    console.log(
+      "PASS: hosted cockpit follows approved criterion and test pins",
     );
     await button("Guided discovery").click();
     await button("Learning space").click();
@@ -220,6 +229,14 @@ async function checkBrowser() {
       .filter({ hasText: "2 seconds" })
       .waitFor();
     const { checkHistory } = await import("./history.mjs");
+    await btn("Quality cockpit").click();
+    await btn("Model differences").click();
+    assert.equal(
+      await p.locator(".q-item").count(),
+      snapshot.brief.requirements.filter(
+        (r) => r.gemini_suggested_category !== r.ml_prediction.predicted_label,
+      ).length,
+    );
     await checkHistory(p, snapshot, original);
     assert.equal(attempted, 4);
     assert.equal(posts, 4);
@@ -242,21 +259,26 @@ async function checkBrowser() {
     });
   };
   assert.equal(await p.evaluate(() => window.devicePixelRatio), 1);
-  if (!process.argv.includes("--classifier")) {
-    const { checkDiscovery } = await import("./discovery.mjs");
-    if (!process.argv.includes("--documents"))
-      await checkDiscovery(p, () => attempted, capture);
+  await btn("Quality cockpit").press("Enter");
+  await see("No requirements yet");
+  await btn("Go to workspace").click();
+  if (!process.argv.includes("--cockpit")) {
+    if (!process.argv.includes("--classifier")) {
+      const { checkDiscovery } = await import("./discovery.mjs");
+      if (!process.argv.includes("--documents"))
+        await checkDiscovery(p, () => attempted, capture);
+      assert.deepEqual(errors, []);
+      if (process.argv.includes("--discovery")) return;
+      const { checkDocuments } = await import("./documents.mjs");
+      await checkDocuments(p, () => attempted, capture);
+      assert.deepEqual(errors, []);
+      if (process.argv.includes("--documents")) return;
+    }
+    const { checkClassifier } = await import("./classifier.mjs");
+    await checkClassifier(p, capture);
     assert.deepEqual(errors, []);
-    if (process.argv.includes("--discovery")) return;
-    const { checkDocuments } = await import("./documents.mjs");
-    await checkDocuments(p, () => attempted, capture);
-    assert.deepEqual(errors, []);
-    if (process.argv.includes("--documents")) return;
+    if (process.argv.includes("--classifier")) return;
   }
-  const { checkClassifier } = await import("./classifier.mjs");
-  await checkClassifier(p, capture);
-  assert.deepEqual(errors, []);
-  if (process.argv.includes("--classifier")) return;
   await capture("workspace");
   await btn("Project history").click();
   await see("No changes yet");
@@ -272,6 +294,12 @@ async function checkBrowser() {
   await btn("Campus library").click();
   await btn("Analyze Requirements").click();
   await see("5 extracted");
+  const startPosts = attempted;
+  const { checkCockpit } = await import("./cockpit.mjs");
+  await checkCockpit(p, capture);
+  assert.equal(attempted, startPosts);
+  assert.deepEqual(errors, []);
+  if (process.argv.includes("--cockpit")) return;
   await p.locator(".rows button").nth(2).click();
   await capture("requirements");
   assert.equal(
@@ -310,6 +338,13 @@ async function checkBrowser() {
   await p.locator(".rows button").first().click();
   await btn("Approve requirement").click();
   await see("2 reviewed");
+  await btn("Quality cockpit").click();
+  await p
+    .locator(".q-grid")
+    .getByRole("button", { name: /Approved/ })
+    .click();
+  assert.equal(await p.locator(".q-item").count(), 2);
+  await btn("Requirements").first().click();
   await btn("Clarifications").first().click();
   await p.locator(".question textarea").first().fill("Under two seconds");
   await btn("Skip for now").last().click();
@@ -372,6 +407,7 @@ async function checkBrowser() {
       "Model lab",
       "Project history",
       "Classifier",
+      "Quality cockpit",
     ]) {
       await btn("Toggle navigation").click();
       await p.locator("nav .links").getByRole("button", { name: page }).click();

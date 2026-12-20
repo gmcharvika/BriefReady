@@ -182,9 +182,16 @@ class ProjectEvent(BaseModel):
     generalQuestions: list[ClarificationQuestion]
 
 
+class QualityDismissal(BaseModel):
+    rule: Literal["vague", "target", "compound", "actor", "action", "duplicate", "conflict", "source", "criteria"]
+    subject: Pin
+    peer: Pin | None
+
+
 class Project(BaseModel):
     format: Literal["BriefReady Project"]
-    schemaVersion: Literal[5]
+    schemaVersion: Literal[6]
+    dismissals: list[QualityDismissal] = Field(max_length=10000)
     document: DocumentDraft | None
     discovery: Discovery | None
     projectId: str

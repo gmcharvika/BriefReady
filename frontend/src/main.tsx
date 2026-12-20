@@ -13,6 +13,7 @@ import {
   X,
   LoaderCircle,
   Tags,
+  ScanSearch,
 } from "lucide-react";
 import {
   api,
@@ -34,6 +35,7 @@ import { Review } from "./Review";
 import { ProjectHistory } from "./History";
 import { Questions } from "./Questions";
 import { Document } from "./Document";
+import { Quality } from "./Cockpit";
 import { Classifier } from "./Classifier";
 import type { Scratchpad } from "./classification";
 import { Lab } from "./Lab";
@@ -51,6 +53,7 @@ const pages = [
   "Model lab",
   "Project history",
   "Classifier",
+  "Quality cockpit",
 ];
 const icons = [
   House,
@@ -60,6 +63,7 @@ const icons = [
   FlaskConical,
   History,
   Tags,
+  ScanSearch,
 ];
 function App() {
   const [locked, lock] = useState(false);
@@ -582,6 +586,13 @@ function App() {
           )}
           {page === 4 &&
             (model ? <Lab model={model} /> : <p>Model metadata required.</p>)}
+          {page === 7 && (
+            <Quality
+              project={project}
+              update={(p) => replace(p, true)}
+              start={() => go(0)}
+            />
+          )}
           {page === 6 && (
             <Classifier
               value={scratch}

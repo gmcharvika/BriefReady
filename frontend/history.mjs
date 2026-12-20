@@ -66,7 +66,7 @@ export async function checkHistory(page, snapshot, original) {
   await button("Save project").click();
   const content = await readFile(await (await download).path());
   const saved = JSON.parse(content);
-  assert.equal(saved.schemaVersion, 5);
+  assert.equal(saved.schemaVersion, 6);
   const { adapter } = await import("./test-adapter.mjs");
   assert(adapter.coverage(snapshot)[1].covered);
   assert(!adapter.coverage(saved)[1].covered);
@@ -93,6 +93,7 @@ export async function checkHistory(page, snapshot, original) {
   await button("Project history").click();
   await details.getByText(/Restored REQ-002/).waitFor();
   const legacy = { ...original, schemaVersion: 1 };
+  delete legacy.dismissals;
   delete legacy.document;
   delete legacy.discovery;
   delete legacy.history;

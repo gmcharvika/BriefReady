@@ -13,6 +13,7 @@ import {
 } from "./revisions";
 import { validAnswers, steps, needsReview, reviewText } from "./intake";
 import { plainText, validDocument } from "./documentSource";
+import { validDismissals } from "./quality";
 import schema from "./project.schema.json";
 import type { EntityEdit, EntityReview, TestResult } from "./projectTypes";
 import { names, type Project, type VerifiedRequirement } from "./projectTypes";
@@ -219,7 +220,8 @@ export function emptyProject(): Project {
   const now = new Date().toISOString();
   return {
     format: "BriefReady Project",
-    schemaVersion: 5,
+    schemaVersion: 6,
+    dismissals: [],
     document: null,
     discovery: null,
     history: [],
@@ -270,6 +272,7 @@ export function validate(value: unknown): asserts value is Project {
   const p = value as Project;
   validateBase(p);
   checkHistory(p, provenance);
+  check(validDismissals(p));
 }
 
 function validateBase(p: Project) {
@@ -392,10 +395,12 @@ export async function openFile(file: Blob): Promise<Project> {
         value.schemaVersion === 2 ||
         value.schemaVersion === 3 ||
         value.schemaVersion === 4 ||
-        value.schemaVersion === 5),
+        value.schemaVersion === 5 ||
+        value.schemaVersion === 6),
     "Unsupported project version. Open it with a compatible version of BriefReady.",
   );
-  if (value.schemaVersion !== 5) check(!("document" in value));
+  if (value.schemaVersion < 6) check(!("dismissals" in value));
+  if (value.schemaVersion < 5) check(!("document" in value));
   if (value.schemaVersion < 4) check(!("discovery" in value));
   if (value.schemaVersion === 1) {
     // Stage 8B had exactly these fields, without the two history keys.
@@ -403,6 +408,7 @@ export async function openFile(file: Blob): Promise<Project> {
       ...(schema.properties as Record<string, Rule>),
       schemaVersion: { const: 1 },
     };
+    delete properties.dismissals;
     delete properties.document;
     delete properties.discovery;
     delete properties.history;
@@ -410,11 +416,17 @@ export async function openFile(file: Blob): Promise<Project> {
     check(matches(value, { type: "object", properties }));
     const legacy = value as unknown as Omit<
       Project,
-      "schemaVersion" | "history" | "headRevisionId" | "discovery" | "document"
+      | "dismissals"
+      | "schemaVersion"
+      | "history"
+      | "headRevisionId"
+      | "discovery"
+      | "document"
     >;
     const base: Project = {
       ...legacy,
-      schemaVersion: 5,
+      schemaVersion: 6,
+      dismissals: [],
       document: null,
       discovery: null,
       headRevisionId: null,
@@ -451,7 +463,8 @@ export async function openFile(file: Blob): Promise<Project> {
     const migrated = {
       ...value,
       history,
-      schemaVersion: 5,
+      schemaVersion: 6,
+      dismissals: [],
       document: null,
       discovery: null,
     };
@@ -461,17 +474,26 @@ export async function openFile(file: Blob): Promise<Project> {
     return migrated;
   }
   if (value.schemaVersion === 4) {
-    const migrated = { ...value, schemaVersion: 5, document: null };
+    const migrated = {
+      ...value,
+      schemaVersion: 6,
+      dismissals: [],
+      document: null,
+    };
     validate(migrated);
     check(!migrated.history.some((e) => e.intake?.method === "document"));
     checkedText(migrated);
     freezeHistory(migrated.history);
     return migrated;
   }
-  validate(value);
-  checkedText(value);
-  freezeHistory(value.history);
-  return value;
+  const current =
+    value.schemaVersion === 5
+      ? { ...value, schemaVersion: 6, dismissals: [] }
+      : value;
+  validate(current);
+  checkedText(current);
+  freezeHistory(current.history);
+  return current;
 }
 
 export function decide(

@@ -1,0 +1,156 @@
+.cockpit {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.cockpit p {
+  font-size: 15px;
+  line-height: 1.55;
+  color: #585451;
+  margin: 6px 0;
+}
+.q-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 24px 0 34px;
+}
+.q-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  text-align: left;
+  padding: 17px;
+  gap: 12px;
+  background: var(--paper);
+  border-radius: 14px;
+  font-size: 15px;
+}
+.q-grid button[aria-pressed="true"] {
+  background: #e7efdb;
+  border-color: #566a38;
+  box-shadow: inset 0 0 0 1px #566a38;
+}
+.q-grid strong {
+  font-size: 31px;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+.q-grid small {
+  font-size: 14px;
+  letter-spacing: 0;
+  font-weight: 500;
+  color: #575350;
+}
+.q-track {
+  height: 6px;
+  border-radius: 8px;
+  background: #dedbd3;
+  overflow: hidden;
+}
+.q-track span {
+  display: block;
+  height: 100%;
+  background: #b76034;
+  border-radius: inherit;
+}
+.q-positive .q-track span {
+  background: #638241;
+}
+.q-title,
+.q-note,
+.q-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.q-controls {
+  margin-top: 20px;
+  align-items: end;
+}
+.q-controls label {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.q-controls input,
+.q-controls select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  height: 44px;
+}
+.q-title h2 {
+  margin: 0;
+}
+.q-empty,
+.q-item {
+  padding: clamp(16px, 2vw, 26px);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin: 16px 0;
+}
+.q-title span,
+.q-general {
+  background: #eeeae0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.q-item h3 {
+  margin: 14px 0 8px;
+  line-height: 1.4;
+  font-size: 19px;
+}
+.q-note {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 16px;
+  align-items: start;
+}
+.q-note > div {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.q-note b {
+  color: #884420;
+}
+.q-note p:last-child {
+  color: var(--ink);
+}
+.muted-note b {
+  color: #615f59;
+}
+.q-empty button {
+  margin-top: 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .q-grid button {
+    transition:
+      background-color 0.18s,
+      border-color 0.18s;
+  }
+  .q-track span {
+    transition: width 0.25s;
+  }
+}
+@media (max-width: 1000px) {
+  .q-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+@media (max-width: 550px) {
+  .q-grid button {
+    padding: 12px;
+    font-size: 14px;
+  }
+  .q-controls label {
+    flex-basis: 100%;
+  }
+  .q-grid strong {
+    font-size: 26px;
+  }
+}

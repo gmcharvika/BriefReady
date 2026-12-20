@@ -1158,6 +1158,45 @@
       "type": "object",
       "additionalProperties": false
     },
+    "QualityDismissal": {
+      "properties": {
+        "rule": {
+          "enum": [
+            "vague",
+            "target",
+            "compound",
+            "actor",
+            "action",
+            "duplicate",
+            "conflict",
+            "source",
+            "criteria"
+          ],
+          "type": "string",
+          "maxLength": 12000
+        },
+        "subject": {
+          "$ref": "#/$defs/Pin"
+        },
+        "peer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "rule",
+        "subject",
+        "peer"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
     "Relationship": {
       "properties": {
         "kind": {
@@ -1515,8 +1554,15 @@
       "maxLength": 12000
     },
     "schemaVersion": {
-      "const": 5,
+      "const": 6,
       "type": "integer"
+    },
+    "dismissals": {
+      "items": {
+        "$ref": "#/$defs/QualityDismissal"
+      },
+      "maxItems": 10000,
+      "type": "array"
     },
     "document": {
       "anyOf": [
@@ -1645,6 +1691,7 @@
   "required": [
     "format",
     "schemaVersion",
+    "dismissals",
     "document",
     "discovery",
     "projectId",

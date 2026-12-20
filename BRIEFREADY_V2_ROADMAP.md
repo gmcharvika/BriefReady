@@ -42,14 +42,19 @@ between predictions, user corrections and human approval.
   Review, filter, copy or export up to 50 predictions independently of the
   project. Model Lab separates Stage 7 validation from the historical test.
   See the [verification record](reports/stage9c.md).
+- **10A** Quality cockpit derives eight interactive counts from the current
+  brief and its linked evidence. Local suggestions explain wording, targets,
+  possible duplicates and conflicts, excerpts and criteria. Version 6 saves
+  reversible dismissals against exact requirement revisions. See the
+  [rules, denominators and verification](reports/stage10a.md).
 
 Project files support up to 4 MiB. Treat imported decisions as user-supplied.
 The current UI shows requirement decisions. Editing criteria, relationships,
 test cases and proposals remains a domain API capability.
 
-**Recommended next stage** Begin requirement quality checks with explainable
-ambiguity findings linked to the exact source and revision. Keep the user's
-wording and approval decisions intact until they explicitly make changes.
+**Recommended next stage** Prioritize clarification questions using explicit
+links to open findings and affected requirements. Keep suggested answers
+separate from confirmed decisions.
 The map, interactive impact analysis, Test Case Studio and traceability
 matrix remain later product work.
 
