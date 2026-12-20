@@ -9,7 +9,7 @@ between predictions, user corrections and human approval.
 
 - **7A–7B** Conventional experiments closed. Keep the original classifier.
   Preserve the [comparison](experiments/stage7a/README.md) and
-  [error analysis](experiments/stage7b/README.md) for future Model Lab work.
+  [error analysis](experiments/stage7b/README.md) in Model Lab.
 - **8A** A versioned project envelope now holds the editor, API brief, original
   evidence, requirement UUIDs and display IDs, review states, answer history,
   resolved gaps and pending edits. The existing API remains stateless.
@@ -38,6 +38,10 @@ between predictions, user corrections and human approval.
   Version 5 keeps the source and submitted description in history. Older
   files migrate without inventing document sources. See the
   [limits and verification record](reports/stage9b.md).
+- **9C** Classifier predicts one category per statement with the saved model.
+  Review, filter, copy or export up to 50 predictions independently of the
+  project. Model Lab separates Stage 7 validation from the historical test.
+  See the [verification record](reports/stage9c.md).
 
 Project files support up to 4 MiB. Treat imported decisions as user-supplied.
 The current UI shows requirement decisions. Editing criteria, relationships,
@@ -83,3 +87,10 @@ feedback. Test error and cancellation paths alongside successful workflows.
 
 Exclude collaboration systems, website benchmarking and mutual client-developer
 sign-off. Keep the design independent of teammates' applications.
+
+## Final release verification checklist
+
+- [ ] Test document intake with a real password-protected encrypted PDF fixture
+  in the offline build and hosted configuration. Verify actionable rejection,
+  no partial import, no upload or analysis, preservation of the prior preview
+  and successful retry with a supported unencrypted file.

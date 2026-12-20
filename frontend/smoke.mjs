@@ -130,6 +130,8 @@ async function checkBrowser() {
       () => {},
       true,
     );
+    const { checkClassifier } = await import("./classifier.mjs");
+    await checkClassifier(page, () => {}, true);
     await page.reload();
     await page.getByLabel("Demo code").waitFor();
     console.log(
@@ -240,15 +242,21 @@ async function checkBrowser() {
     });
   };
   assert.equal(await p.evaluate(() => window.devicePixelRatio), 1);
-  const { checkDiscovery } = await import("./discovery.mjs");
-  if (!process.argv.includes("--documents"))
-    await checkDiscovery(p, () => attempted, capture);
+  if (!process.argv.includes("--classifier")) {
+    const { checkDiscovery } = await import("./discovery.mjs");
+    if (!process.argv.includes("--documents"))
+      await checkDiscovery(p, () => attempted, capture);
+    assert.deepEqual(errors, []);
+    if (process.argv.includes("--discovery")) return;
+    const { checkDocuments } = await import("./documents.mjs");
+    await checkDocuments(p, () => attempted, capture);
+    assert.deepEqual(errors, []);
+    if (process.argv.includes("--documents")) return;
+  }
+  const { checkClassifier } = await import("./classifier.mjs");
+  await checkClassifier(p, capture);
   assert.deepEqual(errors, []);
-  if (process.argv.includes("--discovery")) return;
-  const { checkDocuments } = await import("./documents.mjs");
-  await checkDocuments(p, () => attempted, capture);
-  assert.deepEqual(errors, []);
-  if (process.argv.includes("--documents")) return;
+  if (process.argv.includes("--classifier")) return;
   await capture("workspace");
   await btn("Project history").click();
   await see("No changes yet");
@@ -363,6 +371,7 @@ async function checkBrowser() {
       "Final brief",
       "Model lab",
       "Project history",
+      "Classifier",
     ]) {
       await btn("Toggle navigation").click();
       await p.locator("nav .links").getByRole("button", { name: page }).click();

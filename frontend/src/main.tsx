@@ -12,6 +12,7 @@ import {
   Menu,
   X,
   LoaderCircle,
+  Tags,
 } from "lucide-react";
 import {
   api,
@@ -33,6 +34,8 @@ import { Review } from "./Review";
 import { ProjectHistory } from "./History";
 import { Questions } from "./Questions";
 import { Document } from "./Document";
+import { Classifier } from "./Classifier";
+import type { Scratchpad } from "./classification";
 import { Lab } from "./Lab";
 import "@fontsource-variable/dm-sans/index.css";
 import "@fontsource-variable/newsreader/index.css";
@@ -47,6 +50,7 @@ const pages = [
   "Final brief",
   "Model lab",
   "Project history",
+  "Classifier",
 ];
 const icons = [
   House,
@@ -55,6 +59,7 @@ const icons = [
   FileText,
   FlaskConical,
   History,
+  Tags,
 ];
 function App() {
   const [locked, lock] = useState(false);
@@ -63,6 +68,10 @@ function App() {
   const [page, P] = useState(0),
     [menu, M] = useState(false);
   const [workspaceId, resetWorkspace] = useState(0);
+  const [scratch, setScratch] = useState<Scratchpad>({
+    input: "",
+    results: [],
+  });
   const [project, setProject] = useState(emptyProject);
   const current = useRef(project);
   const [dirty, setDirty] = useState(false);
@@ -139,6 +148,7 @@ function App() {
     const proceed = () => {
       if (current.current !== project)
         return showFileError(Error("Project changed. Try again."));
+      setScratch({ input: "", results: [] });
       resetWorkspace((id) => id + 1);
       replace(value, false);
       go(0);
@@ -386,11 +396,13 @@ function App() {
       <main ref={main} tabIndex={-1}>
         <div className="top">
           <span>
-            {page === 4
-              ? "Evaluation"
-              : page === 0
-                ? "Project space"
-                : name || "Project space"}{" "}
+            {page === 6
+              ? "Standalone"
+              : page === 4
+                ? "Evaluation"
+                : page === 0
+                  ? "Project space"
+                  : name || "Project space"}{" "}
             <ChevronRight /> <b>{pages[page]}</b>
           </span>
           {page > 0 && page < 4 ? (
@@ -570,6 +582,15 @@ function App() {
           )}
           {page === 4 &&
             (model ? <Lab model={model} /> : <p>Model metadata required.</p>)}
+          {page === 6 && (
+            <Classifier
+              value={scratch}
+              save={setScratch}
+              ready={ready}
+              unlock={() => lock(true)}
+              lab={() => go(4)}
+            />
+          )}
           {page === 5 && (
             <ProjectHistory
               project={project}

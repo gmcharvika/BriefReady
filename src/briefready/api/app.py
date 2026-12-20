@@ -17,6 +17,8 @@ from ..schemas import (
     AnalyzeRequest,
     BriefResponse,
     ClarifyRequest,
+    ClassifyRequest,
+    MLPrediction,
     ErrorResponse,
     HealthResponse,
     ModelInfoResponse,
@@ -194,6 +196,23 @@ def create_app(
                 ml_only_available=False,
             )
         return clf.get_model_info()
+
+    @application.post(
+        "/api/classify",
+        response_model=list[MLPrediction],
+        responses={status: {"model": ErrorResponse} for status in (401, 403, 413, 415, 422, 429, 503)},
+        tags=["Model"],
+    )
+    def classify(payload: ClassifyRequest) -> list[MLPrediction] | JSONResponse:
+        """Predict in input order with the saved classifier, including duplicate statements."""
+        if not clf.is_loaded:
+            return _error_json(
+                status_code=503,
+                error_code="MODEL_NOT_LOADED",
+                message="The saved classifier is unavailable. Try again later.",
+                ml_only_available=False,
+            )
+        return [clf.predict(statement) for statement in payload.statements]
 
     @application.post(
         "/api/analyze",

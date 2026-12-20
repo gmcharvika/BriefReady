@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Annotated, Any, Literal
+from unicodedata import category
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -40,6 +41,25 @@ def check_links(requirements, gaps, questions, *, previous_ids=(), historical=Fa
     # Prior questions can refer to gaps removed in an earlier clarification.
     if not historical and any(not gap_ids.issuperset(q.related_gap_ids) for q in questions):
         raise ValueError("Unknown linked gap.")
+
+
+class ClassifyRequest(BaseModel):
+    """One complete requirement per item, with no project or provider options."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    statements: list[Annotated[str, Field(min_length=1, max_length=1000)]] = Field(
+        min_length=1, max_length=50
+    )
+
+    @field_validator("statements")
+    @classmethod
+    def validate_statements(cls, items: list[str]) -> list[str]:
+        if sum(map(len, items)) > 12000:
+            raise ValueError("Use up to 12,000 characters per batch.")
+        for text in items:
+            if not text.strip() or any(category(ch) in {"Cc", "Cs", "Zl", "Zp"} for ch in text):
+                raise ValueError("Use one nonempty line per statement without control characters.")
+        return [text.strip() for text in items]
 
 
 class MLPrediction(BaseModel):

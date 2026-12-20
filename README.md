@@ -280,12 +280,30 @@ The isolated clarification tests construct a prior brief without calling analysi
 | --- | --- | --- |
 | `GET` | `/health` | Server, ML model, and Gemini configuration status (no secrets) |
 | `GET` | `/api/model-info` | Metadata, 12 Promise+ categories, metrics, calibration disclaimer |
+| `POST` | `/api/classify` | Predict categories in input order with the saved model |
 | `POST` | `/api/analyze` | Extract atomic requirements, classify with ML, verify, identify gaps & questions (`mode`: `live`, `demo`, `ml_only`) |
 | `POST` | `/api/clarify` | Apply user answers and category corrections, preserving IDs & unresolved questions |
 
+## Standalone classification
+
+Open **Classifier** without creating a project. Enter one requirement per line.
+Classification sends the nonblank lines to the API only when requested. Project
+files exclude the scratchpad. Opening another project, starting a new one or
+reloading clears it. Copy and CSV use the filtered rows and prefix potential
+spreadsheet formulas with an apostrophe.
+
+Send JSON such as `{"statements":["Customers can track an order."]}` to
+`POST /api/classify`. Supply 1 to 50 single-line strings, each up to 1,000
+characters and up to 12,000 in total. A hosted batch uses one authenticated
+request against the shared quota. The response is an ordered array of
+predictions, including duplicates. No analysis mode or Gemini calls are involved.
+Review rare categories and Legal manually. The model has no calibrated
+confidence percentages. Model Lab explains the validation and test results.
+Run `python scripts/lab_comparison.py --check` to verify the saved comparison.
+
 ## Modes and limits
 
-- `LIVE_GEMINI_ENABLED=false` is the server default. Both POST endpoints reject explicit live requests with HTTP 403 even if a key is present. Omitted mode selects demo while live access is disabled. With live enabled, `DEMO_MODE=true` keeps demo as the default.
+- `LIVE_GEMINI_ENABLED=false` is the server default. Analysis and clarification reject explicit live requests with HTTP 403 even if a key is present. Omitted mode selects demo while live access is disabled. With live enabled, `DEMO_MODE=true` keeps demo as the default.
 - `demo` uses local rules for simulated questions and suggestions. `ml_only` uses local segmentation and classification. Both run the saved TF-IDF + LinearSVC model. Only live responses can supply new Gemini predictions.
 - Keep the server on loopback. **Do not enable public live access** until server-side authentication, authorization, rate limiting and quota controls are in place. CORS only controls browser access. Keep credentials server-side and out of Git. The separate Stage 3A verification script makes a real request and is outside the backend switch.
 - Requests are limited to 512 KiB and descriptions to 12,000 characters. The API accepts up to 100 requirements, gaps, questions and historical answers each, 50 new answers by default and 100 corrections. Requirement text is limited to 1,000 characters. Local segmentation splits longer sentences into chunks.

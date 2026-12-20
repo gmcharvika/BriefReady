@@ -1,3 +1,4 @@
+import comparison from "./labComparison.json";
 import report from "../../reports/model_evaluation.json";
 import type { Model } from "./api";
 const pct = (v: number) => (100 * v).toFixed(2) + "%";
@@ -6,6 +7,7 @@ export function Lab({ model: m }: { model: Model }) {
     e = report.held_out_test_evaluation,
     t = m.evaluation_results.held_out_test_metrics;
   if (
+    comparison.checksum !== m.dataset.processed_csv_sha256 ||
     m.dataset.processed_csv_sha256 !==
       report.dataset_checksums.processed_csv_sha256 ||
     t.accuracy !== e.metrics.accuracy ||
@@ -43,6 +45,12 @@ export function Lab({ model: m }: { model: Model }) {
         Promise+ · TF-IDF + {m.classifier_class} · {m.class_labels.length}{" "}
         requirement categories
       </p>
+      <h2>Historical held-out test</h2>
+      <p>
+        Only the original saved model was tested on these reserved projects.
+        Accuracy counts correct predictions. Macro F1 balances missed examples
+        and false alarms, giving each category equal weight.
+      </p>
       <div className="metrics">
         {[
           [pct(t.accuracy), "Held-out accuracy"],
@@ -76,7 +84,7 @@ export function Lab({ model: m }: { model: Model }) {
             <b>Train · {pct(s.train_ratio)}</b>
             <b>Test · {pct(s.test_ratio)}</b>
           </div>
-          <h2>Model comparison</h2>
+          <h2>Original model selection</h2>
           <p>Mean macro F1 · nested group-aware validation</p>
           {bars.map((x) => (
             <div key={x.display_name}>
@@ -111,7 +119,8 @@ export function Lab({ model: m }: { model: Model }) {
             ))}
         </section>
       </div>
-      <h2>Confusion matrix</h2>
+      <ExperimentComparison />
+      <h2>Historical test confusion matrix</h2>
       <p>
         Held-out counts · actual categories down the left, predictions across
         the top. Darker cells represent a larger share of each row.
@@ -212,5 +221,108 @@ export function Lab({ model: m }: { model: Model }) {
       </a>{" "}
       · CC BY 4.0
     </div>
+  );
+}
+
+const variants = {
+  baseline: "Original word model",
+  word: "Longer word phrases",
+  mixed: "Words and character fragments",
+  sqrt: "Mixed features, softer weights",
+  logistic: "Logistic regression",
+  hierarchy: "Two-step classifier",
+  word_sqrt: "Original words, softer weights",
+};
+function ExperimentComparison() {
+  const { models, legalRows, legalTopTwo, baselineLegalRecall } = comparison;
+  const gain = (key: "sqrt" | "word_sqrt") =>
+    ((models[key].macro_f1 - models.baseline.macro_f1) * 100).toFixed(2);
+  return (
+    <section className="experiments" aria-label="Stage 7 comparisons">
+      <h2>Stages 7A and 7B · Training-only validation</h2>
+      <p>
+        Each of five rounds held back different projects from the training set
+        of {report.split_summary.train_rows.toLocaleString("en-US")} statements.
+        The {report.split_summary.test_rows} historical test statements were
+        excluded. Compare rows within this table.
+      </p>
+      <div
+        className="class-table"
+        role="region"
+        tabIndex={0}
+        aria-label="Scrollable training validation results"
+      >
+        <table>
+          <caption>
+            Stage 7A compared six approaches. Stage 7B reused the original and
+            mixed-weight results and tested softer weights on the original
+            words.
+          </caption>
+          <thead>
+            <tr>
+              {[
+                "Stage",
+                "Approach",
+                "Macro F1",
+                "Accuracy",
+                "Weighted F1",
+                "Rare F1",
+                "Rounds won",
+              ].map((h) => (
+                <th key={h} scope="col">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(Object.keys(variants) as (keyof typeof variants)[]).map((key) => {
+              const row = models[key];
+              return (
+                <tr key={key}>
+                  <td>{key === "word_sqrt" ? "7B" : "7A"}</td>
+                  <th scope="row">{variants[key]}</th>
+                  <td>{pct(row.macro_f1)}</td>
+                  <td>{pct(row.accuracy)}</td>
+                  <td>{pct(row.weighted_f1)}</td>
+                  <td>{pct(row.minority)}</td>
+                  <td>
+                    {key === "baseline" ? "Reference" : row.wins + " of 5"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The first three scores average the five rounds. Weighted F1 gives
+        frequent categories more influence. Rare F1 combines predictions across
+        rounds and averages the six categories with fewer than 100 training
+        examples each. A win means higher macro F1 than the original in that
+        round.
+      </p>
+      <div className="decision">
+        <h3>Why the original model stayed</h3>
+        <p>
+          Further review required at least 2 percentage points of macro F1
+          improvement and wins in at least four rounds. Softer weights on the
+          original words gained {gain("word_sqrt")} points and won{" "}
+          {models.word_sqrt.wins} of five. Mixed features with softer weights
+          gained {gain("sqrt")} points and won {models.sqrt.wins} of five, but
+          Performance fell{" "}
+          {Math.abs(comparison.mixedPerformanceDelta).toFixed(2)} points and
+          Look and Feel fell {Math.abs(comparison.mixedDesignDelta).toFixed(2)}.
+          Both drops exceeded the 3-point limit per category.
+        </p>
+        <p>
+          <b>Legal needs human review.</b> The baseline identified{" "}
+          {Math.round(legalRows * baselineLegalRecall)} of {legalRows} actual
+          Legal statements in validation. Two projects supplied {legalTopTwo} of
+          them. Language from so few projects may transfer poorly to new
+          projects.
+        </p>
+      </div>
+    </section>
   );
 }

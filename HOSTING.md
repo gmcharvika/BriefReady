@@ -59,6 +59,6 @@ Use only if necessary and separately authorized. In Render choose **New > Bluepr
 ## Acceptance checks still pending
 
 - On clean Linux verify Python 3.13 wheel resolution, runtime-only imports, native libraries, function bundle size, packaged model checksum and load, cold-start latency, peak memory under concurrent requests and free allowances. Build the Render image separately if needed.
-- Verify HTTPS, rewrites preserving the original ASGI path, no cached API responses, no public docs or model files, and 401 without an invitation on all four routes. Check direct function URLs too. Verify both live POST modes return 403 using a mock transport with outbound Gemini traffic blocked.
+- Verify HTTPS, rewrites preserving the original ASGI path, no cached API responses, no public docs or model files, and 401 without an invitation on all five routes including `POST /api/classify`. Check quota exhaustion returns 429 on classification. Check direct function URLs too. Verify both live POST modes return 403 using a mock transport with outbound Gemini traffic blocked.
 - Verify the real Redis script across instances, expiration, 429 limits and failure-closed behavior on a separate test configuration. Confirm edge throttling, header redaction, old deployment restrictions and code revocation.
 - With synthetic input confirm offline health, Model Lab metrics, analysis, clarification, correction, export of unresolved items, print and reload. Use the README offline tests for local regression coverage. Local mocks do not establish platform behavior.

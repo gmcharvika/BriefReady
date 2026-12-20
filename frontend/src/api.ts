@@ -1,4 +1,4 @@
-import type { BriefResponse as Brief, CategoryCorrection as Correction, ConfirmedAnswer as Answer,
+import type { MLPrediction, BriefResponse as Brief, CategoryCorrection as Correction, ConfirmedAnswer as Answer,
   VerifiedRequirement as Requirement } from "./projectTypes";
 export type { Brief, Correction, Requirement };
 export type Code = Requirement["effective_category"];
@@ -80,7 +80,7 @@ const base = import.meta.env.PROD ? "" : (
 async function request<T>(
   path: string,
   signal: AbortSignal,
-  data?: Analyze | Clarify,
+  data?: Analyze | Clarify | { statements: string[] },
 ): Promise<T> {
   const res = await fetch(base + path, {
     redirect: "error",
@@ -112,6 +112,8 @@ async function request<T>(
   return body;
 }
 export const api = {
+  classify: (signal: AbortSignal, statements: string[]) =>
+    request<MLPrediction[]>("/api/classify", signal, { statements }),
   health: (s: AbortSignal) => request<Health>("/health", s),
   model: (s: AbortSignal) => request<Model>("/api/model-info", s),
   submit: (s: AbortSignal, data: Analyze | Clarify) =>

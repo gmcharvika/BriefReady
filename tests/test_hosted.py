@@ -28,7 +28,7 @@ def test_private_routes(client, monkeypatch):
     monkeypatch.setattr(access, "reserve", lambda _: pytest.fail("unauthorized quota call"))
     for path in ("/health", "/api/model-info", "/api/backend", "/docs"):
         assert client.get(path).status_code == 401
-    for path in ("/api/analyze", "/api/clarify"):
+    for path in ("/api/analyze", "/api/clarify", "/api/classify"):
         assert client.post(path, json={}, headers={"Authorization": "Bearer invalid"}).status_code == 401
     assert client.post("/api/analyze", content="x", headers=AUTH).status_code == 415
     assert client.post("/api/analyze", json="a" * 524288, headers=AUTH).status_code == 413
@@ -85,3 +85,23 @@ def test_fail_closed(client, monkeypatch):
     assert client.get("/health", headers=AUTH).status_code == 503
     monkeypatch.delenv("UPSTASH_REDIS_REST_TOKEN")
     assert client.get("/health", headers=AUTH).status_code == 503
+
+
+def test_classifier_access_and_quota(client, monkeypatch):
+    payload = {"statements": ["Students can reserve books."] * 50}
+    calls = []
+    monkeypatch.setattr(access, "reserve", lambda key: calls.append(key) or len(calls) == 1)
+    url = "/api/classify"
+    assert client.post(url, json=payload).status_code == 401
+    assert client.post(url, json=payload, headers={**AUTH, "sec-fetch-site": "cross-site"}).status_code == 403
+    assert client.post(url, content="data", headers=AUTH).status_code == 415
+    assert client.post(url, json="x" * 524288, headers=AUTH).status_code == 413
+    assert not calls
+    response = client.post(url, json=payload, headers=AUTH)
+    assert response.status_code == 200 and len(response.json()) == 50
+    assert response.headers["cache-control"] == "no-store"
+    denied = client.post(url, json=payload, headers=AUTH)
+    assert denied.status_code == 429 and denied.json()["error_code"] == "DEMO_LIMIT"
+    assert len(calls) == 2 and calls[0] == calls[1]
+    monkeypatch.setattr(access, "reserve", lambda _: (_ for _ in ()).throw(ValueError()))
+    assert client.post(url, json=payload, headers=AUTH).status_code == 503
