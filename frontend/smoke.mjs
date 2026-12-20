@@ -320,6 +320,13 @@ async function checkBrowser() {
     });
   };
   assert.equal(await p.evaluate(() => window.devicePixelRatio), 1);
+  if (process.argv.includes("--experience")) {
+    const { checkExperience } = await import("./experience.mjs");
+    await checkExperience(p);
+    assert.equal(attempted, 1);
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes("--report")) {
     const { checkReport } = await import("./report.mjs");
     await checkReport(p, capture);
@@ -389,7 +396,9 @@ async function checkBrowser() {
   );
   await btn("Workspace").focus();
   await p.keyboard.press("Tab");
-  assert(await btn("Model lab").evaluate((b) => b === document.activeElement));
+  assert(
+    await btn("Quality cockpit").evaluate((b) => b === document.activeElement),
+  );
   await btn("Campus library").click();
   await btn("Analyze Requirements").click();
   await see("5 extracted");

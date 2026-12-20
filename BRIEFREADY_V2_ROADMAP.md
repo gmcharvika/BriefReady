@@ -74,6 +74,9 @@ between predictions, user corrections and human approval.
   software requirements specification with draft and approved-content views.
   Project version 9 retains report settings. See [verification and export
   boundaries](reports/stage14.md).
+- **15** Grouped navigation, optional screen guidance, glossary, next actions
+  and keyboard project search now span all 13 views. Project version 9 and
+  API contracts are unchanged. See the [usability audit](reports/stage15.md).
 
 Project files support up to 4 MiB. Treat imported decisions as user-supplied.
 The UI supports requirement, criterion, relationship and proposal decisions.
@@ -125,3 +128,11 @@ sign-off. Keep the design independent of teammates' applications.
   in the offline build and hosted configuration. Verify actionable rejection,
   no partial import, no upload or analysis, preservation of the prior preview
   and successful retry with a supported unencrypted file.
+- [ ] Open exported DOCX files in actual Microsoft Word. Check editability,
+  cover and table formatting, long text, special characters and page breaks.
+  Compare draft and approved reports to the preview. Repeat in LibreOffice.
+- [ ] Complete screen-reader, high-contrast, touch and zoom testing on target
+  browsers and devices. Include narrow screens and keyboard-only dialogs.
+- [ ] Verify large-project performance and recovery, hosted access and quotas,
+  privacy, Linux packaging, rollback and the final security review. Obtain
+  separate authorization before deployment.

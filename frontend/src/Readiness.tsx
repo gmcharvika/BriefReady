@@ -19,7 +19,8 @@ export function Readiness({
     <section aria-label="Current brief readiness" className="readiness">
       <strong>Current brief · {rows.length} requirements</strong>
       <button onClick={() => go(2, "open")}>
-        {questions.length} open questions
+        {questions.length} open{" "}
+        {questions.length === 1 ? "question" : "questions"}
       </button>
       <button onClick={() => go(7, "#pending")}>
         {pending} awaiting review

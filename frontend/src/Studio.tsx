@@ -372,6 +372,10 @@ export function Studio({
       {!active.length ? (
         <div className="ac-card">
           <h2>No requirements yet</h2>
+          <p>
+            Start with a project description or an editable sample. You can then
+            define what a successful result looks like.
+          </p>
           <button onClick={() => go(0)}>Go to workspace</button>
         </div>
       ) : (

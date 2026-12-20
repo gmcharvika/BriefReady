@@ -128,9 +128,8 @@ export function Workspace({
         )}
         {!guide && !doc && (
           <p>
-            Write a description or use guided discovery for step-by-step help.
-            All drafts share the project name and analysis mode. Switching keeps
-            your text.
+            Name your project and describe what people need to do. Try an
+            editable example or switch methods without losing your text.
           </p>
         )}
       </header>
@@ -215,12 +214,21 @@ export function Workspace({
                 </div>
               </label>
               <div className="actions">
-                <span>
-                  {existing
-                    ? "A new analysis replaces the current brief."
-                    : "Save project from Project files · No autosave"}
+                <span id="intake-status" role="status">
+                  {!ready
+                    ? "Connect to the analysis service to continue."
+                    : !name.trim()
+                      ? "Enter a project name to continue."
+                      : !text.trim()
+                        ? "Describe the project in at least 10 characters."
+                        : unresolved
+                          ? "Review your edited description before analysis."
+                          : existing
+                            ? "A new analysis replaces the current brief."
+                            : "Save project from Project files · No autosave"}
                 </span>
                 <button
+                  aria-describedby="intake-status"
                   type={guide ? "button" : "submit"}
                   onClick={guide ? () => analyze(text) : undefined}
                   className="primary"
@@ -278,6 +286,9 @@ export function Workspace({
             ) : (
               <>
                 <h3>Try a sample project</h3>
+                <p className="example-hint">
+                  Load an example to edit before analysis.
+                </p>
                 {examples.map((x) => (
                   <button
                     type="button"

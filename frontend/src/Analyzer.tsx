@@ -34,7 +34,10 @@ export function Analyzer({
   go,
   update,
 }: Props) {
-  const [selection, select] = useState({ root: initial, id: "" });
+  const [selection, select] = useState({
+    root: initial.split("/")[0],
+    id: initial.split("/")[1] ?? "",
+  });
   const [review, check] = useState<{ ref: Pin; head: string | null }>();
   const [message, tell] = useState(""),
     [error, fail] = useState("");

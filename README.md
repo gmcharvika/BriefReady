@@ -112,6 +112,28 @@ Open [BriefReady](http://127.0.0.1:5173). The client uses `http://127.0.0.1:8000
 - `Document.tsx` exports the last submitted brief, including unresolved items, independently of review filters. JSON wraps the original response with `projectName`, `sessionApprovals` and `requirementRecords` (original and current requirements, linked questions, answers and review state). The final JSON is a report. Use Project files to save an editable workspace. Browser printing supports Save as PDF.
 - `Lab.tsx` combines model metadata with the repository evaluation report bundled at build time. Rebuild when evaluation artifacts change.
 
+### Finding your way around Atelier
+
+The sidebar groups the 13 pages under Define, Specify & test, Review &
+deliver and Model tools. On smaller screens use **Toggle navigation**.
+Escape closes the menu. Use **Skip to content** to bypass the navigation.
+
+**Guide mode** adds a short tip for the current screen. Switch it off at
+any time. This preference lasts until reload and stays out of the project
+file. **Glossary** looks up terms locally. Start in Workspace with an
+editable sample to see what to enter. No sample starts analysis on its own.
+
+Select **Search** or press Ctrl+K (Command+K on Mac) to open the command
+palette. Type an ID, wording, question, source phrase, action or page name.
+Use the arrow keys and Enter to open a result, or Escape to return. Search
+includes active records and history summaries. It does not index raw files
+or contact a service. The project file commands reuse the existing save
+and open controls. The palette stays closed while another dialog is open.
+
+Workspace recommends a next step from the current questions, review states,
+criteria and design coverage. These links only navigate. Guide mode also
+shows the recommendation on other pages when the destination differs.
+
 ### Guided discovery
 
 Start in **Direct input** to write your own description or choose **Guided
@@ -405,6 +427,7 @@ npm.cmd test -- --map
 npm.cmd test -- --impact
 npm.cmd test -- --cases
 npm.cmd test -- --report
+npm.cmd test -- --experience
 npm.cmd test -- --criteria
 npm.cmd test
 npm.cmd test -- --mock-live

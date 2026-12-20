@@ -67,6 +67,7 @@ const draft = {
 };
 const analyze = { project_description: draft.draft.text, mode: "demo" };
 const project = accept(draft, draft, analyze, first);
+(await import("./experience.test.mjs")).checkExperience(project);
 await (await import("./report.test.mjs")).checkReport(project, read);
 await (await import("./cases.test.mjs")).checkCases(project, read);
 await (await import("./impact.test.mjs")).checkImpact(project, read);

@@ -272,10 +272,12 @@ function selectable(project: Project) {
 }
 
 export function ProjectHistory({
+  initial,
   project,
   apply,
 }: {
   project: Project;
+  initial: string;
   apply: (before: Project, after: Project) => void;
 }) {
   const { rows, heads, numbers, changesByEvent } = useMemo(
@@ -284,11 +286,15 @@ export function ProjectHistory({
   );
   const [requirement, filter] = useState("");
   const [kind, setKind] = useState("");
-  const [selected, select] = useState("");
+  const [selected, select] = useState(
+    rows.find((r) => r.event.id === initial)?.key ?? "",
+  );
   const [compare, setCompare] = useState(false);
   const [preview, setPreview] = useState<Project>();
   const [error, setError] = useState("");
-  const [limit, setLimit] = useState(40);
+  const [limit, setLimit] = useState(
+    Math.max(40, 1 + rows.findIndex((r) => r.event.id === initial)),
+  );
   const visible = rows.filter(
     (r) =>
       (!requirement ||

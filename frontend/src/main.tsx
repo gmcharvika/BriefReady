@@ -56,21 +56,9 @@ import "./style.css";
 import "./atelier.css";
 import "./discovery.css";
 
-const pages = [
-  "Workspace",
-  "Requirements",
-  "Clarifications",
-  "Final brief",
-  "Model lab",
-  "Project history",
-  "Classifier",
-  "Quality cockpit",
-  "Acceptance criteria",
-  "Requirement map",
-  "Impact analyzer",
-  "Test Case Studio",
-  "Traceability matrix",
-];
+import "./experience.css";
+import { Help, Guide } from "./Assistance";
+import { pages, groups } from "./experience";
 const icons = [
   House,
   ListChecks,
@@ -87,6 +75,9 @@ const icons = [
   TableProperties,
 ];
 function App() {
+  const [guide, enableGuide] = useState(false);
+  const [visit, revisit] = useState(0);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const [locked, lock] = useState(false);
   const [disconnected, setDisconnected] = useState(false);
   const [prompt, ask] = useState<{ message: string; proceed: () => void }>();
@@ -218,14 +209,15 @@ function App() {
   }
   const [target, focusRequirement] = useState("");
   function go(i: number, targetId = "") {
+    if (targetId) revisit((v) => v + 1);
     focusRequirement(targetId);
     closeFiles();
     notify("");
     P(i);
     setNotice("");
     if (ready) E("");
+    main.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-    main.current?.focus();
   }
   useEffect(() => {
     const c = new AbortController();
@@ -303,8 +295,12 @@ function App() {
       if (c.signal.aborted) return;
       const updated = accept(current.current, project, data, result);
       change(updated);
-      if (!update) go(1);
-      else {
+      if (!update) {
+        go(1);
+        setNotice(
+          "Analysis complete. Select a statement to check its wording and category.",
+        );
+      } else {
         const saved = data.answers.length;
         setNotice(
           (saved
@@ -333,14 +329,37 @@ function App() {
     <div
       className="shell"
       onKeyDown={(e) => {
-        if (e.key === "Escape") M(false);
+        if (
+          e.key === "Escape" &&
+          menu &&
+          !document.querySelector("dialog[open]")
+        ) {
+          M(false);
+          menuButton.current?.focus();
+        }
       }}
     >
-      <nav className={menu ? "open" : ""}>
+      <a className="skip-link" href="#work">
+        Skip to content
+      </a>
+      <nav
+        aria-label="Workspace navigation"
+        className={menu ? "open" : ""}
+        onBlur={(e) => {
+          if (
+            menu &&
+            e.relatedTarget &&
+            !e.currentTarget.contains(e.relatedTarget)
+          )
+            M(false);
+        }}
+      >
         <div className="brand">
           <img src="/mark.svg" alt="" />
           BriefReady
           <button
+            ref={menuButton}
+            aria-controls="navigation"
             aria-label="Toggle navigation"
             aria-expanded={menu}
             onClick={() => M(!menu)}
@@ -348,7 +367,7 @@ function App() {
             {menu ? <X /> : <Menu />}
           </button>
         </div>
-        <div className="links">
+        <div className="links" id="navigation">
           <details
             className="project"
             ref={files}
@@ -407,26 +426,34 @@ function App() {
               exports are for sharing.
             </p>
           </details>
-          {pages.map((label, i) => {
-            const Icon = icons[i];
-            return (
-              <button
-                key={label}
-                disabled={i > 0 && i < 4 && !brief}
-                aria-current={page === i ? "page" : undefined}
-                onClick={() => go(i)}
-              >
-                <Icon />
-                {label}
-                {i === 2 && !!brief?.unresolved_questions_count && (
-                  <b>{brief.unresolved_questions_count}</b>
-                )}
-              </button>
-            );
-          })}
+          <div className="nav-groups">
+            {groups.map(([group, ids]) => (
+              <section key={group} aria-label={group}>
+                <h2>{group}</h2>
+                {ids.map((i) => {
+                  const label = pages[i];
+                  const Icon = icons[i];
+                  return (
+                    <button
+                      key={label}
+                      disabled={i > 0 && i < 4 && !brief}
+                      aria-current={page === i ? "page" : undefined}
+                      onClick={() => go(i)}
+                    >
+                      <Icon />
+                      <span>{label}</span>
+                      {i === 2 && !!brief?.unresolved_questions_count && (
+                        <b>{brief.unresolved_questions_count}</b>
+                      )}
+                    </button>
+                  );
+                })}
+              </section>
+            ))}
+          </div>
         </div>
       </nav>
-      <main ref={main} tabIndex={-1}>
+      <main id="work" aria-label={pages[page]} ref={main} tabIndex={-1}>
         <div className="top">
           <span>
             {page === 6
@@ -438,6 +465,14 @@ function App() {
                   : name || "Project space"}{" "}
             <ChevronRight /> <b>{pages[page]}</b>
           </span>
+          <Help
+            guide={guide}
+            toggle={() => enableGuide(!guide)}
+            project={project}
+            go={go}
+            save={saveFile}
+            open={() => picker.current?.click()}
+          />
           {page > 0 && page < 4 ? (
             <div className="actions">
               <span className="modepill">
@@ -464,7 +499,8 @@ function App() {
             </span>
           )}
         </div>
-        <div className="content" key={page}>
+        <div className="content" key={page + "-" + visit}>
+          <Guide project={project} page={page} guide={guide} go={go} />
           {(error || disconnected) && (
             <div
               ref={(el) => el?.scrollIntoView({ block: "nearest" })}
@@ -506,7 +542,10 @@ function App() {
               className="saved"
               ref={(el) => el?.scrollIntoView({ block: "nearest" })}
             >
-              {notice} <button onClick={() => go(3)}>View updated brief</button>
+              {notice}{" "}
+              {page === 2 && (
+                <button onClick={() => go(3)}>View updated brief</button>
+              )}
               <button aria-label="Dismiss" onClick={() => setNotice("")}>
                 <X />
               </button>
@@ -541,12 +580,20 @@ function App() {
               }
               set={D}
               sample={(newDraft) => {
-                if (!draft.name && !draft.text) D(newDraft);
+                const loadSample = () => {
+                  D(newDraft);
+                  requestAnimationFrame(() =>
+                    main.current
+                      ?.querySelector<HTMLTextAreaElement>(".editor textarea")
+                      ?.focus(),
+                  );
+                };
+                if (!draft.name && !draft.text) loadSample();
                 else
                   ask({
                     message:
                       "Replace the editor contents with this sample? Your current brief stays available.",
-                    proceed: () => D(newDraft),
+                    proceed: loadSample,
                   });
               }}
               live={live}
@@ -692,6 +739,7 @@ function App() {
           )}
           {page === 5 && (
             <ProjectHistory
+              initial={target}
               project={project}
               apply={(before, after) => {
                 if (current.current !== before)
@@ -771,12 +819,13 @@ function App() {
       {busy && (
         <dialog
           aria-label={busy}
+          className="processing"
           ref={(el) => {
             if (el && !el.open) el.showModal();
           }}
           onCancel={() => controller.current?.abort()}
         >
-          <LoaderCircle />
+          <LoaderCircle aria-hidden="true" className="busy-icon" />
           {busy}…{" "}
           <button onClick={() => controller.current?.abort()}>Cancel</button>
         </dialog>
