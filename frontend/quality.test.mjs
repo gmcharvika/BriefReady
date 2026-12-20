@@ -160,6 +160,6 @@ export async function checkQuality({
     ),
   );
   console.log(
-    "PASS: quality positive and negative rules, source, coverage, questions, revision and pair pins, rejected imports, v5 migration and v6 reopening",
+    "PASS: quality positive and negative rules, source, coverage, questions, revision and pair pins, rejected imports, v5 migration and v7 reopening",
   );
 }

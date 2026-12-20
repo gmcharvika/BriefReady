@@ -18,7 +18,11 @@ export async function checkIntake(
   delete legacy.dismissals;
   delete legacy.document;
   delete legacy.discovery;
-  for (const event of legacy.history) delete event.intake;
+  for (const event of legacy.history) {
+    delete event.intake;
+    if (event.change?.content?.kind === "criterion")
+      delete event.change.content.answerIds;
+  }
   const migrated = await read(JSON.stringify(legacy));
   assert.deepEqual(migrated, {
     ...populated,

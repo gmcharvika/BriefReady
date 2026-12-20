@@ -46,6 +46,7 @@ export type ConfirmedAnswer = {
 };
 export type Criterion = {
   kind: "criterion";
+  answerIds: Array<string>;
   condition: string;
   expected: string;
   threshold: string | null;
@@ -228,7 +229,7 @@ export type VerifiedRequirement = {
 };
 export type Project = {
   format: "BriefReady Project";
-  schemaVersion: 6;
+  schemaVersion: 7;
   dismissals: Array<QualityDismissal>;
   document: DocumentDraft | null;
   discovery: Discovery | null;

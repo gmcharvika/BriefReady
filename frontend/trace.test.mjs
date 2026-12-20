@@ -100,6 +100,7 @@ export async function checkTrace(
   assert.throws(() => previewImpact(p, a.uuid, crypto.randomUUID()));
   const criterion = {
     kind: "criterion",
+    answerIds: [],
     condition: "Search submitted",
     expected: "Results returned",
     threshold: "2",

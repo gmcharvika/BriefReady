@@ -1,4 +1,5 @@
 import type {
+  Criterion,
   Decision,
   EntityEdit,
   EntityReview,
@@ -7,6 +8,11 @@ import type {
   ProjectEvent,
   TestResult,
 } from "./projectTypes";
+
+export const unfinished = (c: Criterion) =>
+  [c.condition, c.expected, c.threshold, c.units].some(
+    (v) => v && /[\u27e6\u27e7]/u.test(v),
+  );
 
 export type Entity = EntityEdit & {
   versionId: string;
@@ -39,6 +45,7 @@ export class TraceIndex {
     string,
     { displayId: string; apiId: string; source: string }
   >();
+  private readonly answers = new Map<string, Set<string>>();
   readonly reviews = new Map<string, Decision["state"]>();
   readonly entities = new Map<string, Entity>();
   private readonly edges = new Map<string, Entity>();
@@ -129,6 +136,13 @@ export class TraceIndex {
     switch (c.kind) {
       case "criterion":
         ensure(!c.units || c.threshold);
+        ensure(
+          new Set(c.answerIds).size === c.answerIds.length &&
+            c.answerIds.every((id) =>
+              refs.some((r) => this.answers.get(r.uuid)?.has(id)),
+            ),
+        );
+
         break;
       case "relationship": {
         const other = this.edges.get(key(edit)!);
@@ -187,6 +201,8 @@ export class TraceIndex {
         return new Set<string>();
       }
       ensure(change.state !== old.review);
+      if (old.content.kind === "criterion" && change.state === "approved")
+        ensure(!unfinished(old.content));
       if (old.content.kind === "test" && change.state === "approved")
         ensure(
           old.content.criteria.every((r) =>
@@ -247,6 +263,7 @@ export class TraceIndex {
     if (start) {
       this.reviews.clear();
       this.evidence.clear();
+      this.answers.clear();
     }
     for (const d of event.decisions) this.reviews.set(d.uuid, d.state);
     ensure((event.source === "trace") === (event.change !== null));
@@ -273,6 +290,15 @@ export class TraceIndex {
     const affected = new Set(this.walk([...revised]).keys());
     for (const e of this.dependents(affected, revised)) e.stale = true;
     for (const [k, e] of this.edges) if (e.stale) this.edges.delete(k);
+    for (const v of event.versions)
+      this.answers.set(
+        v.uuid,
+        new Set(
+          v.questions
+            .filter((q) => q.status === "answered" && q.user_answer?.trim())
+            .map((q) => q.id),
+        ),
+      );
     for (const v of event.versions)
       this.evidence.set(v.uuid, {
         displayId: v.displayId,

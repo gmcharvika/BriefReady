@@ -103,6 +103,8 @@ assert.throws(
 const frozen = serialize(changed);
 const firstId = project.identities[0].uuid;
 const restored = restore(changed, project.headRevisionId, firstId);
+const { checkCriteria } = await import("./criteria.test.mjs");
+await checkCriteria({ project, changed, read });
 const { checkAdvice } = await import("./guidance.test.mjs");
 await checkAdvice(project, changed, read);
 const { checkQuality } = await import("./quality.test.mjs");
@@ -201,7 +203,7 @@ delete legacy.history;
 delete legacy.headRevisionId;
 legacy.schemaVersion = 1;
 const migrated = await read(JSON.stringify(legacy));
-assert.equal(migrated.schemaVersion, 6);
+assert.equal(migrated.schemaVersion, 7);
 assert.equal(migrated.history.length, 1);
 assert.equal(migrated.history[0].source, "import");
 assert.equal(migrated.history[0].at, null);
@@ -260,7 +262,7 @@ for (const corrupt of [
   (p) => (p.history[2].decisions[0].state = "approved"),
   (p) => (p.history[0].at = "not-a-date"),
   (p) => (p.history[2].answers[0].answer = "Unrelated"),
-  (p) => (p.schemaVersion = 7),
+  (p) => (p.schemaVersion = 8),
   (p) => (p.projectId = "bad"),
   (p) => (p.identities[0].uuid = p.identities[1].uuid),
   (p) => (p.identities[1].apiId = p.identities[0].apiId),
@@ -301,7 +303,10 @@ const withDiscovery = await checkIntake(adapter, {
   analyze,
   draft,
 });
-const v4 = { ...withDiscovery, schemaVersion: 4 };
+const v4 = { ...structuredClone(withDiscovery), schemaVersion: 4 };
+for (const event of v4.history)
+  if (event.change?.content?.kind === "criterion")
+    delete event.change.content.answerIds;
 delete v4.dismissals;
 delete v4.document;
 assert.deepEqual(await read(JSON.stringify(v4)), withDiscovery);

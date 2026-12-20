@@ -116,6 +116,7 @@ class Pin(BaseModel):
 
 class Criterion(BaseModel):
     kind: Literal["criterion"]
+    answerIds: list[str] = Field(max_length=100)
     condition: str = Field(min_length=1, max_length=2000)
     expected: str = Field(min_length=1, max_length=2000)
     threshold: str | None = Field(max_length=100)
@@ -190,7 +191,7 @@ class QualityDismissal(BaseModel):
 
 class Project(BaseModel):
     format: Literal["BriefReady Project"]
-    schemaVersion: Literal[6]
+    schemaVersion: Literal[7]
     dismissals: list[QualityDismissal] = Field(max_length=10000)
     document: DocumentDraft | None
     discovery: Discovery | None

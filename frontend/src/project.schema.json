@@ -307,6 +307,14 @@
           "type": "string",
           "maxLength": 12000
         },
+        "answerIds": {
+          "items": {
+            "type": "string",
+            "maxLength": 12000
+          },
+          "maxItems": 100,
+          "type": "array"
+        },
         "condition": {
           "maxLength": 2000,
           "minLength": 1,
@@ -342,6 +350,7 @@
       },
       "required": [
         "kind",
+        "answerIds",
         "condition",
         "expected",
         "threshold",
@@ -1554,7 +1563,7 @@
       "maxLength": 12000
     },
     "schemaVersion": {
-      "const": 6,
+      "const": 7,
       "type": "integer"
     },
     "dismissals": {

@@ -14,6 +14,7 @@ import {
   LoaderCircle,
   Tags,
   ScanSearch,
+  ClipboardCheck,
 } from "lucide-react";
 import {
   api,
@@ -36,6 +37,7 @@ import { ProjectHistory } from "./History";
 import { incomplete } from "./guidance";
 import { Questions } from "./Questions";
 import { Document } from "./Document";
+import { Studio } from "./Studio";
 import { Quality } from "./Cockpit";
 import { Classifier } from "./Classifier";
 import type { Scratchpad } from "./classification";
@@ -55,6 +57,7 @@ const pages = [
   "Project history",
   "Classifier",
   "Quality cockpit",
+  "Acceptance criteria",
 ];
 const icons = [
   House,
@@ -65,6 +68,7 @@ const icons = [
   History,
   Tags,
   ScanSearch,
+  ClipboardCheck,
 ];
 function App() {
   const [locked, lock] = useState(false);
@@ -587,6 +591,7 @@ function App() {
           )}
           {brief && page === 3 && (
             <Document
+              project={project}
               displayIds={displayIds}
               originals={[
                 ...(project.initial?.requirements ?? []),
@@ -600,8 +605,17 @@ function App() {
           )}
           {page === 4 &&
             (model ? <Lab model={model} /> : <p>Model metadata required.</p>)}
+          {page === 8 && (
+            <Studio
+              project={project}
+              initialId={target}
+              go={go}
+              update={(p) => replace(p, true)}
+            />
+          )}
           {page === 7 && (
             <Quality
+              criteria={(id) => go(8, id)}
               initialId={target}
               project={project}
               update={(p) => replace(p, true)}

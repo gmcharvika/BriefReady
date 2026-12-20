@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, History as Clock, RotateCcw } from "lucide-react";
+import { criterionEvents } from "./criteria";
 import { restore } from "./project";
 import { timeline, type Entry } from "./revisions";
 import type { Project, ProjectEvent, RequirementVersion } from "./projectTypes";
@@ -213,7 +214,9 @@ function Comparison({
   );
 }
 
-function selectable(history: ProjectEvent[]) {
+function selectable(project: Project) {
+  const history = project.history;
+  const criteria = criterionEvents(project);
   const { heads, entries } = timeline(history);
   const numbers = new Map<string, number>();
   const counts = new Map<string, number>();
@@ -243,12 +246,14 @@ function selectable(history: ProjectEvent[]) {
         key: event.id + entry.after.version.uuid,
         tags: changes(entry),
       }));
+      if (criteria.has(event.id))
+        list.push({ event, key: event.id + "criterion", tags: ["Criterion"] });
       if (event.generalQuestions.length)
         list.push({ event, key: event.id, tags: ["Clarification"] });
       return list;
     })
     .reverse();
-  return { rows, heads, numbers };
+  return { rows, heads, numbers, criteria };
 }
 
 export function ProjectHistory({
@@ -258,8 +263,8 @@ export function ProjectHistory({
   project: Project;
   apply: (before: Project, after: Project) => void;
 }) {
-  const { rows, heads, numbers } = useMemo(
-    () => selectable(project.history),
+  const { rows, heads, numbers, criteria } = useMemo(
+    () => selectable(project),
     [project.history],
   );
   const [requirement, filter] = useState("");
@@ -271,10 +276,16 @@ export function ProjectHistory({
   const [limit, setLimit] = useState(40);
   const visible = rows.filter(
     (r) =>
-      (!requirement || r.entry?.after.version.uuid === requirement) &&
+      (!requirement ||
+        r.entry?.after.version.uuid === requirement ||
+        (!r.entry &&
+          criteria
+            .get(r.event.id)
+            ?.edit.requirements.some((a) => a.uuid === requirement))) &&
       (!kind || r.tags.includes(kind)),
   );
   const row = visible.find((r) => r.key === selected) ?? visible[0];
+  const criterion = row && criteria.get(row.event.id);
   const entry = row?.entry;
   const version = entry?.after.version;
   const current = version && heads.get(version.uuid);
@@ -386,7 +397,10 @@ export function ProjectHistory({
                             {labels[item.event.source]}
                           </strong>
                           <span>
-                            {item.tags.join(" · ")}
+                            {item.tags.includes("Criterion")
+                              ? "Criterion " +
+                                criteria.get(item.event.id)?.label
+                              : item.tags.join(" · ")}
                             {item.event.source === "review" && item.entry
                               ? " · " + states[item.entry.after.review]
                               : ""}
@@ -416,6 +430,38 @@ export function ProjectHistory({
                 </div>
                 <h2>{version && version.displayId + " · "}What changed?</h2>
                 <p role="status">{row.event.reason}</p>
+                {criterion && criterion.edit.content.kind === "criterion" && (
+                  <div>
+                    <h3>Criterion {criterion.label}</h3>
+                    <p>
+                      {criterion.edit.uuid} / {criterion.edit.origin}
+                    </p>
+                    <p>
+                      {criterion.edit.requirements
+                        .map(
+                          (r) =>
+                            heads.get(r.uuid)?.version.displayId +
+                            " (revision " +
+                            numbers.get(r.versionId + r.uuid) +
+                            ")",
+                        )
+                        .join(", ")}
+                    </p>
+                    <p>Condition: {criterion.edit.content.condition}</p>
+                    <p>Expected: {criterion.edit.content.expected}</p>
+                    {criterion.edit.content.threshold && (
+                      <p>
+                        Target: {criterion.edit.content.threshold}{" "}
+                        {criterion.edit.content.units}
+                      </p>
+                    )}
+                    {!!criterion.edit.content.answerIds.length && (
+                      <p>
+                        Answers: {criterion.edit.content.answerIds.join(", ")}
+                      </p>
+                    )}
+                  </div>
+                )}
                 {row.event.intake && (
                   <details>
                     <summary>

@@ -114,7 +114,7 @@ async function checkBrowser() {
       assert.deepEqual(await projectDownload(), file === v2 ? expected : file);
     }
     console.log(
-      "PASS: production hosted v2 migration and populated v6 project round trip",
+      "PASS: production hosted v2 migration and populated v7 project round trip",
     );
     await page
       .locator("nav button")
@@ -129,6 +129,22 @@ async function checkBrowser() {
     await entry.getByRole("button", { name: "Clear draft" }).click();
     console.log(
       "PASS: hosted suggestion saved as draft only, unchanged brief and history",
+    );
+    await button("Acceptance criteria").click();
+    await page
+      .getByRole("combobox", { name: "Requirement", exact: true })
+      .selectOption({ index: 1 });
+    await page
+      .locator(".ac-card")
+      .getByText("approved", { exact: true })
+      .waitFor();
+    await button("Final brief").click();
+    await page
+      .locator("article")
+      .getByText(/Expected result: Timely response/)
+      .waitFor();
+    console.log(
+      "PASS: production Studio renders linked criterion and approved final brief",
     );
     await button("Quality cockpit").click();
     await page.getByRole("button", { name: /Test coverage/ }).click();
@@ -273,6 +289,13 @@ async function checkBrowser() {
     });
   };
   assert.equal(await p.evaluate(() => window.devicePixelRatio), 1);
+  if (process.argv.includes("--criteria")) {
+    const { checkStudio } = await import("./studio.mjs");
+    await checkStudio(p, capture);
+    assert.equal(attempted, 3);
+    assert.deepEqual(errors, []);
+    return;
+  }
   await btn("Quality cockpit").press("Enter");
   await see("No requirements yet");
   await btn("Go to workspace").click();
@@ -396,7 +419,7 @@ async function checkBrowser() {
   await answerStatus.selectOption("");
   await btn("Final brief").first().click();
   await p.locator("article").waitFor();
-  await see("Confirmed criterion · Q-001 · Under one second");
+  await see("Confirmed answer · Q-001 · Under one second");
   await capture("final-brief");
   const before = posts;
   for (const fmt of ["JSON", "Markdown"]) {
@@ -447,6 +470,7 @@ async function checkBrowser() {
       "Project history",
       "Classifier",
       "Quality cockpit",
+      "Acceptance criteria",
     ]) {
       await btn("Toggle navigation").click();
       await p.locator("nav .links").getByRole("button", { name: page }).click();

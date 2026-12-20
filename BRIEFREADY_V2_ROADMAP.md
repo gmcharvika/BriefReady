@@ -52,13 +52,18 @@ between predictions, user corrections and human approval.
   inspect related requirements, edit an optional starting point or decide
   later. Version 6 keeps drafts separate from submitted answers. See the
   [priority rules and verification](reports/stage10b.md).
+- **10C** Acceptance criteria supports local source-based and custom drafts,
+  shared links, explicit decisions and stale revision review. Version 7
+  records confirmed answer IDs within pinned requirement revisions. Only
+  current approved criteria enter final exports. See the [verification
+  record](reports/stage10c.md).
 
 Project files support up to 4 MiB. Treat imported decisions as user-supplied.
-The current UI shows requirement decisions. Editing criteria, relationships,
+The UI supports requirement and criterion decisions. Editing relationships,
 test cases and proposals remains a domain API capability.
 
-**Recommended next stage** Add reviewable acceptance criteria with measurable
-targets, explicit approval and links to the current requirement revisions.
+**Recommended next stage** Build a readiness overview linking outstanding questions,
+missing evidence and reviews to the relevant project views.
 The map, interactive impact analysis, Test Case Studio and traceability
 matrix remain later product work.
 

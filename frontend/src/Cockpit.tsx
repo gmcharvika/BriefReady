@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ScanSearch, ArrowRight, RotateCcw, X } from "lucide-react";
 import { quality, rules, findingKey, type QualityRow } from "./quality";
 import { names, type Project, type QualityDismissal } from "./projectTypes";
+import { studioData } from "./criteria";
 import { serialize } from "./project";
 import "./cockpit.css";
 
@@ -12,11 +13,13 @@ const mismatch = ({ r }: QualityRow) =>
   !!r.gemini_suggested_category &&
   r.gemini_suggested_category !== r.ml_prediction.predicted_label;
 export function Quality({
+  criteria,
   initialId,
   project,
   update,
   start,
 }: {
+  criteria: (id: string) => void;
   initialId: string;
   project: Project;
   update: (p: Project) => void;
@@ -26,6 +29,7 @@ export function Quality({
     () => quality(project),
     [project],
   );
+  const studio = useMemo(() => studioData(project), [project]);
   const [metric, select] = useState("");
   const [inverse, invert] = useState(false);
   const [query, search] = useState(initialId);
@@ -313,6 +317,15 @@ export function Quality({
               {x.criteria.filter((c) => c.tests.length).length} with linked
               approved tests
             </p>
+            {x.criteria.length > 0 && !studio.targeted(x.subject.uuid) && (
+              <p>
+                No approved numeric target detected. Is the result directly
+                observable?
+              </p>
+            )}
+            <button onClick={() => criteria(x.subject.uuid)}>
+              Criteria for {x.displayId}
+            </button>
             {x.r.gemini_suggested_category && (
               <p>
                 ML · {x.r.ml_prediction.predicted_name} / Gemini ·{" "}

@@ -1,0 +1,124 @@
+.studio p,
+.ac-dialog p {
+  line-height: 1.55;
+  color: #55514b;
+  margin: 9px 0 16px;
+}
+.ac-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+.ac-actions label {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.ac-filters button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.studio select,
+.ac-dialog textarea,
+.ac-dialog input:not([type="checkbox"]) {
+  display: block;
+  width: 100%;
+  margin: 6px 0 15px;
+}
+.studio label,
+.ac-dialog label {
+  display: block;
+  min-width: 0;
+}
+.ac-card,
+.ac-source {
+  padding: clamp(15px, 2vw, 24px);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  margin-bottom: 16px;
+  background: var(--paper);
+}
+.ac-source {
+  background: #edf0df;
+}
+.ac-card h3,
+.ac-source h3 {
+  font-size: 20px;
+  margin: 12px 0;
+  line-height: 1.35;
+}
+.ac-state {
+  padding: 4px 10px;
+  font-size: 14px;
+  background: #eee9fa;
+  border-radius: 6px;
+  text-transform: capitalize;
+}
+.ac-state.approved {
+  background: #deebc6;
+  color: #394925;
+}
+.ac-state.rejected,
+.ac-state.stale,
+.studio .ac-warn,
+.ac-dialog .ac-warn {
+  background: #fbe5d9;
+  color: #81351c;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+.ac-card .ac-actions:first-child {
+  margin: 0;
+  justify-content: space-between;
+}
+.ac-dialog {
+  width: 620px;
+  max-width: 94vw;
+  max-height: 90dvh;
+  overflow: auto;
+  border-radius: 16px;
+}
+.ac-dialog fieldset {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  max-height: 170px;
+  overflow: auto;
+  margin: 12px 0;
+  padding: 12px;
+  min-width: 0;
+}
+.ac-dialog fieldset label {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 4px;
+  align-items: start;
+  font-size: 14px;
+  padding: 6px 0;
+  font-weight: 450;
+}
+.ac-dialog input[type="checkbox"] {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  margin-right: 8px;
+  accent-color: #536933;
+}
+.ac-dialog .ac-actions {
+  justify-content: flex-end;
+}
+.ac-dialog [role="alert"] {
+  color: #902e19;
+}
+@media (max-width: 800px) {
+  .studio .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio .panel {
+    position: static;
+  }
+  .ac-dialog {
+    padding: 16px;
+  }
+}

@@ -1,3 +1,5 @@
+import type { Project } from "./projectTypes";
+import { approvedCriteria } from "./criteria";
 import { Download, Printer } from "lucide-react";
 import { comparison, modeOf, modes, type Brief } from "./api";
 function download(filename: string, content: string, type: string) {
@@ -8,6 +10,7 @@ function download(filename: string, content: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 export function Document({
+  project,
   displayIds,
   brief: b,
   name,
@@ -15,6 +18,7 @@ export function Document({
   reviewed,
   originals,
 }: {
+  project: Project;
   displayIds: Map<string, string>;
   brief: Brief;
   name: string;
@@ -22,6 +26,7 @@ export function Document({
   reviewed: string[];
   originals: Brief["requirements"];
 }) {
+  const criteria = approvedCriteria(project);
   const title = modes[modeOf(b)] + " · " + b.brief_id;
   const records = b.requirements.map((r) => {
     const source = originals.find((x) => x.id === r.id) || r;
@@ -57,7 +62,7 @@ export function Document({
             : b.mode === "ml_only"
               ? "Local sentence splitting and independent ML classification."
               : "Gemini extraction with independent ML classification.",
-          "Model labels are uncalibrated. Submitted criteria and model matches do not imply human approval.",
+          "Model labels are uncalibrated. Confirmed answers and model matches do not imply requirement approval.",
         ],
       ],
     ],
@@ -83,7 +88,7 @@ export function Document({
               : "",
             ...links.map((q) =>
               q.answer
-                ? "Confirmed criterion · " + q.id + " · " + q.answer
+                ? "Confirmed answer · " + q.id + " · " + q.answer
                 : "Open clarification · " + q.id + " · " + q.question,
             ),
             "ML · " +
@@ -127,6 +132,28 @@ export function Document({
           ]),
       ],
     ),
+    [
+      "Approved acceptance criteria",
+      criteria.map((c) => [
+        c.requirements
+          .map((r) => r.displayId + " (revision " + r.revision + ")")
+          .join(", ") +
+          " / " +
+          c.uuid,
+        "Condition: " + c.content.condition,
+        "Expected result: " + c.content.expected,
+        c.content.threshold
+          ? "Target: " +
+            [c.content.threshold, c.content.units].filter(Boolean).join(" ")
+          : "",
+        "Origin: " + c.origin + " / Approval does not establish test success.",
+        ...c.requirements.flatMap((r) =>
+          r.answers.map(
+            (a) => "Evidence: " + r.displayId + " / " + a.id + " / " + a.answer,
+          ),
+        ),
+      ]),
+    ],
     [
       "Answer history",
       b.confirmed_answers.map((a, i) => [
@@ -201,6 +228,7 @@ export function Document({
                   projectName: name,
                   sessionApprovals: approved,
                   requirementRecords: records,
+                  approvedAcceptanceCriteria: criteria,
                   brief: b,
                 },
                 null,
@@ -233,9 +261,7 @@ export function Document({
                     line && (
                       <p
                         className={
-                          line.startsWith("Confirmed criterion")
-                            ? "criterion"
-                            : ""
+                          line.startsWith("Confirmed answer") ? "criterion" : ""
                         }
                         key={j}
                       >

@@ -168,7 +168,7 @@ export for sharing after checking its contents.
 
 Expand **Project files** in the sidebar (on narrow screens open navigation first).
 Use **New project**, **Save project** and **Open project**. Save downloads a
-version 6 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
+version 7 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
 before closing. Files are plain text, so store them privately and keep secrets
 out of all free-text fields. No autosave, browser storage or hosted database
 is used. Imported decisions are user-supplied and do not authenticate an author.
@@ -199,6 +199,27 @@ in effect until you explicitly submit the revision.
 workflow. Clear filters if they hide any drafts. Saving a project preserves
 drafts and deferrals without confirming them. Guidance requires no extra
 model calls. See the [priority rules and limitations](reports/stage10b.md).
+
+### Acceptance criteria
+
+Choose **Acceptance criteria** or open a requirement from **Quality cockpit**.
+A criterion describes when to check something and what outcome to expect.
+Select a requirement or a confirmed answer as the starting point, then
+**Generate draft**. Check the wording and any extracted limit. Replace
+marked gaps with agreed information or ask for clarification. **Custom
+criterion** starts empty. Select multiple requirements to share a criterion.
+
+**Save draft** adds a pending revision to the project. Use **Save project**
+to download it. Approval, rejection and review are separate decisions.
+Approving a criterion does not approve a requirement or record a test pass.
+A stale version retains its original evidence. Check the current wording
+and select applicable answers again before saving a fresh revision.
+
+The numeric filter helps locate missing targets. Some outcomes can be
+verified without numbers. The final brief, Markdown and print views list
+current approved criteria. JSON adds `approvedAcceptanceCriteria`. Confirmed
+clarification answers are labelled separately. See [generation rules and
+limitations](reports/stage10c.md).
 
 ### Quality cockpit
 
@@ -246,21 +267,20 @@ method and submitted description on new analysis events in Project history.
 Version 5 adds the document draft and original extraction for document
 analyses. Versions 1 through 4 open without a document draft. Earlier methods
 remain unknown where unrecorded. Keep your original file when saving a new
-version 6 copy. Versions 1 through 5 open with no dismissed quality suggestions.
-Earlier clients cannot open version 6 files.
+version 7 copy. Versions 1 through 5 open with no dismissed quality suggestions.
+Version 7 records criterion links to confirmed answers. Earlier projects
+migrate without inferring these links. Earlier clients cannot open version 7 files.
 Opening, migration and committing new history enforce the same 4 MiB
 limit. If a migration or change would exceed it, BriefReady rejects the operation
 without deleting older entries. Keep the original file and use a separate project
 if necessary. History is a local record with no signature.
 
-Version 5 preserves linked acceptance criteria, test cases and results,
-relationships and proposed impacts. These records currently have a
-[domain API](STAGE8_DESIGN.md#stages-8d-and-8e). Their editors and visual
-views are planned. An approved criterion change or a change to an upstream
+The [domain API](STAGE8_DESIGN.md#stages-8d-and-8e) preserves linked
+acceptance criteria, test cases and results, relationships and proposals.
+The acceptance criteria editor uses the same operations. An approved criterion change or a change to an upstream
 requirement can reopen human review. A restoration creates a fresh revision
-and cannot reinstate an older approval. Final brief exports and clarification
-requests still use the existing brief format. Use **Save project** to retain
-the additional records.
+and cannot reinstate an older approval. Clarification requests keep the existing
+API contract. Use **Save project** to retain all records and review history.
 
 The project schema and TypeScript types are generated from Pydantic. From
 the repository root run `.\.venv\Scripts\python.exe -B scripts/project_schema.py --check`
@@ -276,6 +296,7 @@ Run inside `frontend` with ports 18752 and 18751 free. The Windows smoke test us
 node project.test.mjs
 npm.cmd run lint
 npm.cmd run build
+npm.cmd test -- --criteria
 npm.cmd test
 npm.cmd test -- --mock-live
 npm.cmd test -- --hosted
@@ -283,7 +304,8 @@ npm.cmd test -- --hosted
 
 Use `node smoke.mjs --discovery --screenshots` for just the guided Chrome
 workflow or `node smoke.mjs --documents --screenshots` for document intake.
-Use `npm.cmd test -- --screenshots` for all three workflows. These write local images to the ignored `frontend/screenshots/` directory.
+Use `node smoke.mjs --criteria --screenshots` for the Studio and
+`npm.cmd test -- --screenshots` for the main browser regression. These write local images to the ignored `frontend/screenshots/` directory.
 
 Reviews include approvals. Pending means no human review on this version. Changes to a requirement or its linked questions clear that review. The match rate compares ML to the indicated source only where a suggestion exists.
 

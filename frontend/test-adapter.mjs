@@ -2,7 +2,7 @@ import { build } from "esbuild";
 const bundle = await build({
   stdin: {
     contents:
-      'export * from "./src/guidance"; export * from "./src/quality"; export * from "./src/intake"; export * from "./src/project"; export * from "./src/trace"; export {setDemoCode} from "./src/api";',
+      'export * from "./src/criteria"; export * from "./src/guidance"; export * from "./src/quality"; export * from "./src/intake"; export * from "./src/project"; export * from "./src/trace"; export {setDemoCode} from "./src/api";',
     resolveDir: process.cwd(),
   },
   bundle: true,
@@ -42,6 +42,7 @@ export function populated(project) {
   }
   const criterion = add([b], {
     kind: "criterion",
+    answerIds: [],
     condition: "ProjectOnlyMarker",
     expected: "Timely response",
     threshold: "2",
