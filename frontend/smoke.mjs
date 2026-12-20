@@ -95,6 +95,7 @@ async function checkBrowser() {
       schemaVersion: 2,
       history: sample.history.map(({ change, intake, ...event }) => event),
     };
+    delete v2.report;
     delete v2.dismissals;
     delete v2.document;
     delete v2.discovery;
@@ -114,7 +115,7 @@ async function checkBrowser() {
       assert.deepEqual(await projectDownload(), file === v2 ? expected : file);
     }
     console.log(
-      "PASS: production hosted v2 migration and populated v8 project round trip",
+      "PASS: production hosted v2 migration and populated v9 project round trip",
     );
     await page
       .locator("nav button")
@@ -170,6 +171,12 @@ async function checkBrowser() {
     console.log(
       "PASS: production Studio renders linked criterion and approved final brief",
     );
+    const word = page.waitForEvent("download");
+    await button("DOCX").click();
+    assert((await readFile(await (await word).path())).length > 1000);
+    await button("Inspect matrix").click();
+    assert.equal(await page.locator(".rtm tbody tr").count(), 5);
+    console.log("PASS: production DOCX download and traceability matrix");
     await button("Quality cockpit").click();
     await page.getByRole("button", { name: /Test coverage/ }).click();
     assert.equal(await page.locator(".q-item").count(), 1);
@@ -313,6 +320,13 @@ async function checkBrowser() {
     });
   };
   assert.equal(await p.evaluate(() => window.devicePixelRatio), 1);
+  if (process.argv.includes("--report")) {
+    const { checkReport } = await import("./report.mjs");
+    await checkReport(p, capture);
+    assert.equal(attempted, 1);
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes("--cases")) {
     const { checkCases } = await import("./cases.mjs");
     await checkCases(p, capture);
@@ -478,7 +492,7 @@ async function checkBrowser() {
       "Q-002",
       "REQ-001",
     ])
-      assert(contents.includes(value));
+      assert(contents.includes(value), fmt + " missing " + value);
     if (fmt === "JSON") {
       const data = JSON.parse(contents);
       assert.equal(data.brief.unresolved_questions_count, 1);
@@ -519,6 +533,7 @@ async function checkBrowser() {
       "Requirement map",
       "Impact analyzer",
       "Test Case Studio",
+      "Traceability matrix",
     ]) {
       await btn("Toggle navigation").click();
       await p.locator("nav .links").getByRole("button", { name: page }).click();

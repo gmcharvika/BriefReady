@@ -70,7 +70,7 @@ export async function checkStudio(p, capture) {
   await menu();
   const saved = await download("Save project");
   const file = JSON.parse(saved);
-  assert.equal(file.schemaVersion, 8);
+  assert.equal(file.schemaVersion, 9);
   assert.equal(file.identities[2].review, "pending");
   await menu();
   await p.locator(".project input[type=file]").setInputFiles({
@@ -139,6 +139,6 @@ export async function checkStudio(p, capture) {
   await click("Save draft");
   await card.first().getByText("Pending review").waitFor();
   console.log(
-    "PASS: criterion generation, keyboard navigation, shared custom editing, approval, rejection, v8 save/reopen, history, approved-only exports, stale revision and mobile recheck",
+    "PASS: criterion generation, keyboard navigation, shared custom editing, approval, rejection, v9 save/reopen, history, approved-only exports, stale revision and mobile recheck",
   );
 }

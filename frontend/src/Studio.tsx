@@ -290,7 +290,7 @@ export function Studio({
 }) {
   const data = useMemo(() => studioData(project), [project]);
   const { active, records, evidence, forRequirement, targeted } = data;
-  const [selected, select] = useState(initialId);
+  const [selected, select] = useState(initialId.split("/")[0]);
   const [filter, show] = useState("");
   const [answer, choose] = useState("");
   const [draft, edit] = useState<Draft>();
@@ -306,7 +306,12 @@ export function Studio({
         : stale.some((c) => c.requirements.some((r) => r.uuid === a.uuid))),
   );
   const current = options.find((a) => a.uuid === selected) ?? options[0];
-  const list = current ? forRequirement(current.uuid) : [];
+  const focusId = initialId.split("/")[1];
+  const list = current
+    ? forRequirement(current.uuid).sort(
+        (a, b) => Number(b.uuid === focusId) - Number(a.uuid === focusId),
+      )
+    : [];
   function reset(id: string) {
     select(id);
     choose("");

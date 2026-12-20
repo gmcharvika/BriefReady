@@ -55,7 +55,7 @@ between predictions, user corrections and human approval.
 - **10C** Acceptance criteria supports local source-based and custom drafts,
   shared links, explicit decisions and stale revision review. Version 7
   records confirmed answer IDs within pinned requirement revisions. Only
-  current approved criteria enter final exports. See the [verification
+  current approved criteria enter approved-content reports. See the [verification
   record](reports/stage10c.md).
 - **11** Workspace links to outstanding questions, human reviews and test
   coverage. Requirement map and List share the same recorded relationships.
@@ -69,15 +69,20 @@ between predictions, user corrections and human approval.
 - **13** Test Case Studio links versioned scenarios to criteria and requirements.
   Review designs, inspect coverage and export filtered CSV or Markdown.
   See [verification and limitations](reports/stage13.md).
+- **14** The interactive traceability matrix links sources, classification,
+  clarifications, designs and relationships. Final brief prepares a configurable
+  software requirements specification with draft and approved-content views.
+  Project version 9 retains report settings. See [verification and export
+  boundaries](reports/stage14.md).
 
 Project files support up to 4 MiB. Treat imported decisions as user-supplied.
 The UI supports requirement, criterion, relationship and proposal decisions.
 Test design is editable in the Studio. Recording execution results remains a
 domain API operation.
 
-**Recommended next stage** Build the traceability matrix using source,
-requirement, criterion and test revisions. Show approval and execution
-separately, including gaps and stale evidence.
+**Recommended next stage** Complete release readiness checks, including
+project recovery, accessibility, performance, security and cross-reader
+document verification. Keep deployment behind separate authorization.
 
 ## Product plan
 

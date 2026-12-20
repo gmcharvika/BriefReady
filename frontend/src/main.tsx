@@ -37,6 +37,8 @@ import { Review } from "./Review";
 import { ProjectHistory } from "./History";
 import { incomplete } from "./guidance";
 import { Questions } from "./Questions";
+import { Matrix } from "./Traceability";
+import { TableProperties } from "lucide-react";
 import { Document } from "./Document";
 import { Analyzer, type Scenario } from "./Analyzer";
 import { TestStudio } from "./TestStudio";
@@ -67,6 +69,7 @@ const pages = [
   "Requirement map",
   "Impact analyzer",
   "Test Case Studio",
+  "Traceability matrix",
 ];
 const icons = [
   House,
@@ -81,6 +84,7 @@ const icons = [
   Network,
   GitCompareArrows,
   ListTodo,
+  TableProperties,
 ];
 function App() {
   const [locked, lock] = useState(false);
@@ -622,19 +626,13 @@ function App() {
           {brief && page === 3 && (
             <Document
               project={project}
-              displayIds={displayIds}
-              originals={[
-                ...(project.initial?.requirements ?? []),
-                ...project.addedOriginals,
-              ]}
-              reviewed={reviewed}
-              brief={brief}
-              name={name}
-              approved={approved}
+              configure={(report) => change({ report })}
+              go={go}
             />
           )}
           {page === 4 &&
             (model ? <Lab model={model} /> : <p>Model metadata required.</p>)}
+          {page === 12 && <Matrix project={project} go={go} />}
           {page === 11 && (
             <TestStudio
               project={project}

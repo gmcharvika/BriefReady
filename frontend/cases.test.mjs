@@ -87,6 +87,7 @@ export async function checkCases(project, read) {
   assert.deepEqual(await read(api.serialize(p)), p);
   const migrated = structuredClone(before);
   migrated.schemaVersion = 7;
+  delete migrated.report;
   for (const e of migrated.history)
     if (e.change?.content) delete e.change.content.operation;
   assert.deepEqual(await read(JSON.stringify(migrated)), before);

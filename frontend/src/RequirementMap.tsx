@@ -228,8 +228,12 @@ export function RequirementMap({
   const [category, filter] = useState("");
   const [review, state] = useState("");
   const [relation, kind] = useState("");
-  const [selection, pick] = useState(initialRoot);
-  const [root, setRoot] = useState(initialRoot);
+  const [selection, pick] = useState(
+    initialRoot.replace("node/", "").split("/")[0],
+  );
+  const [root, setRoot] = useState(
+    initialRoot.startsWith("node/") ? "" : initialRoot,
+  );
   const impact = useMemo(
     () => (graph.byId.has(root) ? impactReport(project, root) : undefined),
     [project, graph, root],
@@ -267,7 +271,12 @@ export function RequirementMap({
     (e) => drawable(e) && e.requirements.every((r) => ids.has(r.uuid)),
   );
   const selected = visible.find((n) => n.uuid === selection) ?? visible[0];
-  const allLinks = selected ? incident.get(selected.uuid)! : [];
+  const preferred = initialRoot.split("/")[2];
+  const allLinks = selected
+    ? [...incident.get(selected.uuid)!].sort(
+        (a, b) => Number(b.uuid === preferred) - Number(a.uuid === preferred),
+      )
+    : [];
   const matches = new Set(filtered);
   const connected =
     relation && relation !== "isolated"

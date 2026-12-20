@@ -15,6 +15,7 @@ export async function checkIntake(
   } = api;
   const legacy = structuredClone(populated);
   legacy.schemaVersion = 3;
+  delete legacy.report;
   delete legacy.dismissals;
   delete legacy.document;
   delete legacy.discovery;

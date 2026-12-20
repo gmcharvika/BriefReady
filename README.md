@@ -168,7 +168,7 @@ export for sharing after checking its contents.
 
 Expand **Project files** in the sidebar (on narrow screens open navigation first).
 Use **New project**, **Save project** and **Open project**. Save downloads a
-version 8 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
+version 9 UTF-8 `.briefready.json` file, up to 4 MiB. Verify the download
 before closing. Files are plain text, so store them privately and keep secrets
 out of all free-text fields. No autosave, browser storage or hosted database
 is used. Imported decisions are user-supplied and do not authenticate an author.
@@ -180,6 +180,38 @@ retains UUIDs and API IDs even when reordered. Open validates before replacing
 your work and does not submit project text. Analysis and clarification still
 require the API. A project saved in live mode requires local live access and
 confirmation to submit further live changes.
+
+### Traceability matrix
+
+Search the matrix by ID, source excerpt, classification, question, answer or
+linked design. Select a filter to narrow the table and **Export matrix CSV**
+to download matching rows. Project counts use all active requirements.
+A covered requirement has approved criteria with current approved tests for
+each. A recorded execution result is separate. Select a requirement or link
+to inspect it in its workspace. Scroll the table horizontally on small screens.
+
+### Prepare a software requirements specification
+
+In **Final brief**, set a title, author and version, choose at least one
+section and review the preview. The cover shows the project revision, open
+items and exclusions. Save the project to retain settings. Report edits do
+not change requirement reviews or create a new requirement revision.
+
+- **Draft** includes the active requirements and can include proposed designs.
+  Stale and rejected designs stay out of reports. Guided intake supplies
+  recorded users and constraints when available. Missing details are labelled.
+- **Approved content** limits requirements to human approvals. Each included
+  design or relationship needs its own approval and all its requirement
+  links in scope. Tests also need included criteria. General narrative is
+  withheld. Source excerpts and linked questions remain as context. Review
+  these before sharing, since an excerpt can mention other requirements.
+- **Print / PDF** opens the browser print dialog. Choose Save as PDF there.
+  **DOCX** creates an editable Word document locally. Markdown uses literal
+  blocks for project text. Report CSV uses one field per row. Matrix CSV
+  uses one requirement per row. Both protect spreadsheet formula prefixes.
+- Full draft JSON retains the original brief and compatibility records
+  alongside the report. Approved or customized section selections produce
+  report-only JSON. Report downloads cannot reopen the editable project.
 
 ### Test Case Studio
 
@@ -285,8 +317,8 @@ A stale version retains its original evidence. Check the current wording
 and select applicable answers again before saving a fresh revision.
 
 The numeric filter helps locate missing targets. Some outcomes can be
-verified without numbers. The final brief, Markdown and print views list
-current approved criteria. JSON adds `approvedAcceptanceCriteria`. Confirmed
+verified without numbers. Approved-content reports list current approved criteria for
+in-scope requirements. Full draft JSON adds `approvedAcceptanceCriteria`. Confirmed
 clarification answers are labelled separately. See [generation rules and
 limitations](reports/stage10c.md).
 
@@ -336,11 +368,13 @@ method and submitted description on new analysis events in Project history.
 Version 5 adds the document draft and original extraction for document
 analyses. Versions 1 through 4 open without a document draft. Earlier methods
 remain unknown where unrecorded. Keep your original file when saving a new
-version 8 copy. Versions 1 through 5 open with no dismissed quality suggestions.
+version 9 copy. Versions 1 through 5 open with no dismissed quality suggestions.
 Version 7 records criterion links to confirmed answers. Earlier projects
 migrate without inferring these links. Version 8 records the type of change and links each
 application to a specific proposal revision. Earlier proposals open as
-preview-only scenarios. Earlier clients cannot open version 8 files.
+preview-only scenarios. Version 9 adds report settings. Earlier projects
+open in draft mode with every section enabled and blank author and version.
+Earlier clients cannot open version 9 files.
 Opening, migration and committing new history enforce the same 4 MiB
 limit. If a migration or change would exceed it, BriefReady rejects the operation
 without deleting older entries. Keep the original file and use a separate project
@@ -370,6 +404,7 @@ npm.cmd run build
 npm.cmd test -- --map
 npm.cmd test -- --impact
 npm.cmd test -- --cases
+npm.cmd test -- --report
 npm.cmd test -- --criteria
 npm.cmd test
 npm.cmd test -- --mock-live

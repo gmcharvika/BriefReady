@@ -21,7 +21,7 @@ export function Questions({
   const [priority, prioritize] = useState("");
   const [status, filter] = useState(initialTarget === "open" ? "open" : "");
   const [target, focus] = useState(
-    initialTarget === "open" ? "" : initialTarget,
+    initialTarget === "open" ? "" : initialTarget.split("/")[0],
   );
   // Typing edits notes only. Rebuild when confirmed content or evidence changes.
   const items = useMemo(
@@ -36,15 +36,20 @@ export function Questions({
     ],
   );
   const open = items.filter(({ q }) => q.status === "open").length;
-  const visible = items.filter(
-    ({ q, priority: level, related }) =>
-      (!target || related.some((x) => x.subject.uuid === target)) &&
-      (!priority || priority === level) &&
-      (!status ||
-        status === q.status ||
-        (status === "later" && notes[q.id] === null && q.status === "open") ||
-        (status === "draft" && !!notes[q.id]?.trim())),
-  );
+  const preferred = initialTarget.split("/")[1];
+  const visible = items
+    .filter(
+      ({ q, priority: level, related }) =>
+        (!target || related.some((x) => x.subject.uuid === target)) &&
+        (!priority || priority === level) &&
+        (!status ||
+          status === q.status ||
+          (status === "later" && notes[q.id] === null && q.status === "open") ||
+          (status === "draft" && !!notes[q.id]?.trim())),
+    )
+    .sort(
+      (a, b) => Number(b.q.id === preferred) - Number(a.q.id === preferred),
+    );
   const drafts = Object.keys(notes).filter((id) => notes[id]?.trim());
   const count = drafts.length;
   const hidden = drafts.some((id) => !visible.some(({ q }) => q.id === id));

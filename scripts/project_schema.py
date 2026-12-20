@@ -194,9 +194,18 @@ class QualityDismissal(BaseModel):
     peer: Pin | None
 
 
+class ReportSettings(BaseModel):
+    title: str = Field(max_length=180)
+    author: str = Field(max_length=120)
+    version: str = Field(max_length=40)
+    approvedOnly: bool
+    sections: list[Literal["context", "functional", "quality", "criteria", "tests", "matrix", "answers", "corrections", "questions", "gaps", "history"]] = Field(min_length=1, max_length=11)
+
+
 class Project(BaseModel):
     format: Literal["BriefReady Project"]
-    schemaVersion: Literal[8]
+    schemaVersion: Literal[9]
+    report: ReportSettings | None
     dismissals: list[QualityDismissal] = Field(max_length=10000)
     document: DocumentDraft | None
     discovery: Discovery | None

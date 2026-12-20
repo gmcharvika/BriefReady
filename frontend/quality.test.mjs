@@ -112,6 +112,7 @@ export async function checkQuality({
     { ...restored, dismissals: [pinned] },
   );
   const legacy = { ...project, schemaVersion: 5 };
+  delete legacy.report;
   delete legacy.dismissals;
   assert.deepEqual(await read(JSON.stringify(legacy)), project);
   for (const dismissals of [
@@ -160,6 +161,6 @@ export async function checkQuality({
     ),
   );
   console.log(
-    "PASS: quality positive and negative rules, source, coverage, questions, revision and pair pins, rejected imports, v5 migration and v8 reopening",
+    "PASS: quality positive and negative rules, source, coverage, questions, revision and pair pins, rejected imports, v5 migration and v9 reopening",
   );
 }

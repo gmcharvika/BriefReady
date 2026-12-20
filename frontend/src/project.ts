@@ -220,7 +220,8 @@ export function emptyProject(): Project {
   const now = new Date().toISOString();
   return {
     format: "BriefReady Project",
-    schemaVersion: 8,
+    schemaVersion: 9,
+    report: null,
     dismissals: [],
     document: null,
     discovery: null,
@@ -276,6 +277,8 @@ export function validate(value: unknown): asserts value is Project {
 }
 
 function validateBase(p: Project) {
+  if (p.report)
+    check(new Set(p.report.sections).size === p.report.sections.length);
   if (p.document) {
     const { active, preview } = p.document;
     check(!(active && p.discovery?.active));
@@ -398,7 +401,8 @@ export async function openFile(file: Blob): Promise<Project> {
         value.schemaVersion === 5 ||
         value.schemaVersion === 6 ||
         value.schemaVersion === 7 ||
-        value.schemaVersion === 8),
+        value.schemaVersion === 8 ||
+        value.schemaVersion === 9),
     "Unsupported project version. Open it with a compatible version of BriefReady.",
   );
   // Earlier files cannot claim answer provenance. Only upgrade the parsed copy.
@@ -422,6 +426,7 @@ export async function openFile(file: Blob): Promise<Project> {
       }
     }
   }
+  if (value.schemaVersion < 9) check(!("report" in value));
   if (value.schemaVersion < 6) check(!("dismissals" in value));
   if (value.schemaVersion < 5) check(!("document" in value));
   if (value.schemaVersion < 4) check(!("discovery" in value));
@@ -431,6 +436,7 @@ export async function openFile(file: Blob): Promise<Project> {
       ...(schema.properties as Record<string, Rule>),
       schemaVersion: { const: 1 },
     };
+    delete properties.report;
     delete properties.dismissals;
     delete properties.document;
     delete properties.discovery;
@@ -439,6 +445,7 @@ export async function openFile(file: Blob): Promise<Project> {
     check(matches(value, { type: "object", properties }));
     const legacy = value as unknown as Omit<
       Project,
+      | "report"
       | "dismissals"
       | "schemaVersion"
       | "history"
@@ -448,7 +455,8 @@ export async function openFile(file: Blob): Promise<Project> {
     >;
     const base: Project = {
       ...legacy,
-      schemaVersion: 8,
+      schemaVersion: 9,
+      report: null,
       dismissals: [],
       document: null,
       discovery: null,
@@ -486,7 +494,8 @@ export async function openFile(file: Blob): Promise<Project> {
     const migrated = {
       ...value,
       history,
-      schemaVersion: 8,
+      schemaVersion: 9,
+      report: null,
       dismissals: [],
       document: null,
       discovery: null,
@@ -499,7 +508,8 @@ export async function openFile(file: Blob): Promise<Project> {
   if (value.schemaVersion === 4) {
     const migrated = {
       ...value,
-      schemaVersion: 8,
+      schemaVersion: 9,
+      report: null,
       dismissals: [],
       document: null,
     };
@@ -511,9 +521,9 @@ export async function openFile(file: Blob): Promise<Project> {
   }
   const current =
     value.schemaVersion === 5
-      ? { ...value, schemaVersion: 8, dismissals: [] }
-      : value.schemaVersion === 6 || value.schemaVersion === 7
-        ? { ...value, schemaVersion: 8 }
+      ? { ...value, schemaVersion: 9, report: null, dismissals: [] }
+      : value.schemaVersion < 9
+        ? { ...value, schemaVersion: 9, report: null }
         : value;
   validate(current);
   checkedText(current);

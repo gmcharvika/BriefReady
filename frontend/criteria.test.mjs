@@ -85,6 +85,7 @@ export async function checkCriteria({ project, changed, read }) {
   const original = populated(project);
   const old = structuredClone(original);
   old.schemaVersion = 6;
+  delete old.report;
   await assert.rejects(read(JSON.stringify(old)));
   for (const e of old.history)
     if (e.change?.content?.kind === "impact") delete e.change.content.operation;
@@ -93,6 +94,6 @@ export async function checkCriteria({ project, changed, read }) {
       delete e.change.content.answerIds;
   assert.deepEqual(await read(JSON.stringify(old)), original);
   console.log(
-    "PASS: criterion generation, confirmed answer pins, invalid imports, review gates, stale restoration, approved exports, v6 migration and v8 persistence",
+    "PASS: criterion generation, confirmed answer pins, invalid imports, review gates, stale restoration, approved exports, v6 migration and v9 persistence",
   );
 }

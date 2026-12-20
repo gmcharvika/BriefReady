@@ -67,6 +67,7 @@ const draft = {
 };
 const analyze = { project_description: draft.draft.text, mode: "demo" };
 const project = accept(draft, draft, analyze, first);
+await (await import("./report.test.mjs")).checkReport(project, read);
 await (await import("./cases.test.mjs")).checkCases(project, read);
 await (await import("./impact.test.mjs")).checkImpact(project, read);
 assert.equal(project.identities[0].displayId, "REQ-001");
@@ -206,8 +207,9 @@ delete legacy.discovery;
 delete legacy.history;
 delete legacy.headRevisionId;
 legacy.schemaVersion = 1;
+delete legacy.report;
 const migrated = await read(JSON.stringify(legacy));
-assert.equal(migrated.schemaVersion, 8);
+assert.equal(migrated.schemaVersion, 9);
 assert.equal(migrated.history.length, 1);
 assert.equal(migrated.history[0].source, "import");
 assert.equal(migrated.history[0].at, null);
@@ -266,7 +268,7 @@ for (const corrupt of [
   (p) => (p.history[2].decisions[0].state = "approved"),
   (p) => (p.history[0].at = "not-a-date"),
   (p) => (p.history[2].answers[0].answer = "Unrelated"),
-  (p) => (p.schemaVersion = 9),
+  (p) => (p.schemaVersion = 10),
   (p) => (p.projectId = "bad"),
   (p) => (p.identities[0].uuid = p.identities[1].uuid),
   (p) => (p.identities[1].apiId = p.identities[0].apiId),
@@ -314,6 +316,7 @@ for (const event of v4.history)
   if (event.change?.content?.kind === "criterion")
     delete event.change.content.answerIds;
 delete v4.dismissals;
+delete v4.report;
 delete v4.document;
 assert.deepEqual(await read(JSON.stringify(v4)), withDiscovery);
 const source = {

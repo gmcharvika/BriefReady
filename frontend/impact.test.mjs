@@ -5,6 +5,7 @@ export async function checkImpact(project, read) {
   const [a, b, c] = api.graphData(p).nodes;
   const legacy = structuredClone(p);
   legacy.schemaVersion = 7;
+  delete legacy.report;
   for (const e of legacy.history)
     if (e.change?.content) delete e.change.content.operation;
   assert.deepEqual(await read(JSON.stringify(legacy)), p);

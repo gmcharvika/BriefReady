@@ -1274,6 +1274,56 @@
       "type": "object",
       "additionalProperties": false
     },
+    "ReportSettings": {
+      "properties": {
+        "title": {
+          "maxLength": 180,
+          "type": "string"
+        },
+        "author": {
+          "maxLength": 120,
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 40,
+          "type": "string"
+        },
+        "approvedOnly": {
+          "type": "boolean"
+        },
+        "sections": {
+          "items": {
+            "enum": [
+              "context",
+              "functional",
+              "quality",
+              "criteria",
+              "tests",
+              "matrix",
+              "answers",
+              "corrections",
+              "questions",
+              "gaps",
+              "history"
+            ],
+            "type": "string",
+            "maxLength": 12000
+          },
+          "maxItems": 11,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "author",
+        "version",
+        "approvedOnly",
+        "sections"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
     "RequirementVersion": {
       "properties": {
         "uuid": {
@@ -1601,8 +1651,18 @@
       "maxLength": 12000
     },
     "schemaVersion": {
-      "const": 8,
+      "const": 9,
       "type": "integer"
+    },
+    "report": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReportSettings"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "dismissals": {
       "items": {
@@ -1738,6 +1798,7 @@
   "required": [
     "format",
     "schemaVersion",
+    "report",
     "dismissals",
     "document",
     "discovery",

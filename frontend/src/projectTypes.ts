@@ -195,6 +195,13 @@ export type Relationship = {
   relation: "depends-on" | "refines" | "conflicts-with";
   rationale: string;
 };
+export type ReportSettings = {
+  title: string;
+  author: string;
+  version: string;
+  approvedOnly: boolean;
+  sections: Array<"context" | "functional" | "quality" | "criteria" | "tests" | "matrix" | "answers" | "corrections" | "questions" | "gaps" | "history">;
+};
 export type RequirementVersion = {
   uuid: string;
   displayId: string;
@@ -235,7 +242,8 @@ export type VerifiedRequirement = {
 };
 export type Project = {
   format: "BriefReady Project";
-  schemaVersion: 8;
+  schemaVersion: 9;
+  report: ReportSettings | null;
   dismissals: Array<QualityDismissal>;
   document: DocumentDraft | null;
   discovery: Discovery | null;
