@@ -194,12 +194,14 @@ async function checkBrowser() {
     assert.deepEqual(guided.history, traced.history);
     console.log("PASS: hosted guided draft preserves existing trace history");
     const { checkDocuments } = await import("./documents.mjs");
-    await checkDocuments(
-      page,
-      () => 0,
-      () => {},
-      true,
-    );
+    let submissions = 0;
+    const count = (request) => {
+      if (request.method() === "POST") submissions++;
+    };
+    page.on("request", count);
+    await checkDocuments(page, () => submissions, () => {}, true);
+    page.off("request", count);
+    assert.equal(submissions, 0);
     const { checkClassifier } = await import("./classifier.mjs");
     await checkClassifier(page, () => {}, true);
     await page.reload();
@@ -330,7 +332,7 @@ async function checkBrowser() {
   if (process.argv.includes("--report")) {
     const { checkReport } = await import("./report.mjs");
     await checkReport(p, capture);
-    assert.equal(attempted, 1);
+    assert.equal(attempted, process.argv.includes("--library") ? 0 : 1);
     assert.deepEqual(errors, []);
     return;
   }

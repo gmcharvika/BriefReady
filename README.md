@@ -1,5 +1,7 @@
 # BriefReady
 
+**Local release candidate** - [Start offline, open the library demo and review remaining release checks](reports/stage16a.md#start-locally).
+
 Converts unstructured software project descriptions into structured, reviewable 12-class software requirements by combining **Gemini structured extraction** with an **independent Promise+ ML classifier** inside a modular FastAPI backend.
 
 > **Scope:** Local Atelier workspace, FastAPI backend and trained Promise+ classifier. Stage 5E verified one isolated live analysis. The browser tests use offline providers.

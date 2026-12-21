@@ -1,5 +1,6 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
+import { lockedPdf } from "./locked-pdf.mjs";
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
   const page = await browser.newPage();
@@ -47,7 +48,24 @@ try {
       buffer: Buffer.from("A fresh start after timeout."),
     });
   await page.getByText(/Extraction complete/).waitFor();
+  const input = page.getByLabel("Choose a source document");
+  const preview = page.getByRole("textbox", { name: /editable preview/ });
+  await preview.fill("Keep this edit.");
+  async function replace(name, buffer) {
+    await input.setInputFiles({ name, mimeType: "application/pdf", buffer });
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+  }
+  await replace("locked.pdf", await lockedPdf());
+  await page.getByRole("alert").filter({ hasText: /encrypted.*unlocked/i }).waitFor();
+  assert.equal(await preview.inputValue(), "Keep this edit.");
+  const source = await browser.newPage();
+  await source.setContent("<p>Library retry</p>");
+  await replace("retry.pdf", await source.pdf());
+  await source.close();
+  await page.getByText(/Extraction complete/).waitFor();
+  assert.match(await preview.inputValue(), /Library retry/);
   assert.equal(posts, 0);
+  console.log("PASS: isolated production encrypted PDF rejection, edits retained, unlocked PDF retry");
   console.log(
     "PASS: production offline multi-file rejection, 20-second timeout, subsequent TXT retry, zero POST requests",
   );

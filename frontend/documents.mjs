@@ -1,3 +1,4 @@
+import { lockedPdf } from "./locked-pdf.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { ZipWriter, Uint8ArrayWriter, TextReader } from "@zip.js/zip.js";
@@ -129,6 +130,13 @@ export async function checkDocuments(page, posts, capture, hosted = false) {
   );
   assert.equal((await save()).document.preview.source.pages, 2);
   assert(!(await page.locator(".document-input img").count()));
+  const prior = (await save()).document;
+  await fail("locked.pdf", await lockedPdf(), /encrypted.*unlocked/i, true);
+  assert.deepEqual((await save()).document, prior);
+  assert.equal(posts(), before);
+  console.log(
+    "PASS: encrypted PDF positive control, rejection and preserved preview without submission",
+  );
   await importFile(file("mixed.pdf", mixed), true);
   await page.getByText(/No selectable text on PDF pages 2/).waitFor();
   assert.deepEqual((await save()).document.preview.source.blankPages, [2]);

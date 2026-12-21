@@ -83,9 +83,9 @@ The UI supports requirement, criterion, relationship and proposal decisions.
 Test design is editable in the Studio. Recording execution results remains a
 domain API operation.
 
-**Recommended next stage** Complete release readiness checks, including
-project recovery, accessibility, performance, security and cross-reader
-document verification. Keep deployment behind separate authorization.
+**16A** [Local release audit, commands and walkthrough](reports/stage16a.md)
+completed with a [sample library project](examples/library.briefready.json).
+Keep remote release on hold pending separate approval and the open checks below.
 
 ## Product plan
 
@@ -124,13 +124,14 @@ sign-off. Keep the design independent of teammates' applications.
 
 ## Final release verification checklist
 
-- [ ] Test document intake with a real password-protected encrypted PDF fixture
+- [x] Test document intake with a real password-protected encrypted PDF fixture
   in the offline build and hosted configuration. Verify actionable rejection,
   no partial import, no upload or analysis, preservation of the prior preview
   and successful retry with a supported unencrypted file.
-- [ ] Open exported DOCX files in actual Microsoft Word. Check editability,
-  cover and table formatting, long text, special characters and page breaks.
-  Compare draft and approved reports to the preview. Repeat in LibreOffice.
+- [x] Render draft, approved and long exports in Microsoft Word. Verify
+  editable text, table presence, page boundaries and approved exclusions.
+- [ ] Visually review table formatting, special characters and pagination
+  on target printers and repeat in LibreOffice.
 - [ ] Complete screen-reader, high-contrast, touch and zoom testing on target
   browsers and devices. Include narrow screens and keyboard-only dialogs.
 - [ ] Verify large-project performance and recovery, hosted access and quotas,

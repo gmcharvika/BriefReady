@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { ZipReader, Uint8ArrayReader, TextWriter } from "@zip.js/zip.js";
 import { adapter as api, populated } from "./test-adapter.mjs";
 
@@ -43,6 +43,52 @@ export async function checkReport(p, capture) {
       buffer: Buffer.from(api.serialize(data)),
     });
     await p.getByText(/Project opened/).waitFor();
+  }
+  const directory = "screenshots/release";
+  await mkdir(directory, { recursive: true });
+  if (process.argv.includes("--library")) {
+    const data = await readFile("../examples/library.briefready.json");
+    const project = await api.openFile(new Blob([data]));
+    await open(project);
+    assert.deepEqual(await save(), project);
+    await nav("Final brief");
+    for (const mode of ["draft", "approved"]) {
+      if (mode === "approved")
+        await p
+          .getByRole("combobox", { name: "Content", exact: true })
+          .selectOption(mode);
+      const { snapshot, json } = api.report({
+        ...project,
+        report: { ...project.report, approvedOnly: mode === "approved" },
+      });
+      const article = p.locator("article");
+      await article.locator("h1").filter({ hasText: snapshot.title }).waitFor();
+      assert.deepEqual(JSON.parse(await download("JSON")), json);
+      const docx = await download("DOCX");
+      const xml = await wordText(p, docx);
+      const preview = await article.textContent();
+      for (const line of snapshot.sections.flatMap((s) => s.groups.flat())) {
+        assert(
+          xml.includes(line) && preview.includes(line),
+          "Report text mismatch",
+        );
+      }
+      assert.equal((await download("CSV")).toString(), api.reportCSV(snapshot));
+      assert.equal(
+        (await download("Markdown")).toString(),
+        api.markdown(snapshot),
+      );
+      await writeFile(directory + "/" + mode + ".docx", docx);
+      await p.pdf({
+        path: directory + "/" + mode + ".pdf",
+        preferCSSPageSize: true,
+      });
+      console.log(
+        "PASS: library project round trip, preview and exports",
+        mode,
+      );
+    }
+    return;
   }
   await nav("Traceability matrix");
   await click("Go to workspace");
@@ -146,6 +192,7 @@ export async function checkReport(p, capture) {
     );
   await open(sample);
   await nav("Final brief");
+  await writeFile(directory + "/long.docx", await download("DOCX"));
   await p.emulateMedia({ media: "print" });
   assert(await p.locator(".srs-settings").isHidden());
   const pdf = await p.pdf({ preferCSSPageSize: true });
