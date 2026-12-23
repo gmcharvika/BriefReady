@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { useMemo, useState } from "react";
 import type { Project } from "./projectTypes";
 import { caseId, acId } from "./cases";
@@ -33,6 +34,7 @@ export function Matrix({
   project: Project;
   go: (page: number, id?: string) => void;
 }) {
+  const w = useWords();
   const m = useMemo(() => matrixData(project), [project]);
   const [query, search] = useState(""),
     [filter, show] = useState("All requirements");
@@ -48,20 +50,20 @@ export function Matrix({
   if (!m.rows.length)
     return (
       <section>
-        <h2>Traceability matrix</h2>
+        <h2>{w("Traceability matrix")}</h2>
         <p>
           Analyze a brief to follow requirements from their sources to tests.
         </p>
-        <button onClick={() => go(0)}>Go to workspace</button>
+        <button onClick={() => go(0)}>{w("Go to workspace")}</button>
       </section>
     );
   return (
     <section className="rtm">
-      <h2>Traceability matrix</h2>
+      <h2>{w("Traceability matrix")}</h2>
       <p>
-        Follow each requirement from its original evidence to its test designs.
-        Coverage requires approved criteria and a current approved test for
-        each. It says nothing about execution.
+        {w(
+          "Follow each requirement from its original evidence to its test designs. Coverage requires approved criteria and a current approved test for each. It says nothing about execution.",
+        )}
       </p>
       <div className="tc-counts">
         {["Without source", "Open questions", "Stale links", "Covered"].map(
@@ -70,14 +72,14 @@ export function Matrix({
               <strong>
                 {m.rows.filter(filters[k]).length} / {m.rows.length}
               </strong>
-              {k}
+              {w(k)}
             </div>
           ),
         )}
       </div>
       <div className="map-tools">
         <label>
-          Search matrix
+          {w("Search matrix")}
           <input
             type="search"
             value={query}
@@ -86,10 +88,12 @@ export function Matrix({
           />
         </label>
         <label>
-          Show requirements
+          {w("Show requirements")}
           <select value={filter} onChange={(e) => show(e.target.value)}>
             {Object.keys(filters).map((k) => (
-              <option key={k}>{k}</option>
+              <option key={k} value={k}>
+                {w(k)}
+              </option>
             ))}
           </select>
         </label>
@@ -99,7 +103,7 @@ export function Matrix({
             download("traceability.csv", matrixCSV(m, visible), "text/csv")
           }
         >
-          Export matrix CSV
+          {w("Export matrix CSV")}
         </button>
       </div>
       <p role="status">
@@ -111,7 +115,7 @@ export function Matrix({
           className="rtm-table"
           tabIndex={0}
           role="region"
-          aria-label="Scrollable traceability matrix"
+          aria-label={w("Scrollable traceability matrix")}
         >
           <table>
             <thead>
@@ -125,7 +129,7 @@ export function Matrix({
                   "Relationships",
                 ].map((h) => (
                   <th scope="col" key={h}>
-                    {h}
+                    {w(h)}
                   </th>
                 ))}
               </tr>
@@ -139,7 +143,8 @@ export function Matrix({
                     </button>
                     {r.n.r.text}
                     <small>
-                      {r.n.review} · {r.covered ? "Covered" : "Not covered"}
+                      {w(r.n.review)} ·{" "}
+                      {w(r.covered ? "Covered" : "Not covered")}
                     </small>
                   </th>
                   <td>
@@ -153,7 +158,7 @@ export function Matrix({
                             key={q.id}
                             onClick={() => go(2, r.n.uuid + "/" + q.id)}
                           >
-                            {q.id} · {q.status}
+                            {q.id} · {w(q.status)}
                             <small>
                               {q.question} {q.user_answer}
                             </small>
@@ -174,7 +179,7 @@ export function Matrix({
                       ))
                     ) : (
                       <button onClick={() => go(8, r.n.uuid)}>
-                        Missing criteria
+                        {w("Missing criteria")}
                       </button>
                     )}
                   </td>

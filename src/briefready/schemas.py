@@ -251,6 +251,22 @@ class ClarifyRequest(AnalyzeRequest):
         return self
 
 
+class RecordDecisionsRequest(ClarifyRequest):
+    """Existing live brief plus human decisions. Never requests provider work."""
+
+    source_model: str = Field(min_length=1, max_length=200, pattern=r"\S")
+
+    @model_validator(mode="after")
+    def validate_live_source(self):
+        if self.mode != "live" or not self.brief_id or not (self.answers or self.corrections):
+            raise ValueError("Supply a live brief and at least one decision.")
+        if any(not r.gemini_suggested_category or r.demo_suggested_category for r in self.requirements):
+            raise ValueError("Live requirements must retain their original AI suggestions.")
+        if any(set("\u27e6\u27e7").intersection(a.answer) for a in self.answers):
+            raise ValueError("Replace all marked parts before submitting an answer.")
+        return self
+
+
 class BriefSummary(BaseModel):
     total_requirements: int
     by_effective_category: dict[str, int]

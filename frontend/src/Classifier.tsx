@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Copy, Download, ListPlus, X } from "lucide-react";
 import { api, AccessRequired, type Code } from "./api";
@@ -32,6 +33,7 @@ export function Classifier({
   unlock: () => void;
   lab: () => void;
 }) {
+  const w = useWords();
   const { input, results } = value;
   const { items, error } = parseStatements(input);
   const [busy, setBusy] = useState(false);
@@ -120,7 +122,7 @@ export function Classifier({
   return (
     <div className="classifier">
       <header>
-        <h1>Requirement classifier</h1>
+        <h1>{w("Requirement classifier")}</h1>
         <p>
           Predict a category for one statement or a list. The saved model reads
           each line independently. No Gemini calls or project changes.
@@ -129,7 +131,7 @@ export function Classifier({
       <div className="columns">
         <section>
           <div className="class-title">
-            <label htmlFor="statements">Requirement statements</label>
+            <label htmlFor="statements">{w("Requirement statements")}</label>
             <button
               disabled={busy}
               onClick={() => {
@@ -190,7 +192,7 @@ export function Classifier({
                 disabled={!ready || !!error || !items.length}
                 onClick={classify}
               >
-                Classify{" "}
+                {w("Classify")}{" "}
                 {items.length > 1 ? items.length + " statements" : "statement"}{" "}
                 <ArrowRight />
               </button>
@@ -202,14 +204,14 @@ export function Classifier({
                 ? "Classifying one statement…"
                 : "Classifying " + items.length + " statements…"
               : !ready
-                ? "Connect to the API to classify statements."
+                ? w("Connect to the API to classify statements.")
                 : cancelled
                   ? "Classification cancelled."
                   : ""}
           </p>
         </section>
         <aside className="mode">
-          <h2>Reading a prediction</h2>
+          <h2>{w("Reading a prediction")}</h2>
           <p>
             <b>Functional</b> describes what software does.{" "}
             <b>Non-functional</b> covers qualities or constraints, such as speed
@@ -226,12 +228,12 @@ export function Classifier({
             percentages.
           </p>
           <button onClick={lab}>
-            See Model Lab evidence <ArrowRight />
+            {w("See Model Lab evidence")} <ArrowRight />
           </button>
         </aside>
       </div>
       {!!results.length && (
-        <section className="predictions" aria-label="Predictions">
+        <section className="predictions" aria-label={w("Predictions")}>
           <h2 ref={heading} tabIndex={-1}>
             {results.length}{" "}
             {results.length === 1 ? "prediction" : "predictions"}
@@ -240,16 +242,16 @@ export function Classifier({
             <b>{functional} functional</b>
             <span>{results.length - functional} non-functional</span>
           </div>
-          <ul aria-label="Category distribution">
+          <ul aria-label={w("Category distribution")}>
             {[...counts].map(([code, n]) => (
               <li key={code}>
-                {names[code]} <b>{n}</b>
+                {w(names[code])} <b>{n}</b>
               </li>
             ))}
           </ul>
           <div className="class-filter">
             <label>
-              Filter by category
+              {w("Filter by category")}
               <select
                 value={category}
                 onChange={(e) => {
@@ -257,11 +259,11 @@ export function Classifier({
                   notify("");
                 }}
               >
-                <option value="">All categories</option>
-                <option value="other">All non-functional</option>
+                <option value="">{w("All categories")}</option>
+                <option value="other">{w("All non-functional")}</option>
                 {[...counts.keys()].map((c) => (
                   <option value={c} key={c}>
-                    {names[c]}
+                    {w(names[c])}
                   </option>
                 ))}
               </select>
@@ -310,7 +312,7 @@ export function Classifier({
                       "What it means",
                     ].map((h) => (
                       <th key={h} scope="col">
-                        {h}
+                        {w(h)}
                       </th>
                     ))}
                   </tr>
@@ -321,13 +323,13 @@ export function Classifier({
                       <th scope="row">{row.line}</th>
                       <td>
                         <b className="compact-category" aria-hidden="true">
-                          {names[row.code]}
+                          {w(names[row.code])}
                         </b>
                         {row.text}
                       </td>
                       <td>{group(row.code)}</td>
                       <td>
-                        <b>{names[row.code]}</b> ({row.code})
+                        <b>{w(names[row.code])}</b> ({row.code})
                       </td>
                       <td>{explanations[row.code]}</td>
                     </tr>

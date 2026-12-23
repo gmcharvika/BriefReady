@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { useMemo, useState } from "react";
 import { ScanSearch, ArrowRight, RotateCcw, X } from "lucide-react";
 import { quality, rules, findingKey, type QualityRow } from "./quality";
@@ -27,6 +28,7 @@ export function Quality({
   update: (p: Project) => void;
   start: () => void;
 }) {
+  const w = useWords();
   const { rows, questions, unlinked } = useMemo(
     () => quality(project),
     [project],
@@ -49,16 +51,16 @@ export function Quality({
   if (!rows.length)
     return (
       <div className="cockpit">
-        <h1>Quality cockpit</h1>
+        <h1>{w("Quality cockpit")}</h1>
         <div className="q-empty">
           <ScanSearch size={32} />
-          <h2>No requirements yet</h2>
+          <h2>{w("No requirements yet")}</h2>
           <p>
             Analyze a description or open a saved project to review wording,
             evidence and test coverage.
           </p>
           <button className="primary" onClick={start}>
-            Go to workspace <ArrowRight />
+            {w("Go to workspace")} <ArrowRight />
           </button>
         </div>
       </div>
@@ -172,10 +174,11 @@ export function Quality({
   }
   return (
     <div className="cockpit">
-      <h1>Quality cockpit</h1>
+      <h1>{w("Quality cockpit")}</h1>
       <p>
-        Review suggestions for the current brief. These local checks can miss
-        issues and flag valid wording. Draft edits are excluded.
+        {w(
+          "Review suggestions for the current brief. These local checks can miss issues and flag valid wording. Draft edits are excluded.",
+        )}
       </p>
       <div className="q-grid" role="group" aria-label="Inspect project counts">
         {metrics.map((m) => {
@@ -189,7 +192,7 @@ export function Quality({
               className={m.positive ? "q-positive" : ""}
               onClick={() => choose(metric === m.label ? "" : m.label)}
             >
-              <span>{m.label}</span>
+              <span>{w(m.label)}</span>
               <strong>
                 {total ? (
                   <>
@@ -217,7 +220,7 @@ export function Quality({
                 : metric === "Test coverage"
                   ? "Without test coverage"
                   : "Outside this count"
-              : metric || "All requirements"}
+              : w(metric || "All requirements")}
           </h2>
           <button onClick={() => choose("")}>Reset filters</button>
         </div>
@@ -226,7 +229,7 @@ export function Quality({
             ? "These requirements still need human review on their current revision."
             : inverse && metric === "Test coverage"
               ? "These requirements lack approved criteria or approved test links for one or more current criteria."
-              : (selected?.hint ??
+              : ((selected && w(selected.hint)) ??
                 "Choose a count to inspect it. Counts use current requirements unless labelled questions or model differences. Each requirement counts once per measure.")}
         </p>
         {selected?.positive && (
@@ -255,7 +258,7 @@ export function Quality({
             />
           </label>
           <label>
-            Rule
+            {w("Rule")}
             <select
               value={rule}
               onChange={(e) => {
@@ -263,10 +266,10 @@ export function Quality({
                 show(10);
               }}
             >
-              <option value="">All rules</option>
+              <option value="">{w("All rules")}</option>
               {Object.entries(rules).map(([id, [label]]) => (
                 <option key={id} value={id}>
-                  {label}
+                  {w(label)}
                 </option>
               ))}
             </select>
@@ -284,7 +287,7 @@ export function Quality({
                 }
               }}
             >
-              <option value="all">All states</option>
+              <option value="all">{w("All states")}</option>
               <option value="active">Active</option>
               <option value="dismissed">Dismissed</option>
             </select>
@@ -293,7 +296,7 @@ export function Quality({
         <p role="status">
           {visible.length} matching requirements. {message}
         </p>
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{w(error)}</p>}
         {metric === "Open questions" &&
           unlinked
             .filter((q) => q.question.toLowerCase().includes(term))
@@ -317,14 +320,16 @@ export function Quality({
           >
             <div className="q-title">
               <b>
-                {x.displayId} · {x.r.effective_category_name}
+                {x.displayId} · {w(x.r.effective_category_name)}
               </b>
               <span>
-                {x.review === "pending"
-                  ? "Awaiting review"
-                  : x.review === "approved"
-                    ? "Approved"
-                    : "Reviewed"}
+                {w(
+                  x.review === "pending"
+                    ? "Awaiting review"
+                    : x.review === "approved"
+                      ? "Approved"
+                      : "Reviewed",
+                )}
               </span>
             </div>
             <h3>{x.r.text}</h3>
@@ -347,12 +352,12 @@ export function Quality({
               Tests for {x.displayId}
             </button>
             <button onClick={() => criteria(x.subject.uuid)}>
-              Criteria for {x.displayId}
+              {w("Criteria")} for {x.displayId}
             </button>
             {x.r.gemini_suggested_category && (
               <p>
-                ML · {x.r.ml_prediction.predicted_name} / Gemini ·{" "}
-                {names[x.r.gemini_suggested_category]}
+                ML · {w(x.r.ml_prediction.predicted_name)} / Gemini ·{" "}
+                {w(names[x.r.gemini_suggested_category])}
               </p>
             )}
             {x.linked.map((q) => (
@@ -374,16 +379,16 @@ export function Quality({
                   >
                     <div>
                       <b>
-                        {label}
+                        {w(label)}
                         {dismissed ? " · Dismissed" : ""}
                       </b>
                       <p>{reason}</p>
-                      <p>{tip}</p>
+                      <p>{w(tip)}</p>
                     </div>
                     <button
                       aria-label={
                         (dismissed ? "Restore " : "Dismiss ") +
-                        label +
+                        w(label) +
                         " for " +
                         x.displayId +
                         (relatedId ? " and " + relatedId : "")

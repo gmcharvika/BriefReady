@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowUp, ArrowUpRight, RotateCcw } from "lucide-react";
+import { useWords } from "./language";
 import { littleOven } from "./samples";
 import { caseData, suggestCase } from "./cases";
 import { incomplete } from "./guidance";
@@ -25,7 +26,12 @@ type Stop = {
   text: string;
   wait?: boolean;
 };
-function stops(p: Project, ready: boolean, step: number): Stop[] {
+function stops(
+  p: Project,
+  ready: boolean,
+  step: number,
+  w: (label: string) => string,
+): Stop[] {
   const loaded = p.draft.text === littleOven.text;
   const b = p.brief;
   const q = b?.clarification_questions[0];
@@ -68,7 +74,9 @@ function stops(p: Project, ready: boolean, step: number): Stop[] {
       text: b
         ? "Your analysis is already here. Next returns to its results."
         : ready
-          ? "Select Analyze Requirements. Extraction breaks the description into individual statements you can check."
+          ? "Select " +
+            w("Analyze Requirements") +
+            ". This breaks the description into individual statements you can check."
           : "Reconnect to the local backend to analyze. Your workspace is still safe.",
     },
     {
@@ -76,7 +84,7 @@ function stops(p: Project, ready: boolean, step: number): Stop[] {
       page: 1,
       anchor: "prediction",
       title: "Check a prediction",
-      text: "Ordering cakes is a Functional Requirement (an action). Ease of use is a Non-Functional Requirement (a quality). Compare the ML prediction with the source. Matching labels can still be wrong.",
+      text: "Ordering cakes is a Functional Requirement (an action). Ease of use is a Non-Functional Requirement (a quality). Compare the trained model\u2019s suggestion with the original words. Matching labels can still be wrong.",
     },
     {
       phase: 3,
@@ -86,7 +94,13 @@ function stops(p: Project, ready: boolean, step: number): Stop[] {
       wait: !reviewed,
       text: reviewed
         ? "Reviewed means checked. Approval is a separate decision. Later changes may require another review."
-        : "For ease of use, consider US (Usability). To change a label, use Correct category and Apply correction. Select Mark reviewed once checked. Approval is separate.",
+        : "For ease of use, consider US (Usability). To change a label, use " +
+          w("Correct category") +
+          " and " +
+          w("Apply correction") +
+          ". Select " +
+          w("Mark reviewed") +
+          " once checked. Approval is separate.",
     },
     {
       phase: 4,
@@ -111,8 +125,16 @@ function stops(p: Project, ready: boolean, step: number): Stop[] {
       anchor: "criterion",
       title: "Define success",
       text: canSuggest
-        ? "A saved acceptance criterion describes what to check. Next opens Test Case Studio."
-        : "An acceptance criterion says when a requirement is met. Try Generate draft. Replace the marked Condition with your own starting situation, check Expected result and save the draft.",
+        ? "A saved acceptance criterion describes what to check. Next opens " +
+          w("Test Case Studio") +
+          "."
+        : "An acceptance criterion says when a requirement is met. Try " +
+          w("Generate draft") +
+          ". Fill in " +
+          w("Condition") +
+          ", check " +
+          w("Expected result") +
+          " and save the draft.",
     },
     {
       phase: 5,
@@ -173,7 +195,8 @@ export function Walkthrough({
 }: Props) {
   const panel = useRef<HTMLElement>(null);
   const [missing, setMissing] = useState(false);
-  const list = stops(project, ready, step);
+  const w = useWords();
+  const list = stops(project, ready, step, w);
   const current = list[step];
   const anchor = current?.anchor;
   const away = current && page !== current.page;

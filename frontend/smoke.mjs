@@ -255,7 +255,7 @@ async function checkBrowser() {
       if (offline) return route.abort();
       if (req.method() === "POST") {
         posts++;
-        assert.equal(req.postDataJSON().mode === "live", mockLive);
+        assert.equal(req.postDataJSON().mode === "live", mockLive || (process.argv.includes("--stage18") && req.url()===api+"/api/clarify/record"));
         if (delay === "cancel") {
           await sleep(1000);
           return route.abort();
@@ -273,6 +273,12 @@ async function checkBrowser() {
   offline = false;
   await btn("Reconnect").click();
   await see("Backend connected");
+  if (process.argv.includes("--stage18")) {
+    const { checkRecording } = await import("./stage18.mjs");
+    await checkRecording(p);
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes("--walkthrough")) {
     const { checkWalkthrough } = await import("./walkthrough.mjs");
     await checkWalkthrough(p);

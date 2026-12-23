@@ -17,6 +17,7 @@ from ..schemas import (
     AnalyzeRequest,
     BriefResponse,
     ClarifyRequest,
+    RecordDecisionsRequest,
     ClassifyRequest,
     MLPrediction,
     ErrorResponse,
@@ -267,6 +268,14 @@ def create_app(
     )
     def clarify(payload: ClarifyRequest) -> BriefResponse | JSONResponse:
         """Apply user answers and explicit category corrections, updating the brief."""
+        return apply_update(payload)
+
+    @application.post("/api/clarify/record", response_model=BriefResponse, tags=["Requirements"])
+    def record_decisions(payload: RecordDecisionsRequest) -> BriefResponse | JSONResponse:
+        """Record human decisions without regenerating the original live brief."""
+        return apply_update(payload)
+
+    def apply_update(payload: ClarifyRequest) -> BriefResponse | JSONResponse:
         if len(payload.project_description) > cfg.max_input_chars:
             return _error_json(
                 status_code=413,

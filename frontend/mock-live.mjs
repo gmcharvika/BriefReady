@@ -5,13 +5,16 @@ export async function checkMockLive(page) {
   const click = (name) => page.getByRole("button", { name }).first().click();
   const description =
     "Students can reserve library books. Search should be fast.";
-  async function confirm(path) {
+  async function confirm(path, local = false) {
     const dialog = page.getByRole("dialog");
-    await dialog.getByText(/sends the project/).waitFor();
+    if (!local) await dialog.getByText(/sends the project/).waitFor();
     const response = page.waitForResponse(
       (r) => r.url().endsWith(path) && r.request().method() === "POST",
     );
-    await dialog.getByText("Continue").click();
+    if (local) {
+      assert.equal(await dialog.count(), 0);
+      await click("Apply correction");
+    } else await dialog.getByText("Continue").click();
     const res = await response;
     assert.equal(res.status(), 200);
     const brief = await res.json();
@@ -90,8 +93,7 @@ export async function checkMockLive(page) {
   await page.getByText("2 disagreements").waitFor();
   await page.getByText("Gemini suggestion", { exact: false }).waitFor();
   await page.locator("[name=code]").selectOption("F");
-  await click("Apply correction");
-  const corrected = await confirm("/api/clarify");
+  const corrected = await confirm("/api/clarify/record", true);
   assert.equal(corrected.requirements[0].effective_category, "F");
   await click("Clarifications");
   const history = [];
@@ -102,7 +104,7 @@ export async function checkMockLive(page) {
       .getByRole("region", { name: "Q-001" })
       .locator("textarea")
       .fill(answer);
-    await click("Submit answers");
+    await click("Submit and request AI revision");
     const updated = await confirm("/api/clarify");
     history.push({ question_id: "Q-001", answer });
     assert.equal(updated.brief_id, first.brief_id);

@@ -11,6 +11,17 @@ export function checkExperience(project) {
   assert(!api.searchIndex(api.emptyProject()).some((h) => h.page === 3));
   const p = populated(project);
   const before = api.serialize(p);
+  assert.equal(new Set(api.guidedPages).size, 13);
+  api.pages.forEach((page, i) => assert.notEqual(api.guidedPages[i], page));
+  assert.equal(api.recommendation(p, true, 2).page, 2);
+  assert.equal(api.recommendation(p, true, 3).page, 3);
+  const change = p.identities.at(-1).apiId;
+  const draft = {
+    ...p,
+    corrections: { [change]: { code: "PO", reason: "Test" } },
+  };
+  assert.equal(api.recommendation(draft, true, 0).target, change);
+  assert.equal(api.recommendation(draft, true, 2).page, 2);
   const hits = api.searchIndex(p);
   assert.equal(api.recommendation(p).page, 2);
   assert.equal(api.recommendation(p, true).page, 1);

@@ -53,3 +53,33 @@ def test_isolated_clarification(monkeypatch, omit_gap):
     assert {r.id: r.source_excerpt for r in brief.requirements} == {
         r.id: r.source_excerpt for r in req.requirements
     }
+
+
+def test_record_live_decisions_without_generation(monkeypatch):
+    app = create_app(Settings(live_gemini_enabled=False))
+    with TestClient(app) as client:
+        req = isolated_request(app.state.engine)
+        monkeypatch.setattr(app.state.gemini_service, "refine_with_clarifications",
+                            lambda **kw: pytest.fail("Unexpected provider call"))
+        assert client.post("/api/clarify", json=req.model_dump()).status_code == 403
+        data = dict(req.model_dump(), source_model="original-model")
+        path = "/api/clarify/record"
+        for key in ("answers", "corrections"):
+            response = client.post(path, json=dict(data, **{key: []}))
+            assert response.status_code == 200
+            brief = BriefResponse.model_validate(response.json())
+            assert brief.mode == "live_gemini" and brief.ai_provider_model == "original-model"
+            assert brief.gaps == req.gaps
+            for old, new in zip(req.requirements, brief.requirements, strict=True):
+                assert new.ml_prediction == old.ml_prediction
+                assert new.gemini_suggested_category == old.gemini_suggested_category
+                assert (new.text, new.source_excerpt, new.status) == (old.text, old.source_excerpt, old.status)
+                if key == "answers" and old.id == CORRECTION["requirement_id"]:
+                    assert new.effective_category == CORRECTION["corrected_category"]
+                    assert new.user_correction_reason == CORRECTION["reason"]
+                else:
+                    assert new == old
+            assert [a.answer for a in brief.confirmed_answers] == ([OLD] if key == "answers" else [OLD, NEW])
+        for invalid in (dict(mode="demo"), dict(corrections=[dict(CORRECTION, requirement_id="REQ-999")]),
+                        dict(answers=[dict(question_id="Q-001", answer="Use \u27e6method\u27e7")])):
+            assert client.post(path, json={**data, **invalid}).status_code == 422

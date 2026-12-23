@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { useMemo, useState, useRef, useEffect } from "react";
 import { List, Network, Plus } from "lucide-react";
 import {
@@ -32,6 +33,7 @@ function Editor({
   close: () => void;
   commit: (ids: string[], value: Relationship) => void;
 }) {
+  const w = useWords();
   const ref = useRef<HTMLDialogElement>(null);
   const [start, from] = useState(old?.requirements[0].uuid ?? source);
   const [end, to] = useState(old?.requirements[1].uuid ?? "");
@@ -75,7 +77,7 @@ function Editor({
             verify(false);
           }}
         >
-          <option value="">Choose a requirement</option>
+          <option value="">{w("Choose a requirement")}</option>
           {graph.nodes.map((n) => (
             <option key={n.uuid} value={n.uuid}>
               {n.displayId} · {n.r.text.slice(0, 70)}
@@ -153,7 +155,7 @@ function Editor({
           </p>
           {field("From", start, from)}
           <label>
-            Relationship type
+            {w("Relationship type")}
             <select
               value={kind}
               onChange={(e) => {
@@ -163,7 +165,7 @@ function Editor({
             >
               {relations.map((r) => (
                 <option key={r} value={r}>
-                  {types[r].label}
+                  {w(types[r].label)}
                 </option>
               ))}
             </select>
@@ -188,10 +190,10 @@ function Editor({
                 checked={checked}
                 onChange={(e) => verify(e.target.checked)}
               />{" "}
-              I checked both current revisions.
+              {w("I checked both current revisions.")}
             </label>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && <p role="alert">{w(error)}</p>}
           <div className="map-buttons">
             <button type="button" onClick={cancel}>
               Cancel
@@ -200,7 +202,7 @@ function Editor({
               className="primary"
               disabled={!!old && !old.stale && !dirty}
             >
-              Save pending link
+              {w("Save pending link")}
             </button>
           </div>
         </form>
@@ -221,6 +223,7 @@ export function RequirementMap({
   go: (page: number, target?: string) => void;
   update: (next: Project) => void;
 }) {
+  const w = useWords();
   const graph = useMemo(() => graphData(project), [project]);
   const { nodes, links, byId, incident, revision } = graph;
   const inspector = useRef<HTMLElement>(null);
@@ -364,19 +367,20 @@ export function RequirementMap({
   if (!nodes.length)
     return (
       <div className="req-map">
-        <h1>Requirement map</h1>
+        <h1>{w("Requirement map")}</h1>
         <p>
           Analyze a description or open a project to explore its requirements.
         </p>
-        <button onClick={() => go(0)}>Go to workspace</button>
+        <button onClick={() => go(0)}>{w("Go to workspace")}</button>
       </div>
     );
   return (
     <div className="req-map">
-      <h1>Requirement map</h1>
+      <h1>{w("Requirement map")}</h1>
       <p>
-        Inspect a requirement and its evidence. Only relationships recorded in
-        this project appear here.
+        {w(
+          "Inspect a requirement and its evidence. Only relationships recorded in this project appear here.",
+        )}
       </p>
       {impact && (
         <div className="map-buttons">
@@ -397,35 +401,35 @@ export function RequirementMap({
           />
         </label>
         <label>
-          Category
+          {w("Category")}
           <select value={category} onChange={(e) => filter(e.target.value)}>
-            <option value="">All categories</option>
+            <option value="">{w("All categories")}</option>
             {Object.entries(names).map(([id, name]) => (
               <option value={id} key={id}>
-                {name}
+                {w(name)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Review state
+          {w("Review state")}
           <select value={review} onChange={(e) => state(e.target.value)}>
-            <option value="">All states</option>
-            <option value="pending">Pending</option>
-            <option value="reviewed">Reviewed</option>
-            <option value="approved">Approved</option>
+            <option value="">{w("All states")}</option>
+            <option value="pending">{w("Pending")}</option>
+            <option value="reviewed">{w("Reviewed")}</option>
+            <option value="approved">{w("Approved")}</option>
           </select>
         </label>
         <label>
           Connection
           <select value={relation} onChange={(e) => kind(e.target.value)}>
             <option value="">All types</option>
-            <option value="pending">Unconfirmed links</option>
-            <option value="stale">Stale links</option>
-            <option value="isolated">No current links</option>
+            <option value="pending">{w("Unconfirmed links")}</option>
+            <option value="stale">{w("Stale links")}</option>
+            <option value="isolated">{w("No current links")}</option>
             {relations.map((r) => (
               <option key={r} value={r}>
-                {types[r].label}
+                {w(types[r].label)}
               </option>
             ))}
           </select>
@@ -443,7 +447,7 @@ export function RequirementMap({
         </button>
         {selected && (
           <button onClick={() => inspector.current?.focus()}>
-            Inspect selection
+            {w("Inspect selection")}
           </button>
         )}
         <span role="status">
@@ -475,9 +479,9 @@ export function RequirementMap({
                   <caption>Requirements and visible relationships</caption>
                   <thead>
                     <tr>
-                      <th scope="col">Requirement</th>
-                      <th scope="col">Category and review</th>
-                      <th scope="col">Links</th>
+                      <th scope="col">{w("Requirement")}</th>
+                      <th scope="col">{w("Category and review")}</th>
+                      <th scope="col">{w("Links")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -499,7 +503,7 @@ export function RequirementMap({
                         </th>
                         <td>
                           <Category node={n} />
-                          <p>{n.review}</p>
+                          <p>{w(n.review)}</p>
                         </td>
                         <td>
                           {edges
@@ -526,8 +530,8 @@ export function RequirementMap({
             )}
             {!relation && !links.some(drawable) && (
               <p>
-                No current links. Use Add relationship if you have evidence for
-                a connection.
+                No current links. Use {w("Add relationship")} if you have
+                evidence for a connection.
               </p>
             )}
           </div>
@@ -539,17 +543,17 @@ export function RequirementMap({
             aria-label="Selected requirement"
           >
             <small>
-              {revision(selected)} · {selected.review}
+              {revision(selected)} · {w(selected.review)}
             </small>
             <h2>{selected.r.text}</h2>
             <Category node={selected} />
             <details>
-              <summary>Source evidence</summary>
+              <summary>{w("Source evidence")}</summary>
               <p>{selected.r.source_excerpt || "No excerpt recorded."}</p>
             </details>
             <div className="map-buttons">
               <button onClick={() => go(10, selected.uuid)}>
-                Explore impact
+                {w("Explore impact")}
               </button>
               <button onClick={() => go(1, selected.apiId)}>
                 View requirement
@@ -557,22 +561,26 @@ export function RequirementMap({
               <button onClick={() => go(2, selected.uuid)}>
                 Related questions
               </button>
-              <button onClick={() => go(11, selected.uuid)}>Test cases</button>
+              <button onClick={() => go(11, selected.uuid)}>
+                {w("Test cases")}
+              </button>
               <button onClick={() => go(8, selected.uuid)}>
-                View criteria
+                {w("View criteria")}
               </button>
             </div>
-            <h3>Relationships ({connected.length})</h3>
+            <h3>
+              {w("Relationships")} ({connected.length})
+            </h3>
             <button
               className="primary"
               disabled={nodes.length < 2}
               onClick={() => edit({})}
             >
               <Plus />
-              Add relationship
+              {w("Add relationship")}
             </button>
             {nodes.length < 2 && <p>A link needs two requirements.</p>}
-            {error && <p role="alert">{error}</p>}
+            {error && <p role="alert">{w(error)}</p>}
             {!connected.length && <p>No relationships recorded.</p>}
             {connected.slice(0, limit).map((e) => {
               const other = e.requirements.find(
@@ -611,7 +619,7 @@ export function RequirementMap({
                       <>
                         {e.review === "pending" && (
                           <button onClick={() => decide(e, "reviewed")}>
-                            Mark reviewed
+                            {w("Mark reviewed")}
                           </button>
                         )}
                         {e.review !== "approved" && (

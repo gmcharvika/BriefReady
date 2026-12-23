@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { useRef, useSyncExternalStore } from "react";
 import {
   FilePenLine,
@@ -62,6 +63,7 @@ export function Workspace({
   analyze: (text: string) => void;
   existing: boolean;
 }) {
+  const w = useWords();
   const { name, mode } = draft;
   const narrow = useSyncExternalStore(watchLayout, () => stacked.matches);
   const browser = useRef<HTMLDialogElement>(null);
@@ -79,7 +81,7 @@ export function Workspace({
   const modeSelector = (
     <div className="mode" data-walk="mode">
       <label>
-        <SlidersHorizontal /> Analysis mode
+        <SlidersHorizontal /> {w("Analysis mode")}
         <select
           disabled={practicing}
           value={mode}
@@ -97,22 +99,22 @@ export function Workspace({
         <>
           <p>
             {mode === "demo"
-              ? "Offline Demo uses predefined rules to find requirements and questions. A trained machine learning (ML) model predicts categories."
+              ? "Offline Demo uses rules to find needs and questions. A trained model suggests a type for each need."
               : mode === "ml_only"
-                ? "ML Only predicts a category for each sentence using the trained model. It does not ask follow-up questions."
-                : "Live AI sends project text to Google after you confirm. Gemini suggests requirements and categories for you to review."}
+                ? "ML Only uses machine learning to suggest a type for each sentence. It skips follow-up questions."
+                : "Live AI sends your text to Google after confirmation. Its AI, Gemini, suggests needs and types for you to check."}
           </p>
           <details className="mode-guide">
-            <summary>Compare modes</summary>
+            <summary>{w("Compare modes")}</summary>
             {mode !== "demo" && (
               <p>
-                <b>Offline Demo</b> uses rules to extract requirements and ML to
-                classify them.
+                <b>Offline Demo</b> finds needs using rules, then suggests
+                types.
               </p>
             )}
             {mode !== "ml_only" && (
               <p>
-                <b>ML Only</b> classifies sentences without questions.
+                <b>ML Only</b> suggests types without asking questions.
               </p>
             )}
             {mode !== "live" && (
@@ -134,7 +136,13 @@ export function Workspace({
       )}
       {health && (guided || mode === "live") && (
         <p className="service-state">
-          {ready ? "ML ready. " : "ML unavailable. "}
+          {guided
+            ? ready
+              ? "Trained model ready. "
+              : "Trained model unavailable. "
+            : ready
+              ? "ML ready. "
+              : "ML unavailable. "}
           {!health.live_gemini_enabled
             ? "Live AI disabled."
             : !health.gemini_configured
@@ -156,7 +164,7 @@ export function Workspace({
       <header className={!guide && !doc ? "direct-heading" : undefined}>
         {!guide && !doc && !practicing ? (
           <div className="walk-entry">
-            <h1>Project workspace</h1>
+            <h1>{w("Project workspace")}</h1>
             <button data-start-walk onClick={startPractice}>
               <BookOpen aria-hidden="true" />
               Start Walkthrough
@@ -180,7 +188,7 @@ export function Workspace({
                   : guide && setDiscovery({ ...guide, active: false })
               }
             >
-              Direct input
+              {w("Direct input")}
             </button>
             <button
               type="button"
@@ -192,7 +200,7 @@ export function Workspace({
                 )
               }
             >
-              Guided discovery
+              {w("Guided discovery")}
             </button>
             <button
               type="button"
@@ -205,7 +213,7 @@ export function Workspace({
                 })
               }
             >
-              Import document
+              {w("Import document")}
             </button>
           </div>
         )}
@@ -266,7 +274,7 @@ export function Workspace({
               <div className="description-field">
                 <div className="description-heading">
                   <label htmlFor="project-description">
-                    Project description
+                    {w("Project description")}
                   </label>
                   {!guide && !practicing && (
                     <button
@@ -288,7 +296,7 @@ export function Workspace({
                     required
                     maxLength={12000}
                     placeholder="What are you building? Describe who will use it, what they need to do, and any constraints such as performance or security."
-                    aria-label="Project description"
+                    aria-label={w("Project description")}
                     onChange={(e) => {
                       const text = e.target.value;
                       if (!guide) return set({ ...draft, text });
@@ -337,7 +345,7 @@ export function Workspace({
                 <span id="intake-status" role="status">
                   {!ready
                     ? health
-                      ? "The ML model is unavailable."
+                      ? w("The ML model is unavailable.")
                       : "Connect to the analysis service to continue."
                     : !name.trim()
                       ? "Enter a project name to continue."
@@ -364,7 +372,7 @@ export function Workspace({
                     (mode === "live" && !live)
                   }
                 >
-                  Analyze Requirements <ArrowRight />
+                  {w("Analyze Requirements")} <ArrowRight />
                 </button>
               </div>
             </section>
@@ -415,7 +423,7 @@ export function Workspace({
               <X aria-hidden="true" />
             </button>
           </div>
-          <h3>Editable examples</h3>
+          <h3>{w("Editable examples")}</h3>
           <p>Load a description, edit it, then choose when to analyze it.</p>
           {samples.editable.map((item) => (
             <button
@@ -431,7 +439,7 @@ export function Workspace({
               <FilePenLine aria-hidden="true" />
             </button>
           ))}
-          <h3>Worked project</h3>
+          <h3>{w("Worked project")}</h3>
           {samples.worked.map((item) => (
             <button
               type="button"

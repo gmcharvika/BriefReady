@@ -766,7 +766,7 @@ export function accept(
     !update
       ? "Requirements extracted from the project description."
       : data.answers.length
-        ? "Confirmed clarification answers applied."
+        ? "source_model" in data ? "Answers recorded without changing requirement wording or closing gaps." : "Confirmed clarification answers applied."
         : data.corrections[0]?.reason || "Category corrected by user.",
     undefined,
     update ? data.answers : [],

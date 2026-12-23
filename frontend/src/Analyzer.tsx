@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { useMemo, useState } from "react";
 import type { Project, Impact, Pin } from "./projectTypes";
 import {
@@ -34,6 +35,7 @@ export function Analyzer({
   go,
   update,
 }: Props) {
+  const w = useWords();
   const [selection, select] = useState({
     root: initial.split("/")[0],
     id: initial.split("/")[1] ?? "",
@@ -53,9 +55,9 @@ export function Analyzer({
   if (!report || !id)
     return (
       <section>
-        <h2>What if a requirement changes?</h2>
+        <h2>{w("What if a requirement changes?")}</h2>
         <p>Analyze a brief to explore its connections.</p>
-        <button onClick={() => go(0)}>Go to workspace</button>
+        <button onClick={() => go(0)}>{w("Go to workspace")}</button>
       </section>
     );
   if (draft && !root)
@@ -137,14 +139,15 @@ export function Analyzer({
   const direct = routes.filter((r) => r.level === "Direct").length;
   return (
     <section className="req-map impact">
-      <h2>What if this changes?</h2>
+      <h2>{w("What if this changes?")}</h2>
       <p>
-        Explore a scenario locally. Only saved proposals travel with the
-        project. A preview leaves the brief untouched.
+        {w(
+          "Explore a scenario locally. Only saved proposals travel with the project. A preview leaves the brief untouched.",
+        )}
       </p>
       <div className="map-tools">
         <label>
-          Requirement
+          {w("Requirement")}
           <select value={id} onChange={(e) => choose(e.target.value)}>
             {graph.nodes.map((n) => (
               <option key={n.uuid} value={n.uuid}>
@@ -154,7 +157,7 @@ export function Analyzer({
           </select>
         </label>
         <label>
-          Proposal
+          {w("Proposal")}
           <select
             value={old?.uuid ?? ""}
             onChange={(e) =>
@@ -165,7 +168,7 @@ export function Analyzer({
               )
             }
           >
-            <option value="">New proposal</option>
+            <option value="">{w("New proposal")}</option>
             {saved.map((s) => (
               <option key={s.uuid} value={s.uuid}>
                 {graph.revision(s.requirements[0])} ·{" "}
@@ -176,7 +179,7 @@ export function Analyzer({
           </select>
         </label>
         <label>
-          Change type
+          {w("Change type")}
           <select
             value={operation}
             onChange={(e) =>
@@ -187,7 +190,7 @@ export function Analyzer({
             }
           >
             <option value="wording">Replace wording</option>
-            <option value="deletion">Deletion · preview only</option>
+            <option value="deletion">{w("Deletion · preview only")}</option>
             <option value="preview">Other · preview only</option>
           </select>
         </label>
@@ -203,21 +206,23 @@ export function Analyzer({
           Stale proposal · Review the current paths and save a revision before
           applying.{" "}
           {previous && base?.versionId !== node.versionId && (
-            <p>Earlier baseline · {previous.requirement.text}</p>
+            <p>
+              {w("Earlier baseline ·")} {previous.requirement.text}
+            </p>
           )}
         </aside>
       )}
       <div className="impact-pair">
         <article>
           <strong>
-            Current · {graph.revision(node)} · {node.review}
+            Current · {graph.revision(node)} · {w(node.review)}
           </strong>
           <p>{node.r.text}</p>
           <small>Source · {node.r.source_excerpt || "No excerpt"}</small>
         </article>
         <article>
           <label>
-            Proposed {wording ? "wording" : "scenario"}
+            {w("Proposed")} {wording ? "wording" : "scenario"}
             <textarea
               rows={4}
               readOnly={operation === "deletion"}
@@ -264,21 +269,23 @@ export function Analyzer({
         {draft && <small>Unsaved preview</small>}
       </div>
       <p role="status">{message}</p>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{w(error)}</p>}
       <div className="impact-total">
         <strong>
           {direct} direct · {routes.length - direct - 1} indirect ·{" "}
           {reopen.length} reviews to reopen
         </strong>
-        <button onClick={() => go(9, id)}>Show paths on map</button>
+        <button onClick={() => go(9, id)}>{w("Show paths on map")}</button>
       </div>
       <p>
-        Only confirmed, current links carry impact. Follow dependencies back to
-        the requirements that need this one, including refinements. Conflicts
-        work both ways. One shortest path is shown per requirement.
+        {w(
+          "Only confirmed, current links carry impact. Follow dependencies back to the requirements that need this one, including refinements. Conflicts work both ways. One shortest path is shown per requirement.",
+        )}
       </p>
       {routes.length === 1 && (
-        <p>No confirmed dependents found. Missing links can hide impacts.</p>
+        <p>
+          {w("No confirmed dependents found. Missing links can hide impacts.")}
+        </p>
       )}
       {routes.map(({ node: n, level, reason }) => (
         <article key={n.uuid}>
@@ -293,7 +300,9 @@ export function Analyzer({
         </article>
       ))}
       <details open>
-        <summary>Relationships ({relationships.length})</summary>
+        <summary>
+          {w("Relationships")} ({relationships.length})
+        </summary>
         {relationships.map(({ link: l, reason }) => (
           <p key={l.uuid}>
             <b>{linkState(l)}</b> · {graph.revision(l.requirements[0])}{" "}
@@ -303,13 +312,15 @@ export function Analyzer({
         ))}
       </details>
       <details open>
-        <summary>Criteria and tests to revisit ({evidence.length})</summary>
+        <summary>
+          {w("Criteria and tests to revisit")} ({evidence.length})
+        </summary>
         {evidence.map(({ entity: e, reason }) => {
           const c = e.content;
           return (
             <p key={e.uuid}>
               <b>
-                {c.kind} {e.uuid.slice(0, 8)} · {e.review} → stale
+                {c.kind} {e.uuid.slice(0, 8)} · {w(e.review)} → stale
               </b>{" "}
               · {reason}.{" "}
               {c.kind === "criterion" ? (
@@ -318,7 +329,7 @@ export function Analyzer({
                 <>
                   {[c.given, c.when, c.then, e.result?.outcome].join(" ")}{" "}
                   <button onClick={() => go(11, e.uuid)}>
-                    Inspect test {e.uuid.slice(0, 8)}
+                    {w("Inspect test")} {e.uuid.slice(0, 8)}
                   </button>
                 </>
               ) : (
@@ -334,7 +345,7 @@ export function Analyzer({
         </summary>
         {questions.map(({ q, related }) => (
           <p key={q.id}>
-            {related.join(", ")} · {q.question} · {q.user_answer || q.status}
+            {related.join(", ")} · {q.question} · {q.user_answer || w(q.status)}
           </p>
         ))}
       </details>

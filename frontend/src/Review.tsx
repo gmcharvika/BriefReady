@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { incomplete } from "./guidance";
 import type { PendingCorrection } from "./projectTypes";
 import { useState, useRef } from "react";
@@ -29,6 +30,7 @@ function Category({
   value: string;
   change: (code: string) => void;
 }) {
+  const w = useWords();
   const menu = useRef<HTMLDetailsElement>(null);
   function close() {
     if (menu.current) {
@@ -48,10 +50,10 @@ function Category({
         if (e.key === "Escape") close();
       }}
     >
-      <summary aria-label="Filter category">
+      <summary aria-label={w("Filter category")}>
         {value
-          ? value + " · " + m.class_names[value as Code]
-          : "All categories"}{" "}
+          ? value + " · " + w(m.class_names[value as Code])
+          : w("All categories")}{" "}
         <ChevronDown />
       </summary>
       <div>
@@ -65,7 +67,7 @@ function Category({
             }}
           >
             <em>{c || "All"}</em>
-            {c ? m.class_names[c as Code] : "All categories"}{" "}
+            {c ? w(m.class_names[c as Code]) : w("All categories")}{" "}
             <b>
               {c
                 ? b.summary.by_effective_category[c as Code] || 0
@@ -109,7 +111,7 @@ export function Review({
   toggle: (id: string) => void;
   mark: (id: string) => void;
   corrections: Record<string, PendingCorrection>;
-  editCorrection: (id: string, value: PendingCorrection) => void;
+  editCorrection: (id: string, value?: PendingCorrection) => void;
   displayIds: Map<string, string>;
   correct: (c: Correction) => void;
   next: () => void;
@@ -117,6 +119,7 @@ export function Review({
   note: (id: string, v: string | null) => void;
   save: (id: string) => void;
 }) {
+  const w = useWords();
   const [query, Q] = useState(""),
     [category, C] = useState(""),
     [filter, F] = useState("All"),
@@ -158,12 +161,12 @@ export function Review({
   const matched = comparable.length - disagreements;
   const code = (c: Code) => (
     <span className="tag">
-      <em>{c}</em> {m.class_names[c]}
+      <em title={m.class_names[c]}>{c}</em> {w(m.class_names[c])}
     </span>
   );
   return (
     <>
-      <h1>Requirements</h1>
+      <h1>{w("Requirements")}</h1>
       <div className="summary">
         <div className="actions">
           <b>
@@ -173,7 +176,18 @@ export function Review({
             </span>
           </b>
           <span>
-            {n} functional · {all.length - n} non-functional
+            {guided ? (
+              <>
+                {n} {n === 1 ? "action" : "actions"} · {all.length - n}{" "}
+                {all.length - n === 1
+                  ? "quality or limit"
+                  : "qualities or limits"}
+              </>
+            ) : (
+              <>
+                {n} functional · {all.length - n} non-functional
+              </>
+            )}
           </span>
         </div>
         {guided && (
@@ -186,14 +200,20 @@ export function Review({
         {comparable.length > 0 && (
           <div className="track">
             <progress
-              aria-label="Matching categories"
+              aria-label={w("Matching categories")}
               aria-describedby="agreement-note"
               value={matched}
               max={comparable.length}
             />
             <span>
-              {b.mode === "offline_demo" ? "ML vs demo" : "ML vs Gemini"} ·{" "}
-              {Math.round((100 * matched) / comparable.length)}% matched
+              {guided
+                ? b.mode === "offline_demo"
+                  ? "Trained model and demo rules"
+                  : "Trained model and AI"
+                : b.mode === "offline_demo"
+                  ? "ML vs demo"
+                  : "ML vs Gemini"}{" "}
+              · {Math.round((100 * matched) / comparable.length)}% matched
               <small id="agreement-note">
                 Matching labels do not prove accuracy or indicate human
                 approval.
@@ -203,11 +223,23 @@ export function Review({
         )}
         <div className="actions">
           <span>
-            {reviewed.length} reviewed by people (including {approved.length}{" "}
-            approved) · {all.length - reviewed.length} pending review
+            {guided
+              ? reviewed.length + " checked (" + approved.length + " accepted)"
+              : reviewed.length +
+                " reviewed by people (including " +
+                approved.length +
+                " approved)"}{" "}
+            · {all.length - reviewed.length} {w("pending review")}
           </span>
-          <button onClick={next}>
-            Clarifications <ArrowRight />
+          <button className={guided ? "primary" : undefined} onClick={next}>
+            {guided && b.unresolved_questions_count
+              ? "Answer " +
+                b.unresolved_questions_count +
+                (b.unresolved_questions_count === 1
+                  ? " question"
+                  : " questions")
+              : w("Clarifications")}{" "}
+            <ArrowRight />
           </button>
         </div>
       </div>
@@ -219,7 +251,7 @@ export function Review({
               <input
                 type="search"
                 aria-label="Search requirements"
-                placeholder="Search requirements…"
+                placeholder={w("Search requirements…")}
                 value={query}
                 onChange={(e) => Q(e.target.value)}
               />
@@ -236,21 +268,27 @@ export function Review({
               <RotateCcw /> Reset
             </button>
           </div>
-          <div className="segments" role="group" aria-label="Review status">
+          <div
+            className="segments"
+            role="group"
+            aria-label={w("Review status")}
+          >
             {Object.keys(filters).map((x) => (
               <button key={x} aria-pressed={filter === x} onClick={() => F(x)}>
-                {x} ({all.filter(filters[x]).length})
+                {w(x)} ({all.filter(filters[x]).length})
               </button>
             ))}
           </div>
           <div className="rows">
             <div className="row">
               <span>ID</span>
-              <span>Requirement</span>
-              <span>ML prediction / suggestion</span>
-              <span>Match / review</span>
+              <span>{w("Requirement")}</span>
+              <span>{w("ML prediction / suggestion")}</span>
+              <span>{w("Match / review")}</span>
             </div>
-            {!rows.length && <p>No matches. Change the filters or search.</p>}
+            {!rows.length && (
+              <p>{w("No matches. Change the filters or search.")}</p>
+            )}
             {rows.map((x) => (
               <button
                 className="row"
@@ -266,29 +304,33 @@ export function Review({
                     <span className="warn">{code(suggestion(x)!)}</span>
                   )}
                   {x.user_corrected_category && (
-                    <sub>User correction → {x.user_corrected_category}</sub>
+                    <sub>
+                      {w("User correction →")} {x.user_corrected_category}
+                    </sub>
                   )}
                 </span>
                 <span>
                   {differs(x) ? (
                     <span className="warn">
-                      <CircleAlert /> Disagree
+                      <CircleAlert /> {w("Disagree")}
                     </span>
                   ) : suggestion(x) ? (
                     <span className="good">
-                      <CircleCheck /> Matched
+                      <CircleCheck /> {w("Matched")}
                     </span>
                   ) : (
-                    "ML only"
+                    w("ML only")
                   )}
                   <sub>
-                    {approved.includes(x.id)
-                      ? "Approved"
-                      : reviewed.includes(x.id)
-                        ? "Reviewed"
-                        : x.needs_review
-                          ? "Needs review"
-                          : "Pending"}
+                    {w(
+                      approved.includes(x.id)
+                        ? "Approved"
+                        : reviewed.includes(x.id)
+                          ? "Reviewed"
+                          : x.needs_review
+                            ? "Needs review"
+                            : "Pending",
+                    )}
                   </sub>
                 </span>
               </button>
@@ -305,26 +347,30 @@ export function Review({
               <h2>{displayIds.get(r.id)}</h2>
               {reviewed.includes(r.id) ? (
                 <b className="good">
-                  {approved.includes(r.id) ? "Human approved" : "Reviewed"}
+                  {w(approved.includes(r.id) ? "Human approved" : "Reviewed")}
                 </b>
               ) : (
                 (r.needs_review || differs(r)) && (
-                  <b className="warn">Needs review</b>
+                  <b className="warn">{w("Needs review")}</b>
                 )
               )}
             </div>
             <div className="pair">
-              ML prediction {code(r.ml_prediction.predicted_label)}
+              {w("ML prediction")} {code(r.ml_prediction.predicted_label)}
             </div>
             {suggestion(r) && (
               <div className="pair">
-                {r.demo_suggested_category ? "Demo" : "Gemini"} suggestion{" "}
+                {w(
+                  r.demo_suggested_category
+                    ? "Demo suggestion"
+                    : "Gemini suggestion",
+                )}{" "}
                 {code(suggestion(r)!)}
               </div>
             )}
             {guided && (
               <p className="plain-help">
-                The trained ML model predicts a category from the wording.{" "}
+                Our model suggests a type based on the words in this statement.{" "}
                 {r.gemini_suggested_category
                   ? "Gemini gives a separate AI suggestion. "
                   : r.demo_suggested_category
@@ -338,13 +384,13 @@ export function Review({
             )}
             {r.user_corrected_category && (
               <div className="pair">
-                User correction · {r.effective_category_name}
+                {w("User correction ·")} {w(r.effective_category_name)}
                 <em>{r.user_corrected_category}</em>
               </div>
             )}
             {displayIds.get(r.id) !== r.id && <sub>Source ID {r.id}</sub>}
             <details open>
-              <summary>Source evidence</summary>
+              <summary>{w("Source evidence")}</summary>
               {guided && (
                 <p className="plain-help">
                   This source excerpt shows the original wording behind the
@@ -380,6 +426,12 @@ export function Review({
                           saving.
                         </p>
                       )}
+                      {b.mode === "live_gemini" && (
+                        <p>
+                          This records your answer without changing the wording
+                          or closing gaps.
+                        </p>
+                      )}
                       <div className="actions">
                         <button onClick={() => note(q.id, null)}>Skip</button>
                         <button
@@ -391,7 +443,7 @@ export function Review({
                           }
                           onClick={() => save(q.id)}
                         >
-                          Save answer
+                          {w("Save answer")}
                         </button>
                       </div>
                     </>
@@ -410,7 +462,7 @@ export function Review({
               }}
             >
               <label>
-                Correct category
+                {w("Correct category")}
                 {guided && (
                   <span className="plain-help">
                     Choose a better label if needed. Your correction keeps the
@@ -430,36 +482,53 @@ export function Review({
                 >
                   {m.class_labels.map((c) => (
                     <option key={c} value={c}>
-                      {c} · {m.class_names[c]}
+                      {c} · {w(m.class_names[c])}
                     </option>
                   ))}
                 </select>
               </label>
               <input
-                aria-label="Correction reason"
+                aria-label={w("Correction reason")}
                 name="reason"
                 maxLength={500}
                 value={pending.reason}
                 onChange={(e) =>
                   editCorrection(r.id, { ...pending, reason: e.target.value })
                 }
-                placeholder="Reason (optional)"
+                placeholder={w("Reason (optional)")}
               />
-              <button>Apply correction</button>
+              <button>{w("Apply correction")}</button>
+              {corrections[r.id] && (
+                <>
+                  <p role="status">
+                    This change is still a draft. Apply it or discard it before
+                    accepting the requirement.
+                  </p>
+                  <button type="button" onClick={() => editCorrection(r.id)}>
+                    {w("Discard correction")}
+                  </button>
+                </>
+              )}
             </form>
             <div className="actions">
               <button
                 data-walk="review"
-                disabled={approved.includes(r.id)}
+                disabled={approved.includes(r.id) || !!corrections[r.id]}
                 onClick={() => mark(r.id)}
               >
-                {reviewed.includes(r.id) ? "Undo review" : "Mark reviewed"}
+                {w(reviewed.includes(r.id) ? "Undo review" : "Mark reviewed")}
               </button>
-              <button className="primary" onClick={() => toggle(r.id)}>
+              <button
+                className="primary"
+                disabled={!!corrections[r.id] && !approved.includes(r.id)}
+                onClick={() => toggle(r.id)}
+              >
                 <Check />
-                {approved.includes(r.id)
-                  ? "Revoke approval"
-                  : "Approve requirement"}
+                {w(
+                  approved.includes(r.id)
+                    ? "Revoke approval"
+                    : "Approve requirement",
+                )}
               </button>
             </div>
             {guided ? (
@@ -467,8 +536,8 @@ export function Review({
                 {approved.includes(r.id)
                   ? "Approved means a person accepted this version."
                   : reviewed.includes(r.id)
-                    ? "Reviewed means checked. Approve only if you accept this version."
-                    : "Pending means nobody has recorded a review yet. Mark reviewed when you have checked it. Approve only if you accept this version."}{" "}
+                    ? "Checked means you looked it over. Accept only if this version is right."
+                    : "Check the original words first. Mark as checked records your review. Accept only if this version is right."}{" "}
                 Save the project to keep decisions.
               </p>
             ) : (

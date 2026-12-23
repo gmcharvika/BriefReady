@@ -17,6 +17,8 @@ export async function checkModes(p, posts) {
   const picker = p.locator(".experience-picker");
   const storage = () => p.evaluate(() => ({ ...localStorage }));
   const nav = async (name) => {
+    if (await p.locator(".shell[data-guided]").count())
+      name = adapter.guidedPages[adapter.pages.indexOf(name)];
     if (p.viewportSize().width <= 930) await btn("Toggle navigation").click();
     await p
       .locator(".nav-groups button")
@@ -60,7 +62,7 @@ export async function checkModes(p, posts) {
   await p.keyboard.press("Enter");
   assert.deepEqual(await storage(), { [key]: "guided" });
   await p.reload();
-  await p.getByText("Backend connected").waitFor();
+  await p.getByText("Analysis service connected").waitFor();
   assert.equal((await switcher.innerText()).trim(), "Guided");
   await switcher.press("Enter");
   await p.keyboard.press("Escape");
@@ -106,10 +108,14 @@ export async function checkModes(p, posts) {
         if (index === 0 && width <= 730) {
           await p.locator(".editor .mode select").waitFor();
           const selector = await p.locator(".mode select").boundingBox();
-          const action = await btn("Analyze Requirements").boundingBox();
+          const action = await btn(
+            mode === "Guided" ? "Analyze my idea" : "Analyze Requirements",
+          ).boundingBox();
           assert(selector.y + selector.height <= action.y);
           assert(
-            await btn("Analyze Requirements").evaluate(
+            await btn(
+              mode === "Guided" ? "Analyze my idea" : "Analyze Requirements",
+            ).evaluate(
               (el) =>
                 !!(
                   document
@@ -125,7 +131,11 @@ export async function checkModes(p, posts) {
             await p.locator(".track").innerText(),
             /Matching labels do not prove accuracy/,
           );
-          await btn("With open questions (7)").waitFor();
+          await btn(
+            mode === "Guided"
+              ? "With unanswered questions (7)"
+              : "With open questions (7)",
+          ).waitFor();
         }
         if (index === 2 && mode === "Guided") {
           for (const term of [
@@ -141,7 +151,9 @@ export async function checkModes(p, posts) {
             );
         }
         if (index === 0 && width >= 1200) {
-          const box = await btn("Analyze Requirements").boundingBox();
+          const box = await btn(
+            mode === "Guided" ? "Analyze my idea" : "Analyze Requirements",
+          ).boundingBox();
           console.log(
             size,
             mode,
@@ -213,8 +225,8 @@ export async function checkModes(p, posts) {
   assert.match(await p.locator(".inspector h2").innerText(), /002/);
   await btn("Mark reviewed").click();
   await change("Guided");
-  await btn("Undo review").waitFor();
-  await btn("Approve requirement").click();
+  await btn("Undo check").waitFor();
+  await btn("Accept this requirement").click();
   await change("Professional");
   await btn("Revoke approval").waitFor();
   await nav("Clarifications");
@@ -311,9 +323,11 @@ export async function checkModes(p, posts) {
   );
   await p.reload();
   await p
-    .getByText("Backend connected - ML unavailable", { exact: true })
+    .getByText("Analysis service connected - type suggestions unavailable", {
+      exact: true,
+    })
     .waitFor();
-  assert(await btn("Analyze Requirements").isDisabled());
+  assert(await btn("Analyze my idea").isDisabled());
   await p.unroute("**/api/model-info");
   await p.addInitScript(() =>
     Object.defineProperty(window, "localStorage", {

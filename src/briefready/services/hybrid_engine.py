@@ -12,6 +12,7 @@ from ..schemas import (
     CategoryCorrection,
     ClarificationQuestion,
     ClarifyRequest,
+    RecordDecisionsRequest,
     ConfirmedAnswer,
     GapIssue,
     RequestMode,
@@ -236,7 +237,9 @@ class HybridRequirementsEngine:
         )
 
     def clarify(self, req: ClarifyRequest) -> BriefResponse:
-        mode_key = self.resolve_mode(req.mode)
+        # A live source is provenance, not authorization to generate a revision.
+        record = isinstance(req, RecordDecisionsRequest)
+        mode_key = "record" if record else self.resolve_mode(req.mode)
         brief_id = req.brief_id or f"brief-{uuid.uuid4().hex[:12]}"
 
         # Merge confirmed answers deterministically (latest answer for same question_id wins).
@@ -285,7 +288,33 @@ class HybridRequirementsEngine:
         # Preserve existing requirements index for fallback / ID tracking.
         existing_by_id = {r.id: r for r in req.requirements}
 
-        if mode_key == "live":
+        if isinstance(req, RecordDecisionsRequest):
+            response_mode = "live_gemini"
+            provider_model = req.source_model
+            is_simulated = False
+            notice = None
+            # Answering a question does not rewrite or confirm a requirement or close gaps.
+            remaining_gaps = list(req.gaps)
+            new_requirements = []
+            for old in req.requirements:
+                correction = correction_map.get(old.id)
+                if correction is None:
+                    new_requirements.append(old)
+                    continue
+                unresolved = old.status == "needs_clarification"
+                new_requirements.append(old.model_copy(update={
+                    "user_corrected_category": correction.corrected_category,
+                    "user_correction_reason": correction.reason,
+                    "effective_category": correction.corrected_category,
+                    "effective_category_name": CLASS_NAMES[correction.corrected_category],
+                    "agreement_status": "user_override",
+                    "needs_review": unresolved,
+                    "review_reason": (
+                        "Category explicitly corrected by user; wording still needs clarification."
+                        if unresolved else None
+                    ),
+                }))
+        elif mode_key == "live":
             payload = self._gemini.refine_with_clarifications(
                 original_description=req.project_description,
                 current_requirements=req.requirements,

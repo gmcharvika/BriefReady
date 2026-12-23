@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, FileText, Upload, RotateCcw, X } from "lucide-react";
 import { extract } from "./extract";
@@ -25,6 +26,7 @@ export function DocumentInput({
   ready: boolean;
   confirm: (message: string, proceed: () => void) => void;
 }) {
+  const w = useWords();
   const picker = useRef<HTMLInputElement>(null);
   const run = useRef<AbortController | null>(null);
   const [message, status] = useState("");
@@ -108,7 +110,7 @@ export function DocumentInput({
     plainText(text) &&
     draft.name.trim();
   return (
-    <section className="document-input" aria-label="Document intake">
+    <section className="document-input" aria-label={w("Document intake")}>
       <input
         ref={picker}
         hidden
@@ -217,7 +219,7 @@ export function DocumentInput({
               />
             </label>
             <label>
-              Extracted text · editable preview
+              {w("Extracted text · editable preview")}
               <textarea
                 rows={10}
                 aria-describedby="preview-limit"
@@ -247,7 +249,7 @@ export function DocumentInput({
               </p>
             )}
             <details>
-              <summary>View original extraction</summary>
+              <summary>{w("View original extraction")}</summary>
               <pre>{source.original}</pre>
             </details>
             {modeSelector}
@@ -278,7 +280,7 @@ export function DocumentInput({
                   }
                 }}
               >
-                Analyze Requirements <ArrowRight />
+                {w("Analyze Requirements")} <ArrowRight />
               </button>
             </div>
           </fieldset>

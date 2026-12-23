@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, ClipboardCheck } from "lucide-react";
 import { createEntity, editEntity, reviewEntity } from "./project";
@@ -30,6 +31,7 @@ function Editor({
   commit: (d: Draft) => void;
   close: () => void;
 }) {
+  const w = useWords();
   const dialog = useRef<HTMLDialogElement>(null);
   const [content, set] = useState(draft.content);
   const [ids, link] = useState(draft.ids);
@@ -83,13 +85,15 @@ function Editor({
       }}
     >
       <h2 id="ac-title">
-        {old
-          ? old.stale
-            ? "Review stale criterion"
-            : "Edit criterion"
-          : draft.generated
-            ? "Suggested draft"
-            : "Custom criterion"}
+        {w(
+          old
+            ? old.stale
+              ? "Review stale criterion"
+              : "Edit criterion"
+            : draft.generated
+              ? "Suggested draft"
+              : "Custom criterion",
+        )}
       </h2>
       {discard ? (
         <>
@@ -128,8 +132,9 @@ function Editor({
           }}
         >
           <p>
-            Saving creates a pending revision. Replacing approved criteria
-            reopens affected reviews and can make tests stale.
+            {w(
+              "Saving creates a pending revision. Replacing approved criteria reopens affected reviews and can make tests stale.",
+            )}
           </p>
           {old?.stale && (
             <p className="ac-warn">
@@ -140,7 +145,7 @@ function Editor({
           )}
           {old?.stale && (
             <details>
-              <summary>Previous evidence</summary>
+              <summary>{w("Previous evidence")}</summary>
               {old.requirements.map((r) => {
                 const { version: v, number } = data.evidence(r);
                 return (
@@ -191,7 +196,7 @@ function Editor({
           </fieldset>
           {answers.length > 0 && (
             <fieldset>
-              <legend>Confirmed answers used as evidence</legend>
+              <legend>{w("Confirmed answers used as evidence")}</legend>
               {answers.map((q) => (
                 <label key={q.id}>
                   <input
@@ -210,7 +215,7 @@ function Editor({
             </fieldset>
           )}
           <label>
-            Condition
+            {w("Condition")}
             <textarea
               required
               rows={2}
@@ -221,7 +226,7 @@ function Editor({
             />
           </label>
           <label>
-            Expected result
+            {w("Expected result")}
             <textarea
               required
               rows={3}
@@ -234,7 +239,7 @@ function Editor({
           <div className="ac-actions">
             {(["threshold", "units"] as const).map((k) => (
               <label key={k}>
-                {k === "threshold" ? "Target or limit" : "Units"} (optional)
+                {w(k === "threshold" ? "Target or limit" : "Units")} (optional)
                 <input
                   maxLength={100}
                   value={content[k] ?? ""}
@@ -259,7 +264,7 @@ function Editor({
               I checked the latest wording and evidence.
             </label>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && <p role="alert">{w(error)}</p>}
           <div className="ac-actions">
             <button type="button" onClick={cancel}>
               Cancel
@@ -288,6 +293,7 @@ export function Studio({
   update: (p: Project) => void;
   go: (i: number, id?: string) => void;
 }) {
+  const w = useWords();
   const data = useMemo(() => studioData(project), [project]);
   const { active, records, evidence, forRequirement, targeted } = data;
   const [selected, select] = useState(initialId.split("/")[0]);
@@ -363,20 +369,20 @@ export function Studio({
   }
   return (
     <div className="studio">
-      <h1>Acceptance criteria</h1>
+      <h1>{w("Acceptance criteria")}</h1>
       <p>
-        A criterion says when a requirement applies and what you should observe.
-        Use a target when a number matters. Approval defines what to check. Test
-        results are recorded separately.
+        {w(
+          "A criterion says when a requirement applies and what you should observe. Use a target when a number matters. Approval defines what to check. Test results are recorded separately.",
+        )}
       </p>
       {!active.length ? (
         <div className="ac-card">
-          <h2>No requirements yet</h2>
+          <h2>{w("No requirements yet")}</h2>
           <p>
             Start with a project description or an editable sample. You can then
             define what a successful result looks like.
           </p>
-          <button onClick={() => go(0)}>Go to workspace</button>
+          <button onClick={() => go(0)}>{w("Go to workspace")}</button>
         </div>
       ) : (
         <>
@@ -388,7 +394,7 @@ export function Studio({
                 reset("");
               }}
             >
-              All requirements · {active.length}
+              {w("All requirements")} · {active.length}
             </button>
             <button
               aria-pressed={filter === "missing"}
@@ -397,7 +403,7 @@ export function Studio({
                 reset("");
               }}
             >
-              Without approved numeric targets · {missing.length}
+              {w("Without approved numeric targets ·")} {missing.length}
             </button>
             <button
               aria-pressed={filter === "stale"}
@@ -406,19 +412,20 @@ export function Studio({
                 reset("");
               }}
             >
-              Stale criteria · {stale.length}
+              {w("Stale criteria ·")} {stale.length}
             </button>
           </div>
           <p>
-            Numeric checks look for an explicit target or a number with a
-            recognized unit. Observable outcomes may need no number.
+            {w(
+              "Numeric checks look for an explicit target or a number with a recognized unit. Observable outcomes may need no number.",
+            )}
           </p>
           {!current ? (
             <p role="status">No requirements match this filter.</p>
           ) : (
             <>
               <label>
-                Requirement
+                {w("Requirement")}
                 <select
                   value={current.uuid}
                   onChange={(e) => reset(e.target.value)}
@@ -445,12 +452,12 @@ export function Studio({
                     {current.questions.filter((q) => q.status === "answered")
                       .length > 0 && (
                       <label>
-                        Draft from
+                        {w("Draft from")}
                         <select
                           value={answer}
                           onChange={(e) => choose(e.target.value)}
                         >
-                          <option value="">Requirement wording</option>
+                          <option value="">{w("Requirement wording")}</option>
                           {current.questions
                             .filter((q) => q.status === "answered")
                             .map((q) => (
@@ -483,7 +490,7 @@ export function Studio({
                         }
                       >
                         <ClipboardCheck />
-                        Generate draft
+                        {w("Generate draft")}
                       </button>
                       <button
                         onClick={() =>
@@ -495,16 +502,17 @@ export function Studio({
                         }
                       >
                         <Plus />
-                        Custom criterion
+                        {w("Custom criterion")}
                       </button>
                     </div>
                   </div>
                   <p role="status">{message}</p>
-                  {error && <p role="alert">{error}</p>}
+                  {error && <p role="alert">{w(error)}</p>}
                   {!list.length && (
                     <p>
-                      No criteria linked yet. Start with the wording above or
-                      write your own.
+                      {w(
+                        "No criteria linked yet. Start with the wording above or write your own.",
+                      )}
                     </p>
                   )}
                   {list.map((c) => (
@@ -519,7 +527,7 @@ export function Studio({
                             ? "Stale · previously " + c.review
                             : c.review === "pending"
                               ? "Pending review"
-                              : c.review}
+                              : w(c.review)}
                         </b>
                         <small>
                           {c.origin === "suggestion"
@@ -536,10 +544,13 @@ export function Studio({
                         </small>
                       </div>
                       <h3>{c.content.expected}</h3>
-                      <p>Condition · {c.content.condition}</p>
+                      <p>
+                        {w("Condition ·")} {c.content.condition}
+                      </p>
                       {c.content.threshold && (
                         <p>
-                          Target · {c.content.threshold} {c.content.units}
+                          {w("Target ·")} {c.content.threshold}{" "}
+                          {c.content.units}
                         </p>
                       )}
                       {unfinished(c.content) ? (
@@ -550,8 +561,9 @@ export function Studio({
                       ) : (
                         !numericTarget(c.content) && (
                           <p>
-                            No numeric target detected. Is the outcome directly
-                            observable?
+                            {w(
+                              "No numeric target detected. Is the outcome directly observable?",
+                            )}
                           </p>
                         )
                       )}
@@ -597,13 +609,13 @@ export function Studio({
                             })
                           }
                         >
-                          {c.stale ? "Review stale criterion" : "Edit"}
+                          {c.stale ? w("Review stale criterion") : "Edit"}
                         </button>
                         {!c.stale && (
                           <>
                             {c.review === "pending" && (
                               <button onClick={() => review(c, "reviewed")}>
-                                Mark reviewed
+                                {w("Mark reviewed")}
                               </button>
                             )}
                             {c.review !== "rejected" && (
@@ -618,7 +630,7 @@ export function Studio({
                                   disabled={unfinished(c.content)}
                                   onClick={() => review(c, "approved")}
                                 >
-                                  Approve criterion
+                                  {w("Approve criterion")}
                                 </button>
                               )}
                             {c.review === "rejected" && (
@@ -633,7 +645,7 @@ export function Studio({
                   ))}
                 </div>
                 <aside className="panel">
-                  <h3>Review checklist</h3>
+                  <h3>{w("Review checklist")}</h3>
                   <p>
                     Can someone repeat the condition and check the result? Ask
                     for missing values instead of guessing.
@@ -644,10 +656,10 @@ export function Studio({
                     decisions.
                   </p>
                   <button onClick={() => go(11, current.uuid)}>
-                    Test cases
+                    {w("Test cases")}
                   </button>
-                  <button onClick={() => go(2)}>Clarifications</button>
-                  <button onClick={() => go(5)}>Project history</button>
+                  <button onClick={() => go(2)}>{w("Clarifications")}</button>
+                  <button onClick={() => go(5)}>{w("Project history")}</button>
                 </aside>
               </div>
             </>

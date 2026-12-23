@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { useState, useEffect, useMemo, useRef } from "react";
 import type { Project, TestCase } from "./projectTypes";
 import { reviewEntity } from "./project";
@@ -45,6 +46,7 @@ function Editor({
   finish: (p: Project) => void;
   close: () => void;
 }) {
+  const w = useWords();
   const { old } = draft;
   const dialog = useRef<HTMLDialogElement>(null);
   const [steps, set] = useState(draft.steps);
@@ -113,7 +115,7 @@ function Editor({
         {draft.suggested
           ? "Suggested steps only. Check the wording against the source before saving. "
           : ""}
-        Saving creates a pending revision. It does not run a test.
+        {w("Saving creates a pending revision. It does not run a test.")}
       </p>
       {old?.stale && (
         <p className="ac-warn">
@@ -138,7 +140,7 @@ function Editor({
         ))}
       </fieldset>
       <fieldset>
-        <legend>Acceptance criteria</legend>
+        <legend>{w("Acceptance criteria")}</legend>
         {data.available
           .filter(
             (c) =>
@@ -155,7 +157,7 @@ function Editor({
                   change(true);
                 }}
               />
-              {acId(c)} · {c.review} ·{" "}
+              {acId(c)} · {w(c.review)} ·{" "}
               {c.requirements
                 .map((r) => data.evidence(r).version.displayId)
                 .join(", ")}{" "}
@@ -164,17 +166,21 @@ function Editor({
           ))}
         {!data.available.some((c) =>
           c.requirements.some((r) => ids.includes(r.uuid)),
-        ) && <p>Add a current criterion for the selected requirement first.</p>}
+        ) && (
+          <p>
+            {w("Add a current criterion for the selected requirement first.")}
+          </p>
+        )}
       </fieldset>
       {fields.map((k, i) => (
         <label key={k}>
-          {["Given", "When", "Then"][i]}
+          {w(["Given", "When", "Then"][i])}
           <textarea
             rows={3}
             maxLength={2000}
-            placeholder={
-              ["Starting situation", "Action to perform", "Expected result"][i]
-            }
+            placeholder={w(
+              ["Starting situation", "Action to perform", "Expected result"][i],
+            )}
             value={steps[k]}
             onChange={(e) => {
               set({ ...steps, [k]: e.target.value });
@@ -183,9 +189,9 @@ function Editor({
           />
         </label>
       ))}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{w(error)}</p>}
       <div className="ac-actions">
-        <button onClick={save}>Save test draft</button>
+        <button onClick={save}>{w("Save test draft")}</button>
         <button onClick={cancel}>Cancel</button>
       </div>
     </dialog>
@@ -193,6 +199,7 @@ function Editor({
 }
 
 export function TestStudio({ project, initial, go, update }: Props) {
+  const w = useWords();
   const data = useMemo(() => caseData(project), [project]);
   const { active, tests, rows } = data;
   const [scope, filter] = useState(
@@ -287,20 +294,23 @@ export function TestStudio({ project, initial, go, update }: Props) {
   if (!active.length)
     return (
       <section>
-        <h2>Test Case Studio</h2>
+        <h2>{w("Test Case Studio")}</h2>
         <p>
-          Analyze a brief and add acceptance criteria to start designing tests.
+          {w(
+            "Analyze a brief and add acceptance criteria to start designing tests.",
+          )}
         </p>
-        <button onClick={() => go(0)}>Go to workspace</button>
+        <button onClick={() => go(0)}>{w("Go to workspace")}</button>
       </section>
     );
   const root = scope || selected?.r.uuid || active[0].uuid;
   return (
     <section className="studio tc">
-      <h2>Test Case Studio</h2>
+      <h2>{w("Test Case Studio")}</h2>
       <p>
-        Describe the starting situation (Given), action (When) and expected
-        result (Then). Approval reviews the design. Execution is separate.
+        {w(
+          "Describe the starting situation (Given), action (When) and expected result (Then). Approval reviews the design. Execution is separate.",
+        )}
       </p>
       <div className="tc-counts">
         {[
@@ -312,27 +322,28 @@ export function TestStudio({ project, initial, go, update }: Props) {
             "Requirements covered",
           ],
         ].map(([value, label]) => (
-          <div key={label}>
+          <div key={String(label)}>
             <strong>{value}</strong>
-            {label}
+            {w(String(label))}
           </div>
         ))}
       </div>
       <p>
-        Project coverage counts requirements with at least one approved
-        criterion and a current approved test for every approved criterion.
+        {w(
+          "Project coverage counts requirements with at least one approved criterion and a current approved test for every approved criterion.",
+        )}
       </p>
       <div data-walk="test" className="ac-source">
         <label>
-          Scenario source
+          {w("Scenario source")}
           <select
             value={selected?.key ?? ""}
             onChange={(e) => choose(e.target.value)}
           >
-            {!selected && <option>No current criteria</option>}
+            {!selected && <option>{w("No current criteria")}</option>}
             {options.map((o) => (
               <option key={o.key} value={o.key}>
-                {o.version.displayId} · {acId(o.c)} · {o.c.review} ·{" "}
+                {o.version.displayId} · {acId(o.c)} · {w(o.c.review)} ·{" "}
                 {describeAC(o.c.content)}
               </option>
             ))}
@@ -373,14 +384,14 @@ export function TestStudio({ project, initial, go, update }: Props) {
               edit({ root, steps: { given: "", when: "", then: "" } })
             }
           >
-            Custom test
+            {w("Custom test")}
           </button>
-          <button onClick={() => go(8, root)}>Open criteria</button>
+          <button onClick={() => go(8, root)}>{w("Open criteria")}</button>
         </div>
       </div>
       <div className="map-tools">
         <label>
-          Search tests
+          {w("Search tests")}
           <input
             type="search"
             value={query}
@@ -389,9 +400,9 @@ export function TestStudio({ project, initial, go, update }: Props) {
           />
         </label>
         <label>
-          Requirement
+          {w("Requirement")}
           <select value={scope} onChange={(e) => filter(e.target.value)}>
-            <option value="">All requirements</option>
+            <option value="">{w("All requirements")}</option>
             {active.map((r) => (
               <option key={r.uuid} value={r.uuid}>
                 {r.displayId} ·{" "}
@@ -416,7 +427,7 @@ export function TestStudio({ project, initial, go, update }: Props) {
               "suggestion",
             ].map((v) => (
               <option key={v} value={v}>
-                {v === "suggestion" ? "Suggested origin" : v}
+                {w(v === "suggestion" ? "Suggested origin" : v)}
               </option>
             ))}
           </select>
@@ -432,7 +443,7 @@ export function TestStudio({ project, initial, go, update }: Props) {
         </button>
       </div>
       <div role="status">{message}</div>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{w(error)}</p>}
       {!current ? (
         <p>
           {tests.length
@@ -492,7 +503,7 @@ export function TestStudio({ project, initial, go, update }: Props) {
               </p>
             )}
             <p>
-              Execution on this revision ·{" "}
+              {w("Execution on this revision ·")}{" "}
               {current.result?.outcome ?? "Not recorded"}
             </p>
             {current.result && <p>{current.result.evidence}</p>}
@@ -505,12 +516,12 @@ export function TestStudio({ project, initial, go, update }: Props) {
             <dl>
               {fields.map((k) => (
                 <div key={k}>
-                  <dt>{k}</dt>
+                  <dt>{w(k)}</dt>
                   <dd>{current.content[k]}</dd>
                 </div>
               ))}
             </dl>
-            <h3>Linked evidence</h3>
+            <h3>{w("Linked evidence")}</h3>
             {current.content.criteria.map((c) => (
               <p key={c.uuid}>
                 {acId(c)} · {describeAC(data.history.get(c.versionId)!)}
@@ -554,11 +565,11 @@ export function TestStudio({ project, initial, go, update }: Props) {
                       disabled={!canApprove}
                       onClick={() => review(current, "approved")}
                     >
-                      Approve test
+                      {w("Approve test")}
                     </button>
                   )}
                   <button onClick={() => review(current, "rejected")}>
-                    Reject test
+                    {w("Reject test")}
                   </button>
                 </>
               )}

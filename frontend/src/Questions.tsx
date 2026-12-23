@@ -1,6 +1,12 @@
+import { useWords } from "./language";
 import { useMemo, useState } from "react";
 import type { Project } from "./projectTypes";
-import { guidance, priorities, incomplete } from "./guidance";
+import {
+  guidance,
+  priorities,
+  incomplete,
+  notificationQuestion,
+} from "./guidance";
 import "./questions.css";
 
 function RelatedEvidence({
@@ -60,6 +66,7 @@ export function Questions({
   inspect,
   set,
   save,
+  regenerate,
 }: {
   guided: boolean;
   initialTarget: string;
@@ -67,7 +74,9 @@ export function Questions({
   inspect: (uuid: string, cockpit: boolean) => void;
   set: (v: Record<string, string | null>) => void;
   save: () => void;
+  regenerate?: () => void;
 }) {
+  const w = useWords();
   const { notes } = project;
   const b = project.brief!;
   const [priority, prioritize] = useState("");
@@ -106,6 +115,12 @@ export function Questions({
   const count = drafts.length;
   const hidden = drafts.some((id) => !visible.some(({ q }) => q.id === id));
   const unfinished = drafts.some((id) => incomplete(notes[id]));
+  const blocked =
+    !count ||
+    hidden ||
+    unfinished ||
+    count > 50 ||
+    count + b.confirmed_answers.length > 100;
   const reset = () => {
     focus("");
     prioritize("");
@@ -117,7 +132,7 @@ export function Questions({
   return (
     <>
       <div className="clarify">
-        <h1>Clarifications</h1>
+        <h1>{w("Clarifications")}</h1>
         <div className="actions">
           <p>
             {open} open · {items.length - open} answered
@@ -134,25 +149,25 @@ export function Questions({
           <>
             <div className="clarify-tools">
               <label>
-                Priority
+                {w("Priority")}
                 <select
                   value={priority}
                   onChange={(e) => prioritize(e.target.value)}
                 >
-                  <option value="">All priorities</option>
+                  <option value="">{w("All priorities")}</option>
                   {priorities.map((p) => (
                     <option key={p}>{p}</option>
                   ))}
                 </select>
               </label>
               <label>
-                Answer status
+                {w("Answer status")}
                 <select value={status} onChange={(e) => filter(e.target.value)}>
                   <option value="">All questions</option>
-                  <option value="open">Open</option>
+                  <option value="open">{w("Open")}</option>
                   <option value="answered">Answered</option>
-                  <option value="draft">With drafts</option>
-                  <option value="later">Decide later</option>
+                  <option value="draft">{w("With drafts")}</option>
+                  <option value="later">{w("Decide later")}</option>
                 </select>
               </label>
               <button onClick={reset}>Clear filters</button>
@@ -180,7 +195,7 @@ export function Questions({
         <div className="columns">
           <div>
             {!b.clarification_questions.length && (
-              <p>No questions returned for this analysis.</p>
+              <p>{w("No questions returned for this analysis.")}</p>
             )}
             {!!items.length && !visible.length && (
               <p>No questions match these filters.</p>
@@ -204,7 +219,7 @@ export function Questions({
                   <div className="question-meta">
                     <b data-priority={level}>{level}</b>
                     <small>
-                      {q.id} / {q.status}
+                      {q.id} / {w(q.status)}
                       {notes[q.id] === null && !q.user_answer
                         ? " / Decide later"
                         : notes[q.id]?.trim()
@@ -246,7 +261,7 @@ export function Questions({
                             View {x.displayId}
                           </button>
                           <button onClick={() => inspect(x.subject.uuid, true)}>
-                            Quality for {x.displayId} (
+                            {w("Quality for")} {x.displayId} (
                             {x.findings.filter((f) => !f.dismissed).length}{" "}
                             active)
                           </button>
@@ -267,7 +282,7 @@ export function Questions({
                             View {x.displayId}
                           </button>
                           <button onClick={() => inspect(x.subject.uuid, true)}>
-                            Quality for {x.displayId}
+                            {w("Quality for")} {x.displayId}
                           </button>
                         </div>
                       ))}
@@ -276,10 +291,10 @@ export function Questions({
                   {q.user_answer ? (
                     <>
                       <p>
-                        <b>Saved answer</b> · {q.user_answer}
+                        <b>{w("Saved answer")}</b> · {q.user_answer}
                       </p>
                       <details>
-                        <summary>Answer history</summary>
+                        <summary>{w("Answer history")}</summary>
                         {b.confirmed_answers
                           .filter((a) => a.question_id === q.id)
                           .map((a, i) => (
@@ -292,7 +307,7 @@ export function Questions({
                   ) : null}
                   {q.user_answer && notes[q.id] == null ? (
                     <button onClick={() => set({ ...notes, [q.id]: "" })}>
-                      Revise answer
+                      {w("Revise answer")}
                     </button>
                   ) : notes[q.id] === null ? (
                     <button onClick={() => set({ ...notes, [q.id]: "" })}>
@@ -301,11 +316,17 @@ export function Questions({
                   ) : (
                     <>
                       <div className="answer-idea">
-                        <strong>Suggested starting point</strong>
+                        <strong>{w("Suggested starting point")}</strong>
                         {guided && (
                           <p className="plain-help">
                             Check this suggestion against your needs. Edit it
                             before submitting if anything is missing or wrong.
+                          </p>
+                        )}
+                        {notificationQuestion(q.question) && (
+                          <p>
+                            Example options only: SMS, email or WhatsApp. Choose
+                            the method you actually want.
                           </p>
                         )}
                         <p>{suggestion}</p>
@@ -313,23 +334,23 @@ export function Questions({
                           disabled={!!notes[q.id]?.trim()}
                           onClick={() => draft(q.id, suggestion)}
                         >
-                          Use suggestion
+                          {w("Use suggestion")}
                         </button>
                       </div>
                       <label>
-                        {q.user_answer ? "Revise answer" : "Your answer"}
+                        {q.user_answer ? w("Revise answer") : "Your answer"}
                         <textarea
                           data-walk="answer"
                           aria-label={
                             (q.user_answer
-                              ? "Revise answer "
+                              ? w("Revise answer") + " "
                               : "Your answer ") + q.id
                           }
                           maxLength={2000}
                           rows={3}
                           placeholder={
                             q.user_answer ||
-                            "Add measurable criteria or context…"
+                            w("Add measurable criteria or context…")
                           }
                           value={notes[q.id] ?? ""}
                           onChange={(e) =>
@@ -358,31 +379,52 @@ export function Questions({
                       </button>
                     </>
                   )}
+                  {!!notes[q.id]?.trim() && !blocked && (
+                    <button
+                      type="button"
+                      className="jump-submit"
+                      onClick={() => {
+                        const button =
+                          document.querySelector<HTMLButtonElement>(
+                            '[data-walk="submit"]',
+                          );
+                        button?.focus({ preventScroll: true });
+                        button?.scrollIntoView({ block: "center" });
+                      }}
+                    >
+                      Go to submission ({count})
+                    </button>
+                  )}
                 </section>
               ),
             )}
           </div>
           <aside className="panel">
-            <h3>Update the brief</h3>
+            <h3>{w("Update the brief")}</h3>
             <p>
-              Type your own answer or edit a suggestion. Clear a draft before
-              choosing Decide later. Deferred questions stay open. Only
-              submitted answers enter the brief.
+              {guided
+                ? "Type your answer or edit the example. Submit to include it in the document. Clear the draft to leave a question for later."
+                : "Type your own answer or edit a suggestion. Clear a draft before choosing Decide later. Deferred questions stay open. Only submitted answers enter the brief."}
             </p>
+            {b.mode === "live_gemini" && (
+              <p>
+                Submitting records your answers without rewriting requirements
+                or closing gaps. Save the project to keep your changes.
+              </p>
+            )}
             <button
               className="primary"
-              disabled={
-                !count ||
-                hidden ||
-                unfinished ||
-                count > 50 ||
-                count + b.confirmed_answers.length > 100
-              }
+              disabled={blocked}
               data-walk="submit"
               onClick={save}
             >
               Submit answers ({count})
             </button>
+            {regenerate && (
+              <button disabled={blocked} onClick={regenerate}>
+                Submit and request AI revision
+              </button>
+            )}
             {hidden && (
               <p>
                 Some drafts are hidden. Clear filters to review them before
@@ -396,7 +438,7 @@ export function Questions({
             {count + b.confirmed_answers.length > 100 && (
               <p>History is limited to 100 answers.</p>
             )}
-            {b.gaps.length > 0 && <h3>Open gaps</h3>}
+            {b.gaps.length > 0 && <h3>{w("Open gaps")}</h3>}
             {b.gaps.map((g) => (
               <p key={g.id}>
                 <b>{g.id}</b> · {g.description}

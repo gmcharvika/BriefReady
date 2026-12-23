@@ -77,6 +77,8 @@ export async function checkExperience(p) {
   const btn = (name) => p.getByRole("button", { name, exact: true });
   const click = (name) => btn(name).click();
   const nav = async (name) => {
+    if (await p.locator(".shell[data-guided]").count())
+      name = adapter.guidedPages[adapter.pages.indexOf(name)];
     if (p.viewportSize().width <= 930) await click("Toggle navigation");
     await p
       .locator(".nav-groups button")
@@ -128,9 +130,9 @@ export async function checkExperience(p) {
   await noMatch.press("Escape");
   await p.getByRole("button", { name: "Browse Examples" }).click();
   await p.getByRole("button", { name: /Campus library/ }).click();
-  const input = p.getByLabel("Project description", { exact: true });
+  const input = p.getByLabel("What would you like to build?", { exact: true });
   await input.fill((await input.inputValue()) + " ");
-  await click("Analyze Requirements");
+  await click("Analyze my idea");
   await p.getByText(/5 extracted/).waitFor();
   const sample = populated(await save());
   await menu();
@@ -163,7 +165,13 @@ export async function checkExperience(p) {
   ]) {
     const q = await find(text);
     await q.press("Enter");
-    await p.locator("main[aria-label='" + view + "']").waitFor();
+    await p
+      .locator(
+        "main[aria-label='" +
+          adapter.guidedPages[adapter.pages.indexOf(view)] +
+          "']",
+      )
+      .waitFor();
     if (view === "Requirements")
       assert((await p.locator(".inspector").innerText()).includes(text));
   }

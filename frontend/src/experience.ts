@@ -1,3 +1,4 @@
+import { plain } from "./vocabulary";
 import type { Project } from "./projectTypes";
 import { matrixData, relationText, linkStatus } from "./matrix";
 import { acId, caseId, describeAC } from "./cases";
@@ -18,6 +19,7 @@ export const pages = [
   "Test Case Studio",
   "Traceability matrix",
 ];
+export const guidedPages = pages.map(plain);
 export const groups: [string, number[]][] = [
   ["Define", [0, 1, 2, 7]],
   ["Specify & test", [8, 11, 9, 10]],
@@ -30,12 +32,12 @@ export const tips = [
   "Clarifications fill in missing details or clear up wording that could mean several things. Answer what you know.",
   "Preview your SRS (Software Requirements Specification) before exporting a copy to share. Save the project separately to keep editing.",
   "Start with the category breakdown. Counts show how much evidence was available. Results on a separate test set describe past model performance.",
-  "Select an entry to compare revisions. Restoring creates a new revision that needs review. Your previous versions remain in the timeline.",
+  "Choose a change to compare versions. Bringing back an older version creates a new copy to check. Earlier versions stay here.",
   "Enter one statement per line. Try examples and edit the wording to see how predictions change. These predictions stay outside your project.",
   "Select a count to find unclear wording or missing details. Check each flag before deciding whether to dismiss it.",
   "An acceptance criterion tells you how to check a requirement. Describe when it applies and what someone should observe.",
   "Select a card or use the list. If A needs B, create the link from A to B. Confirm links after checking both statements.",
-  "Preview a change and follow the highlighted links to see what else it could affect. A preview leaves the brief unchanged.",
+  "Preview a change and follow the highlighted links to see what else it could affect. A preview leaves your project unchanged.",
   "Choose a criterion, then describe a starting situation, an action and the expected outcome. Approving the design does not run the test.",
   "Follow a row from its source to its test. Select a link to inspect it. On a small screen scroll the table sideways to see more columns.",
 ];
@@ -157,13 +159,73 @@ export const glossary = [
   ],
 ];
 export type Destination = { label: string; page: number; target?: string };
-export function recommendation(p: Project, guided = false): Destination {
+export function recommendation(
+  p: Project,
+  guided = false,
+  page = -1,
+): Destination {
   if (!p.brief) return { label: "Describe your project", page: 0 };
   const m = matrixData(p);
   const open = m.questions.find(
     ({ q }) => q.status === "open" && p.notes[q.id] !== null,
   );
-  const pending = m.rows.find((r) => r.n.review === "pending");
+  const waiting = m.rows.filter((r) => r.n.review === "pending");
+  const differences = waiting.filter(
+    ({ n }) => n.r.agreement_status === "disagree",
+  );
+  const pending = guided
+    ? (m.rows.find((r) => p.corrections[r.n.apiId]) ??
+      differences[0] ??
+      waiting[0])
+    : waiting[0];
+  if (guided) {
+    const questions = m.questions.filter(({ q }) => q.status === "open");
+    const drafts = m.questions.filter(({ q }) => p.notes[q.id]?.trim());
+    const question =
+      drafts[0] ?? open ?? (page === 2 ? questions[0] : undefined);
+    const answer = question && {
+      label: drafts.length
+        ? "Check draft for " + question.q.id
+        : "Answer " + question.q.id,
+      page: 2,
+      target: "/" + question.q.id,
+    };
+    if (page === 2 && answer) return answer;
+    if (page === 3)
+      return { label: "Preview your document and choose a format", page: 3 };
+    if (page === 8 || page === 11) {
+      const ready = m.rows.find(
+        (r) =>
+          r.criteria.some((c) => !c.stale && c.review !== "rejected") &&
+          !r.covered,
+      );
+      if (ready)
+        return {
+          page: 11,
+          target: ready.n.uuid,
+          label: "Plan a test for " + ready.n.displayId,
+        };
+      const needs = m.rows.find((r) => !r.covered);
+      if (needs)
+        return {
+          page: 8,
+          target: needs.n.uuid,
+          label: "Define success for " + needs.n.displayId,
+        };
+    }
+    if (pending)
+      return {
+        label:
+          (p.corrections[pending.n.apiId]
+            ? "Check draft change for "
+            : differences.length
+              ? "Compare suggestions for "
+              : "Review ") + pending.n.displayId,
+        page: 1,
+        target: pending.n.apiId,
+      };
+    if (answer) return answer;
+  }
   if (open && (!guided || !pending))
     return { label: "Resolve " + open.q.id, page: 2, target: "/" + open.q.id };
   if (pending)
@@ -177,14 +239,17 @@ export function recommendation(p: Project, guided = false): Destination {
   );
   if (missing)
     return {
-      label: "Check criteria for " + missing.n.displayId,
+      label:
+        (guided ? "Define success for " : "Check criteria for ") +
+        missing.n.displayId,
       page: 8,
       target: missing.n.uuid,
     };
   const gap = m.rows.find((r) => !r.covered);
   if (gap)
     return {
-      label: "Check tests for " + gap.n.displayId,
+      label:
+        (guided ? "Plan a test for " : "Check tests for ") + gap.n.displayId,
       page: 11,
       target: gap.n.uuid,
     };
@@ -202,7 +267,10 @@ export function recommendation(p: Project, guided = false): Destination {
       page: 1,
       target: review.n.apiId,
     };
-  return { label: "Check your specification", page: 3 };
+  return {
+    label: guided ? "Preview your document" : "Check your specification",
+    page: 3,
+  };
 }
 export type Hit = Destination & { kind: string; detail: string };
 export function searchIndex(p: Project) {

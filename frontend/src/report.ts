@@ -373,7 +373,7 @@ export function report(p: Project, m: Matrix = matrixData(p)) {
           approvedAcceptanceCriteria: approvedCriteria(p),
         }
       : snapshot;
-  return { snapshot, json };
+  return { snapshot, json, readiness: { selected: rows.length, missing, uncovered } };
 }
 export type Snapshot = ReturnType<typeof report>["snapshot"];
 export function reportCSV(s: Snapshot) {

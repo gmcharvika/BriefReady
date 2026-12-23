@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { useMemo, useState } from "react";
 import { ArrowRight, History as Clock, RotateCcw } from "lucide-react";
 import { traceEvents } from "./trace";
@@ -113,6 +114,7 @@ function Comparison({
   left?: string;
   right?: string;
 }) {
+  const w = useWords();
   const old = before?.version.requirement,
     next = after.version.requirement;
   const words =
@@ -148,27 +150,27 @@ function Comparison({
               </div>
               <p className="history-text">{words ? words[i] : r.text}</p>
               <dl>
-                <dt>Category</dt>
+                <dt>{w("Category")}</dt>
                 <dd>
                   {r.effective_category_name} ({r.effective_category})
                 </dd>
-                <dt>ML prediction</dt>
+                <dt>{w("ML prediction")}</dt>
                 <dd>{r.ml_prediction.predicted_name}</dd>
                 {r.gemini_suggested_category && (
                   <>
-                    <dt>Gemini suggestion</dt>
+                    <dt>{w("Gemini suggestion")}</dt>
                     <dd>{r.gemini_suggested_category_name}</dd>
                   </>
                 )}
                 {r.demo_suggested_category && (
                   <>
-                    <dt>Demo suggestion</dt>
+                    <dt>{w("Demo suggestion")}</dt>
                     <dd>{r.demo_suggested_category}</dd>
                   </>
                 )}
                 {r.gemini_suggested_category && (
                   <>
-                    <dt>Model comparison</dt>
+                    <dt>{w("Model comparison")}</dt>
                     <dd>
                       {r.gemini_suggested_category ===
                       r.ml_prediction.predicted_label
@@ -182,8 +184,8 @@ function Comparison({
                   {r.user_corrected_category ?? "None"}{" "}
                   {r.user_correction_reason}
                 </dd>
-                <dt>Human review</dt>
-                <dd>{states[state.review]}</dd>
+                <dt>{w("Human review")}</dt>
+                <dd>{w(states[state.review])}</dd>
               </dl>
               {[...questionIds].map((id) => {
                 const q = state.version.questions.find((q) => q.id === id);
@@ -280,6 +282,7 @@ export function ProjectHistory({
   initial: string;
   apply: (before: Project, after: Project) => void;
 }) {
+  const w = useWords();
   const { rows, heads, numbers, changesByEvent } = useMemo(
     () => selectable(project),
     [project.history],
@@ -328,7 +331,7 @@ export function ProjectHistory({
   return (
     <div className="history">
       <header>
-        <h1>Project history</h1>
+        <h1>{w("Project history")}</h1>
         <p>
           Compare versions and review decisions. Save your project file to keep
           this history.
@@ -339,7 +342,7 @@ export function ProjectHistory({
           <Clock />
           <h2>No changes yet</h2>
           <p>
-            Analyze your description in Workspace to start recording
+            Analyze your description in {w("Workspace")} to start recording
             requirements. Draft edits stay out of the timeline.
           </p>
         </section>
@@ -347,7 +350,7 @@ export function ProjectHistory({
         <>
           <div className="history-filters">
             <label>
-              Requirement
+              {w("Requirement")}
               <select
                 value={requirement}
                 onChange={(e) => {
@@ -356,7 +359,7 @@ export function ProjectHistory({
                   setLimit(40);
                 }}
               >
-                <option value="">All requirements</option>
+                <option value="">{w("All requirements")}</option>
                 {[...heads.values()].map(({ version: v }) => (
                   <option value={v.uuid} key={v.uuid}>
                     {v.displayId} · {v.requirement.text.slice(0, 60)}
@@ -365,7 +368,7 @@ export function ProjectHistory({
               </select>
             </label>
             <label>
-              Change type
+              {w("Change type")}
               <select
                 value={kind}
                 onChange={(e) => {
@@ -376,7 +379,9 @@ export function ProjectHistory({
               >
                 <option value="">All changes</option>
                 {[...new Set(rows.flatMap((r) => r.tags))].sort().map((tag) => (
-                  <option key={tag}>{tag}</option>
+                  <option key={tag} value={tag}>
+                    {w(tag)}
+                  </option>
                 ))}
               </select>
             </label>
@@ -399,7 +404,7 @@ export function ProjectHistory({
             </p>
           ) : (
             <div className="history-layout">
-              <section aria-label="Timeline">
+              <section aria-label={w("Timeline")}>
                 <p className="history-hint">
                   {visible.length} {visible.length === 1 ? "entry" : "entries"}{" "}
                   · Newest first
@@ -424,7 +429,7 @@ export function ProjectHistory({
                                 changesByEvent.get(item.event.id)?.label
                               : item.tags.join(" · ")}
                             {item.event.source === "review" && item.entry
-                              ? " · " + states[item.entry.after.review]
+                              ? " · " + w(states[item.entry.after.review])
                               : ""}
                           </span>
                           <small>
@@ -464,11 +469,17 @@ export function ProjectHistory({
                         .map((r) => heads.get(r.uuid)?.version.displayId)
                         .join(", ")}
                     </p>
-                    <p>Given {criterion.edit.content.given}</p>
-                    <p>When {criterion.edit.content.when}</p>
-                    <p>Then {criterion.edit.content.then}</p>
                     <p>
-                      Criteria{" "}
+                      {w("Given")} {criterion.edit.content.given}
+                    </p>
+                    <p>
+                      {w("When")} {criterion.edit.content.when}
+                    </p>
+                    <p>
+                      {w("Then")} {criterion.edit.content.then}
+                    </p>
+                    <p>
+                      {w("Criteria")}{" "}
                       {criterion.edit.content.criteria
                         .map((c) => "AC-" + c.uuid.slice(0, 8))
                         .join(", ")}
@@ -480,7 +491,9 @@ export function ProjectHistory({
                 )}
                 {criterion && criterion.edit.content.kind === "impact" && (
                   <div>
-                    <h3>Proposal {criterion.label}</h3>
+                    <h3>
+                      {w("Proposal")} {criterion.label}
+                    </h3>
                     <p>
                       {
                         heads.get(criterion.edit.requirements[0].uuid)?.version
@@ -490,13 +503,17 @@ export function ProjectHistory({
                     </p>
                     <p>{criterion.edit.content.proposed}</p>
                     <p>{criterion.edit.content.rationale}</p>
-                    <small>Baseline {criterion.edit.content.baseline}</small>
+                    <small>
+                      {w("Baseline")} {criterion.edit.content.baseline}
+                    </small>
                   </div>
                 )}
                 {criterion &&
                   criterion.edit.content.kind === "relationship" && (
                     <div>
-                      <h3>Relationship {criterion.label}</h3>
+                      <h3>
+                        {w("Relationship")} {criterion.label}
+                      </h3>
                       <p>
                         {criterion.edit.requirements
                           .map(
@@ -522,7 +539,9 @@ export function ProjectHistory({
                   )}
                 {criterion && criterion.edit.content.kind === "criterion" && (
                   <div>
-                    <h3>Criterion {criterion.label}</h3>
+                    <h3>
+                      {w("Criterion")} {criterion.label}
+                    </h3>
                     <p>
                       {criterion.edit.uuid} / {criterion.edit.origin}
                     </p>
@@ -537,8 +556,12 @@ export function ProjectHistory({
                         )
                         .join(", ")}
                     </p>
-                    <p>Condition: {criterion.edit.content.condition}</p>
-                    <p>Expected: {criterion.edit.content.expected}</p>
+                    <p>
+                      {w("Condition:")} {criterion.edit.content.condition}
+                    </p>
+                    <p>
+                      {w("Expected:")} {criterion.edit.content.expected}
+                    </p>
                     {criterion.edit.content.threshold && (
                       <p>
                         Target: {criterion.edit.content.threshold}{" "}
@@ -586,7 +609,7 @@ export function ProjectHistory({
                     <div className="history-tools">
                       <b>
                         Version {number(version, entry.after.versionId)} ·{" "}
-                        {states[entry.after.review]}
+                        {w(states[entry.after.review])}
                       </b>
                       {historical && (
                         <button
@@ -619,7 +642,7 @@ export function ProjectHistory({
                       />
                     )}
                     <details>
-                      <summary>Original source evidence</summary>
+                      <summary>{w("Original source evidence")}</summary>
                       <blockquote>
                         {version.requirement.source_excerpt}
                       </blockquote>
@@ -652,11 +675,11 @@ export function ProjectHistory({
                           }}
                         >
                           <RotateCcw />
-                          Restore this version
+                          {w("Restore this version")}
                         </button>
                       )
                     )}
-                    {error && <p role="alert">{error}</p>}
+                    {error && <p role="alert">{w(error)}</p>}
                   </>
                 ) : (
                   row.event.generalQuestions.map((q) => (
@@ -680,7 +703,7 @@ export function ProjectHistory({
           }}
           onCancel={() => setPreview(undefined)}
         >
-          <h2 id="restore-heading">Restore this version?</h2>
+          <h2 id="restore-heading">{w("Restore this version?")}</h2>
           <p>
             This adds a new version. Previous changes stay in history. All
             affected requirements below will need review, including any that

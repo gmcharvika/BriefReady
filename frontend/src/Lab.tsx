@@ -1,8 +1,10 @@
+import { useWords } from "./language";
 import comparison from "./labComparison.json";
 import report from "../../reports/model_evaluation.json";
 import type { Model } from "./api";
 const pct = (v: number) => (100 * v).toFixed(2) + "%";
 export function Lab({ model: m }: { model: Model }) {
+  const w = useWords();
   const s = report.split_summary,
     e = report.held_out_test_evaluation,
     t = m.evaluation_results.held_out_test_metrics;
@@ -15,7 +17,7 @@ export function Lab({ model: m }: { model: Model }) {
   )
     return (
       <p role="alert">
-        The bundled evaluation does not match the connected model.
+        {w("The bundled evaluation does not match the connected model.")}
       </p>
     );
   const bars = Object.values(report.cross_validation_results).sort(
@@ -25,27 +27,27 @@ export function Lab({ model: m }: { model: Model }) {
   const counts = m.class_labels.map(
     (c) =>
       [
-        m.class_names[c],
+        w(m.class_names[c]),
         s.train_class_counts[c] + s.test_class_counts[c],
       ] as const,
   );
   const labels = e.confusion_matrix_labels as typeof m.class_labels;
   const describe = (i: number, j: number, n: number) =>
     "Actual " +
-    m.class_names[labels[i]] +
+    w(m.class_names[labels[i]]) +
     ", predicted " +
-    m.class_names[labels[j]] +
+    w(m.class_names[labels[j]]) +
     ", count " +
     n;
 
   return (
     <div className="lab">
-      <h1>Model lab</h1>
+      <h1>{w("Model lab")}</h1>
       <p>
         Promise+ · TF-IDF + {m.classifier_class} · {m.class_labels.length}{" "}
         requirement categories
       </p>
-      <h2>Historical held-out test</h2>
+      <h2>{w("Historical held-out test")}</h2>
       <p>
         Only the original saved model was tested on these reserved projects.
         Accuracy counts correct predictions. Macro F1 balances missed examples
@@ -61,15 +63,15 @@ export function Lab({ model: m }: { model: Model }) {
           ],
           [s.train_projects + s.test_projects, "Active projects"],
         ].map(([v, label]) => (
-          <div key={label}>
+          <div key={String(label)}>
             <h2>{v}</h2>
-            {label}
+            {w(String(label))}
           </div>
         ))}
       </div>
       <div className="dual">
         <section>
-          <h2>Project-disjoint split</h2>
+          <h2>{w("Project-disjoint split")}</h2>
           <p>
             From {m.dataset.raw_record_count.toLocaleString("en-US")} original
             records, duplicate and conflicting rows were removed. Training used{" "}
@@ -84,8 +86,8 @@ export function Lab({ model: m }: { model: Model }) {
             <b>Train · {pct(s.train_ratio)}</b>
             <b>Test · {pct(s.test_ratio)}</b>
           </div>
-          <h2>Original model selection</h2>
-          <p>Mean macro F1 · nested group-aware validation</p>
+          <h2>{w("Original model selection")}</h2>
+          <p>{w("Mean macro F1 · nested group-aware validation")}</p>
           {bars.map((x) => (
             <div key={x.display_name}>
               <div className="modelbar">
@@ -102,7 +104,7 @@ export function Lab({ model: m }: { model: Model }) {
           ))}
         </section>
         <section>
-          <h2>Class distribution</h2>
+          <h2>{w("Class distribution")}</h2>
           {counts
             .sort((a, b) => b[1] - a[1])
             .map(([name, n]) => (
@@ -120,7 +122,7 @@ export function Lab({ model: m }: { model: Model }) {
         </section>
       </div>
       <ExperimentComparison />
-      <h2>Historical test confusion matrix</h2>
+      <h2>{w("Historical test confusion matrix")}</h2>
       <p>
         Held-out counts · actual categories down the left, predictions across
         the top. Darker cells represent a larger share of each row.
@@ -128,12 +130,12 @@ export function Lab({ model: m }: { model: Model }) {
       <div
         className="matrix"
         tabIndex={0}
-        aria-label="Scrollable confusion matrix"
+        aria-label={w("Scrollable confusion matrix")}
       >
         <table>
           <thead>
             <tr>
-              <th>Actual</th>
+              <th>{w("Actual")}</th>
               {labels.map((l) => (
                 <th key={l}>{l}</th>
               ))}
@@ -168,9 +170,9 @@ export function Lab({ model: m }: { model: Model }) {
         </table>
       </div>
       <p>
-        {m.class_labels.map((c) => c + " · " + m.class_names[c]).join(" / ")}
+        {m.class_labels.map((c) => c + " · " + w(m.class_names[c])).join(" / ")}
       </p>
-      <h2>Per-class performance</h2>
+      <h2>{w("Per-class performance")}</h2>
       <p>
         Held-out test · Support is the number of actual examples in each class.
       </p>
@@ -178,11 +180,11 @@ export function Lab({ model: m }: { model: Model }) {
         <table>
           <thead>
             <tr>
-              <th>Category</th>
-              <th>Precision</th>
-              <th>Recall</th>
+              <th>{w("Category")}</th>
+              <th>{w("Precision")}</th>
+              <th>{w("Recall")}</th>
               <th>F1</th>
-              <th>Support</th>
+              <th>{w("Support")}</th>
             </tr>
           </thead>
           <tbody>
@@ -190,7 +192,7 @@ export function Lab({ model: m }: { model: Model }) {
               const v = e.per_class[c];
               return (
                 <tr key={c}>
-                  <th>{v.category_name}</th>
+                  <th>{w(v.category_name)}</th>
                   <td>{pct(v.precision)}</td>
                   <td>{pct(v.recall)}</td>
                   <td>{pct(v["f1-score"])}</td>
@@ -234,12 +236,13 @@ const variants = {
   word_sqrt: "Original words, softer weights",
 };
 function ExperimentComparison() {
+  const w = useWords();
   const { models, legalRows, legalTopTwo, baselineLegalRecall } = comparison;
   const gain = (key: "sqrt" | "word_sqrt") =>
     ((models[key].macro_f1 - models.baseline.macro_f1) * 100).toFixed(2);
   return (
     <section className="experiments" aria-label="Stage 7 comparisons">
-      <h2>Stages 7A and 7B · Training-only validation</h2>
+      <h2>{w("Stages 7A and 7B · Training-only validation")}</h2>
       <p>
         Each of five rounds held back different projects from the training set
         of {report.split_summary.train_rows.toLocaleString("en-US")} statements.
@@ -303,7 +306,7 @@ function ExperimentComparison() {
         round.
       </p>
       <div className="decision">
-        <h3>Why the original model stayed</h3>
+        <h3>{w("Why the original model stayed")}</h3>
         <p>
           Further review required at least 2 percentage points of macro F1
           improvement and wins in at least four rounds. Softer weights on the

@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, Maximize, RotateCcw } from "lucide-react";
 import {
@@ -47,6 +48,7 @@ export function GraphCanvas({
   selected: string;
   pick: (id: string) => void;
 }) {
+  const words = useWords();
   const viewport = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ id: number; x: number; y: number } | undefined>(
     undefined,
@@ -146,7 +148,7 @@ export function GraphCanvas({
         ref={viewport}
         tabIndex={0}
         role="region"
-        aria-label="Requirement canvas"
+        aria-label={words("Requirement canvas")}
         aria-describedby="map-help"
         onKeyDown={(e) => {
           const el = e.currentTarget;

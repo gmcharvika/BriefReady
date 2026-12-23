@@ -60,6 +60,8 @@ import "./experience.css";
 import { Help, Guide, useGuidedExperience } from "./Assistance";
 import { Walkthrough, practiceTarget } from "./Walkthrough";
 import { littleOven } from "./samples";
+import { Language } from "./language";
+import { plain, professional } from "./vocabulary";
 import { pages, groups } from "./experience";
 const icons = [
   House,
@@ -78,6 +80,7 @@ const icons = [
 ];
 function App() {
   const { guide, toggle } = useGuidedExperience();
+  const w = guide ? plain : professional;
   const [visit, revisit] = useState(0);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [locked, lock] = useState(false);
@@ -334,7 +337,9 @@ function App() {
       E("Complete the suggested answer before submitting.");
       return;
     }
-    if (data.mode === "live" && !live) {
+    const recordOnly = update && "source_model" in data;
+    const usesAI = data.mode === "live" && !recordOnly;
+    if (usesAI && !live) {
       E("Live AI is unavailable.");
       return;
     }
@@ -343,9 +348,11 @@ function App() {
         ? "Send the reviewed preview text for analysis? The file itself stays on this device."
         : "",
       !update && brief
-        ? "A successful analysis starts a fresh brief. Earlier versions remain in Project history for reference. Unsubmitted answers and corrections will be cleared."
+        ? "A successful analysis starts a fresh brief. Earlier versions remain in " +
+          w("Project history") +
+          " for reference. Unsubmitted answers and corrections will be cleared."
         : "",
-      data.mode === "live"
+      usesAI
         ? "This sends the project and included review history to Gemini."
         : "",
     ]
@@ -378,14 +385,18 @@ function App() {
         }
         go(1);
         setNotice(
-          "Analysis complete. Select a statement to check its wording and category.",
+          guide
+            ? "Your list is ready. Check each suggestion, then answer the questions."
+            : "Analysis complete. Select a statement to check its wording and category.",
         );
       } else {
         const saved = data.answers.length;
         setNotice(
-          (saved
-            ? saved + " answer" + (saved === 1 ? "" : "s") + " saved"
-            : "Correction saved") + ". Your brief has been updated.",
+          recordOnly && saved
+            ? "Answers recorded in this project. Wording and missing details are unchanged. No AI revision was requested."
+            : (saved
+                ? saved + " answer" + (saved === 1 ? "" : "s") + " saved"
+                : "Correction saved") + ". Your brief has been updated.",
         );
       }
     } catch (e) {
@@ -405,8 +416,9 @@ function App() {
     }
   }
   const mode = page === 0 ? draft.mode : brief ? modeOf(brief) : "demo";
-  return (
+  const workspace = (
     <div
+      data-guided={guide || undefined}
       className={practicing ? "shell practicing" : "shell"}
       onKeyDown={(e) => {
         if (
@@ -515,20 +527,21 @@ function App() {
           </details>
           <div className="nav-groups">
             {groups.map(([group, ids]) => (
-              <section key={group} aria-label={group}>
-                <h2>{group}</h2>
+              <section key={group} aria-label={w(group)}>
+                <h2>{w(group)}</h2>
                 {ids.map((i) => {
                   const label = pages[i];
                   const Icon = icons[i];
                   return (
                     <button
                       key={label}
+                      title={guide ? label : undefined}
                       disabled={i > 0 && i < 4 && !brief}
                       aria-current={page === i ? "page" : undefined}
                       onClick={() => go(i)}
                     >
                       <Icon />
-                      <span>{label}</span>
+                      <span>{w(label)}</span>
                       {i === 2 && !!brief?.unresolved_questions_count && (
                         <b>{brief.unresolved_questions_count}</b>
                       )}
@@ -540,7 +553,7 @@ function App() {
           </div>
         </div>
       </nav>
-      <main id="work" aria-label={pages[page]} ref={main} tabIndex={-1}>
+      <main id="work" aria-label={w(pages[page])} ref={main} tabIndex={-1}>
         <div className="top">
           <span>
             {page === 6
@@ -550,7 +563,7 @@ function App() {
                 : page === 0
                   ? "Project space"
                   : name || "Project space"}{" "}
-            <ChevronRight /> <b>{pages[page]}</b>
+            <ChevronRight /> <b>{w(pages[page])}</b>
           </span>
           <Help
             guide={guide}
@@ -576,7 +589,7 @@ function App() {
               </span>
               {page !== 3 && (
                 <button className="primary" onClick={() => go(3)}>
-                  Export brief
+                  {w("Export brief")}
                 </button>
               )}
             </div>
@@ -584,24 +597,32 @@ function App() {
             <span role="status" className={health ? "online" : ""}>
               {health
                 ? ready
-                  ? "Backend connected"
-                  : "Backend connected - ML unavailable"
+                  ? w("Backend connected")
+                  : w("Backend connected - ML unavailable")
                 : disconnected
-                  ? "Backend unavailable"
+                  ? w("Backend unavailable")
                   : "Connecting…"}
             </span>
           )}
         </div>
         <div className="content" key={page + "-" + visit}>
-          <Guide project={project} page={page} guide={guide} go={go} />
+          <Guide
+            practicing={practicing}
+            project={project}
+            page={page}
+            guide={guide}
+            go={go}
+          />
           {(error || disconnected) && (
             <div
               ref={(el) => el?.scrollIntoView({ block: "nearest" })}
               className="alert"
               role="alert"
             >
-              {error ||
-                "API offline. You can still open, review and save projects."}{" "}
+              {w(error) ||
+                w(
+                  "API offline. You can still open, review and save projects.",
+                )}{" "}
               {!ready && (
                 <button
                   onClick={() => {
@@ -620,7 +641,7 @@ function App() {
               className="saved"
               ref={(el) => el?.scrollIntoView({ block: "nearest" })}
             >
-              {fileMessage}
+              {w(fileMessage)}
               <button
                 aria-label="Dismiss file message"
                 onClick={() => notify("")}
@@ -637,7 +658,7 @@ function App() {
             >
               {notice}{" "}
               {page === 2 && (
-                <button onClick={() => go(3)}>View updated brief</button>
+                <button onClick={() => go(3)}>{w("View updated brief")}</button>
               )}
               <button aria-label="Dismiss" onClick={() => setNotice("")}>
                 <X />
@@ -645,7 +666,7 @@ function App() {
             </div>
           )}
           {answers.length > 0 && page > 0 && page < 4 && (
-            <p>Pending answers excluded until submitted.</p>
+            <p>{w("Pending answers excluded until submitted.")}</p>
           )}
           {page === 0 && brief && <Readiness project={project} go={go} />}
           {page === 0 && (
@@ -726,9 +747,12 @@ function App() {
                 }
               }
               corrections={project.corrections}
-              editCorrection={(id, value) =>
-                change({ corrections: { ...project.corrections, [id]: value } })
-              }
+              editCorrection={(id, value) => {
+                const corrections = { ...project.corrections };
+                if (value) corrections[id] = value;
+                else delete corrections[id];
+                change({ corrections });
+              }}
               displayIds={displayIds}
               approved={approved}
               reviewed={reviewed}
@@ -768,6 +792,11 @@ function App() {
               }}
               set={T}
               save={() => send(clarification(brief, answers, []))}
+              regenerate={
+                brief.mode === "live_gemini" && live
+                  ? () => send(clarification(brief, answers, [], true))
+                  : undefined
+              }
             />
           )}
           {brief && page === 3 && (
@@ -919,7 +948,7 @@ function App() {
           onCancel={() => ask(undefined)}
         >
           <h2 id="confirm-title">Confirm changes</h2>
-          <p>{prompt.message}</p>
+          <p>{w(prompt.message)}</p>
           <div className="actions">
             <button
               onClick={(event) => {
@@ -957,5 +986,6 @@ function App() {
       )}
     </div>
   );
+  return <Language.Provider value={w}>{workspace}</Language.Provider>;
 }
 createRoot(document.getElementById("root")!).render(<App />);

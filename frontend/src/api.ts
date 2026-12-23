@@ -32,6 +32,7 @@ export interface Analyze {
   mode: Mode;
 }
 export interface Clarify extends Analyze, State {
+  source_model?: string;
   answers: Answer[];
   corrections: Correction[];
   confirmed_answers_history: Answer[];
@@ -52,9 +53,12 @@ export function clarification(
   b: Brief,
   answers: Answer[],
   corrections: Correction[],
+  regenerate = false,
 ): Clarify {
   const { brief_id, requirements, gaps, clarification_questions } = b;
+  const record = b.mode==="live_gemini" && !regenerate;
   return {
+    ...(record ? {source_model: b.ai_provider_model!} : {}),
     brief_id,
     requirements,
     gaps,
@@ -118,7 +122,7 @@ export const api = {
   model: (s: AbortSignal) => request<Model>("/api/model-info", s),
   submit: (s: AbortSignal, data: Analyze | Clarify) =>
     request<Brief>(
-      "brief_id" in data ? "/api/clarify" : "/api/analyze",
+      "source_model" in data ? "/api/clarify/record" : "brief_id" in data ? "/api/clarify" : "/api/analyze",
       s,
       data,
     ),

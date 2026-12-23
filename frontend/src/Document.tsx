@@ -1,3 +1,4 @@
+import { useWords } from "./language";
 import { useMemo, useState } from "react";
 import type { Project, ReportSettings } from "./projectTypes";
 import {
@@ -23,7 +24,12 @@ export function Document({
   configure: (s: ReportSettings) => void;
   go: (i: number) => void;
 }) {
-  const { snapshot: s, json } = useMemo(() => report(project), [project]);
+  const w = useWords();
+  const {
+    snapshot: s,
+    json,
+    readiness,
+  } = useMemo(() => report(project), [project]);
   const config = settings(project);
   const [busy, setBusy] = useState(false),
     [error, fail] = useState("");
@@ -53,10 +59,10 @@ export function Document({
   return (
     <div className="srs">
       <div className="tools srs-settings">
-        <h2>Prepare a specification</h2>
+        <h2>{w("Prepare a specification")}</h2>
         <p>
           {guided
-            ? "Draft includes work awaiting review. Approved content limits requirements to versions a person has approved."
+            ? "Choose Draft to include work still to check. Choose Only accepted work to leave out requirements that have not been accepted. The document uses professional terms for sharing."
             : "Choose the content for this revision. Save your project to keep these settings."}
         </p>
         <div className="map-tools">
@@ -80,7 +86,7 @@ export function Document({
               }
             >
               <option value="draft">Draft</option>
-              <option value="approved">Approved content</option>
+              <option value="approved">{w("Approved content")}</option>
             </select>
           </label>
         </div>
@@ -114,19 +120,30 @@ export function Document({
                     })
                   }
                 />
-                {headings[k]}
+                {w(headings[k])}
               </label>
             ))}
           </fieldset>
         </details>
         <div className="ac-source">
-          <strong>Readiness checks</strong>
-          <p>{s.cover[7]}</p>
-          <p>{s.cover[8]}</p>
+          <strong>{w("Readiness checks")}</strong>
+          {guided ? (
+            <p>
+              Missing details across the project · {project.brief?.gaps.length}.
+              This document includes {readiness.selected} product needs. Missing
+              original words · {readiness.missing}. Without complete, accepted
+              test plans · {readiness.uncovered}.
+            </p>
+          ) : (
+            <>
+              <p>{s.cover[7]}</p>
+              <p>{s.cover[8]}</p>
+            </>
+          )}
           <div className="map-buttons">
-            <button onClick={() => go(12)}>Inspect matrix</button>
-            <button onClick={() => go(7)}>Review quality</button>
-            <button onClick={() => go(2)}>Open questions</button>
+            <button onClick={() => go(12)}>{w("Inspect matrix")}</button>
+            <button onClick={() => go(7)}>{w("Review quality")}</button>
+            <button onClick={() => go(2)}>{w("Open questions")}</button>
           </div>
         </div>
         <div data-walk="exports" className="map-buttons">
@@ -159,15 +176,16 @@ export function Document({
             CSV
           </button>
         </div>
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{w(error)}</p>}
         {!config.approvedOnly && config.sections.length === keys.length && (
           <p>
-            Full draft JSON also includes the source brief, requirement records
-            and approved criteria for compatibility.
+            {guided
+              ? "Choose PDF for printing, DOCX for editing in Word or CSV for a spreadsheet. Use Save project to keep a copy you can reopen here."
+              : "Full draft JSON also includes the source brief, requirement records and approved criteria for compatibility."}
           </p>
         )}
       </div>
-      <article aria-label="Specification preview">
+      <article aria-label={w("Specification preview")}>
         <header data-walk="preview" className="srs-cover">
           <small>{s.cover[0]}</small>
           <h1>{s.title}</h1>

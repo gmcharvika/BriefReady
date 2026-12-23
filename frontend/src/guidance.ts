@@ -6,14 +6,26 @@ export const priorities = ["High", "Medium", "Low"] as const;
 export const incomplete = (text?: string | null) =>
   !!text && /[⟦⟧]/u.test(text);
 
+export const notificationQuestion = (text: string) =>
+  /\b(notif\w*|alerts?|messages?)\b/i.test(text) &&
+  /\b(how|channel|method|sms|email|whatsapp)\b/i.test(text);
+
 function suggestion(
   q: ClarificationQuestion,
   rows: QualityRow[],
   gaps: GapIssue[],
   flags: Set<keyof typeof rules>,
 ) {
+  if (notificationQuestion(q.question))
+    return "Send notifications by \u27e6chosen method\u27e7.";
+  if (
+    /\b(pric\w*|costs?)\b/i.test(q.question) &&
+    /\b(rules?|size|design|formula)\b/i.test(q.question)
+  )
+    return "The starting price is \u27e6amount and currency\u27e7. It changes by \u27e6rule for each option\u27e7.";
+  if (/\bcustomi[sz]ation options\b/i.test(q.question))
+    return "Customers can choose \u27e6available options\u27e7.";
   const topic = q.question + " " + gaps.map((g) => g.description).join(" ");
-  const context = topic + " " + rows.map((x) => x.r.text).join(" ");
   function specific(text: string) {
     if (/\b(uptime|availability|downtime)\b/i.test(text))
       return "Availability should be at least ⟦percentage⟧ over ⟦period⟧, excluding ⟦agreed exceptions⟧.";
@@ -41,19 +53,10 @@ function suggestion(
   if (gaps.some((g) => g.kind === "contradiction") || flags.has("conflict"))
     return "Use ⟦chosen rule⟧ when ⟦condition⟧. The exception is ⟦exception, if any⟧.";
   return (
+    specific(q.question) ??
     specific(topic) ??
-    specific(context) ??
-    (flags.has("target")
-      ? "The target for ⟦measure⟧ is ⟦value and unit⟧ under ⟦conditions⟧."
-      : flags.has("compound")
-        ? "For ⟦first action⟧, expect ⟦result⟧. For ⟦second action⟧, expect ⟦result⟧."
-        : flags.has("actor") || flags.has("action")
-          ? "⟦Actor⟧ should ⟦action⟧ when ⟦condition⟧."
-          : rows.length
-            ? "For " +
-              rows.map((r) => r.displayId).join(", ") +
-              ", when ⟦condition⟧, the expected result is ⟦observable outcome⟧."
-            : "The decision is ⟦choice⟧. It applies to ⟦scope⟧ because ⟦reason⟧.")
+    (rows.length === 1 ? specific(rows[0].r.text) : undefined) ??
+    "My choice is \u27e6your decision\u27e7. It applies to \u27e6who or what this affects\u27e7."
   );
 }
 

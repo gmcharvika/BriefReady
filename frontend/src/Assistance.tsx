@@ -8,6 +8,7 @@ import {
   X,
   ArrowRight,
 } from "lucide-react";
+import { plain } from "./vocabulary";
 import type { Project } from "./projectTypes";
 import {
   glossary,
@@ -200,7 +201,15 @@ function Palette({
               page: -i - 1,
               detail: "",
             })),
-            ...searchIndex(project),
+            ...searchIndex(project).map((h) =>
+              guide && h.kind === "Page"
+                ? {
+                    ...h,
+                    label: plain(h.label),
+                    detail: h.label + " " + h.detail,
+                  }
+                : h,
+            ),
           ],
     [project, guide, terms],
   );
@@ -362,39 +371,153 @@ export function Guide({
   page,
   guide,
   go,
+  practicing,
 }: {
   project: Project;
   page: number;
   guide: boolean;
   go: Go;
+  practicing: boolean;
 }) {
   const next = useMemo(
     () =>
       project.brief && (guide || page === 0)
-        ? recommendation(project, guide)
+        ? recommendation(project, guide, page)
         : undefined,
-    [project.brief, project.history, project.notes, page, guide],
+    [project, guide, page],
   );
   if (!guide && !next) return null;
+  const b = project.brief;
+  const pending = project.identities.filter(
+    (i) => i.review === "pending",
+  ).length;
+  const open = b?.unresolved_questions_count ?? 0;
+  const ready =
+    project.draft.name.trim() &&
+    project.draft.text.trim().length >= 10 &&
+    project.draft.text.length <= 12000;
+  const drafts = Object.keys(project.corrections).length;
+  const stage =
+    page === 0
+      ? ready && !b && !project.document?.active && !project.discovery?.active
+        ? 1
+        : 0
+      : page === 3
+        ? 4
+        : [8, 9, 10, 11, 12].includes(page)
+          ? 3
+          : [1, 2, 7].includes(page)
+            ? 2
+            : -1;
+  const journey = [
+    "Describe",
+    "Analyze",
+    "Check & answer" + (open ? " (" + open + " unanswered)" : ""),
+    "Define success & plan tests",
+    "Final document",
+  ];
+  const destination = [0, 0, open && !pending && !drafts ? 2 : 1, 8, 3];
+  const local = next?.page === page;
+  const help =
+    page === 0
+      ? project.document?.active
+        ? "Choose a file and check the text before sending it for analysis."
+        : project.discovery?.active
+          ? "Answer what you know. Check the description we build from your replies."
+          : b
+            ? "You already have results. Continue checking them, or analyze again to replace the list."
+            : "Write who needs what. Analyze my idea turns it into a list to check."
+      : page === 1
+        ? (drafts
+            ? drafts +
+              " draft " +
+              (drafts === 1 ? "change" : "changes") +
+              " to apply or discard. "
+            : "") +
+          pending +
+          " still to check. Compare each suggestion with your own words. " +
+          (open
+            ? "Then answer " +
+              open +
+              (open === 1 ? " question." : " questions.")
+            : "Then define how to check success.")
+        : page === 2
+          ? open
+            ? open +
+              " unanswered. Type what you know and submit your answers. You can leave others for later."
+            : "Check submitted answers before planning tests."
+          : page === 3
+            ? "Check what is included. Preview the document below, then choose how to share it."
+            : page === 8
+              ? "Pick one need. Describe when it applies and what success looks like. Save the check to plan a test."
+              : page === 11
+                ? "Choose a saved check, then plan the steps. Accepting a plan does not mean the test passed."
+                : page === 12
+                  ? "Follow a need from its original words to its checks and test plans. Coverage does not tell you whether a test passed."
+                  : page === 7
+                    ? "Select a count to find possible problems. Read the original words before dismissing a suggestion."
+                    : page === 4
+                      ? "These results show how often our trained model got earlier examples right. They cannot verify your own project."
+                      : tips[page];
   return (
-    <div className="guidance-strip">
-      {guide && (
-        <span>
-          <Compass />{" "}
-          {page === 0 && project.document?.active
-            ? "Choose a text-based file. Review the extracted text and remove sensitive information before you confirm."
-            : page === 0 && project.discovery?.active
-              ? "Choose only what you know. Skip uncertain details, then edit the description before analysis."
-              : page === 1 && next?.page === 1
-                ? "A requirement describes what the product must do or how well it must work. Check pending rows against the source. You can open Clarifications whenever you need more detail."
-                : tips[page]}
-        </span>
+    <>
+      {guide && !practicing && (
+        <div className="journey" role="group" aria-label="Project steps">
+          {journey.map((name, i) => (
+            <button
+              key={name}
+              aria-current={stage === i ? "step" : undefined}
+              disabled={!b && i > 1}
+              onClick={() => {
+                if (i === 0 && page === 0) {
+                  const input = document.querySelector<HTMLTextAreaElement>(
+                    "#project-description",
+                  );
+                  if (input) {
+                    input.focus();
+                    return;
+                  }
+                }
+                if (i === 1 && page === 0) {
+                  const action =
+                    document.querySelector<HTMLButtonElement>(
+                      '[data-walk="analyze"]:enabled',
+                    ) ??
+                    document.querySelector<HTMLElement>(
+                      '[data-walk="mode"] select',
+                    );
+                  if (action) {
+                    action.scrollIntoView({ block: "center" });
+                    action.focus({ preventScroll: true });
+                    return;
+                  }
+                }
+                go(destination[i]);
+              }}
+            >
+              {i + 1}. {name}
+            </button>
+          ))}
+        </div>
       )}
-      {next && next.page !== page && (
-        <button onClick={() => go(next.page, next.target)}>
-          Next · {next.label} <ArrowRight />
-        </button>
-      )}
-    </div>
+      <div className="guidance-strip">
+        {guide && (
+          <span>
+            <Compass /> {help}
+            {!b && page !== 0 && ![4, 6].includes(page)
+              ? " Start by analyzing an idea."
+              : ""}
+          </span>
+        )}
+        {next &&
+          (!local || (guide && page === 1 && !!drafts)) &&
+          !(guide && page === 1 && next.page === 2 && open) &&
+          (!guide || !practicing) && (
+            <button onClick={() => go(next.page, next.target)}>
+              Next {"\u00b7"} {next.label} <ArrowRight />
+            </button>
+          )}
+      </div>
+    </>
   );
 }
