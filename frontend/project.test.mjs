@@ -1,5 +1,6 @@
 // Compile the same browser adapter in memory. All examples use the local model.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { adapter } from "./test-adapter.mjs";
 import { fileURLToPath } from "node:url";
@@ -94,6 +95,93 @@ assert.deepEqual(changed.initial, first);
 assert.deepEqual(changed.notes, {});
 assert.deepEqual(changed.corrections, {});
 assert.deepEqual(await read(serialize(changed)), changed);
+{
+  // Only mutate in-memory copies. Include a saved project with linked evidence.
+  const library = await readFile(
+    new URL("../examples/library.briefready.json", import.meta.url),
+    "utf8",
+  );
+  const original = await read(library);
+  assert.deepEqual(original, JSON.parse(library));
+  const placeholder = "Within \u27e6time and unit\u27e7.";
+  const incompleteFile = library.replaceAll("Within 2 seconds.", placeholder);
+  const repaired = await read(incompleteFile);
+  assert.deepEqual(
+    repaired.history.slice(0, -1),
+    JSON.parse(incompleteFile).history,
+  );
+  assert.equal(repaired.notes["Q-001"], placeholder);
+  assert.equal(repaired.brief.clarification_questions[0].status, "open");
+  assert.equal(repaired.brief.clarification_questions[0].user_answer, null);
+  assert.equal(repaired.brief.unresolved_questions_count, 2);
+  assert.equal(repaired.brief.summary.open_questions_count, 2);
+  assert.equal(repaired.brief.summary.answered_questions_count, 0);
+  assert.deepEqual(repaired.brief.confirmed_answers, []);
+  assert(repaired.brief.gaps.some((g) => g.id === "GAP-001"));
+  assert.equal(
+    repaired.identities.find((i) => i.apiId === "REQ-003").review,
+    "pending",
+  );
+  assert.deepEqual(await read(serialize(repaired)), repaired);
+  const output = adapter.report(repaired);
+  assert.match(output.snapshot.cover.join(" "), /2 unresolved questions/);
+  for (const content of [
+    JSON.stringify(output.json),
+    adapter.markdown(output.snapshot),
+    adapter.reportCSV(output.snapshot),
+  ])
+    assert(!content.includes(placeholder));
+  const existing = JSON.parse(incompleteFile);
+  existing.notes["Q-001"] = "Existing draft";
+  assert.equal(
+    (await read(JSON.stringify(existing))).notes["Q-001"],
+    "Existing draft",
+  );
+  // An incomplete earlier submission must not displace a valid latest decision.
+  const mixed = JSON.parse(library);
+  const stale = { question_id: "Q-001", answer: placeholder };
+  mixed.brief.confirmed_answers.unshift(stale);
+  mixed.history.find((e) => e.answers.length).answers.unshift(stale);
+  const valid = await read(JSON.stringify(mixed));
+  assert.deepEqual(valid.brief, original.brief);
+  assert.deepEqual(valid.history, mixed.history);
+  assert.deepEqual(valid.identities, original.identities);
+  assert.deepEqual(await read(serialize(valid)), valid);
+  const legacy = JSON.parse(incompleteFile);
+  for (const key of [
+    "history",
+    "headRevisionId",
+    "report",
+    "document",
+    "discovery",
+    "dismissals",
+  ])
+    delete legacy[key];
+  legacy.schemaVersion = 1;
+  const migrated = await read(JSON.stringify(legacy));
+  assert.equal(migrated.history[0].answers[0].answer, placeholder);
+  assert.equal(migrated.brief.confirmed_answers.length, 0);
+  assert.deepEqual(await read(serialize(migrated)), migrated);
+  const historical = repaired.history.find((e) => e.answers.length);
+  const linked = repaired.identities.find((i) => i.apiId === "REQ-003");
+  const replay = restore(repaired, historical.id, linked.uuid);
+  assert.equal(replay.brief.confirmed_answers.length, 0);
+  assert.equal(replay.brief.unresolved_questions_count, 2);
+  assert.deepEqual(await read(serialize(replay)), replay);
+  for (const marker of ["\u27e6", "\u27e7"]) {
+    const copy = await read(
+      serialize(changed).replaceAll("Within 2 seconds.", marker),
+    );
+    assert.equal(copy.notes[q], marker);
+    assert.equal(copy.brief.confirmed_answers.length, 0);
+    const completed = accept(copy, copy, request, next);
+    assert.deepEqual(completed.brief.confirmed_answers, request.answers);
+    assert.deepEqual(await read(serialize(completed)), completed);
+  }
+  console.log(
+    "PASS: incomplete imports, unchanged originals, revisions, drafts, counts, gaps, exports, restore and correction",
+  );
+}
 assert.equal(project.history.length, 1);
 assert.equal(pending.history.length, 2);
 assert.equal(changed.history.length, 3);

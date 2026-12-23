@@ -178,6 +178,35 @@ export async function checkSamples(page) {
   );
   assert.deepEqual(saved.history, original.history);
   assert.deepEqual(saved.brief, original.brief);
+  const partial = "Within \u27e6time and unit\u27e7.";
+  await page.locator(".project summary").click();
+  await page.locator(".project input[type=file]").setInputFiles({
+    name: "incomplete.briefready.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify(original).replaceAll("Within 2 seconds.", partial),
+    ),
+  });
+  await page
+    .getByText(/Incomplete answers were reopened/)
+    .first()
+    .waitFor();
+  assert.match(await page.locator(".project summary").innerText(), /unsaved/);
+  await page
+    .locator(".nav-groups button")
+    .filter({ hasText: "Clarifications" })
+    .click();
+  await page.getByText(/2 open .* 0 answered/).waitFor();
+  const draft = page.getByLabel("Your answer Q-001");
+  assert.equal(await draft.inputValue(), partial);
+  const submit = page.getByRole("button", { name: /Submit answers/ });
+  assert(await submit.isDisabled());
+  await draft.fill("Within 2 seconds.");
+  assert(await submit.isEnabled());
+  await page
+    .locator(".nav-groups button")
+    .filter({ hasText: "Workspace" })
+    .click();
   await button("Direct input").click();
   await shortcut.click();
   await button("Continue").click();

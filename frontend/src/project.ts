@@ -11,6 +11,7 @@ import {
   restoreSnapshot,
   freezeHistory,
 } from "./revisions";
+import { incomplete } from "./guidance";
 import { validAnswers, steps, needsReview, reviewText } from "./intake";
 import { plainText, validDocument } from "./documentSource";
 import { validDismissals } from "./quality";
@@ -371,7 +372,63 @@ export function serialize(p: Project) {
   return checkedText(p);
 }
 
-export async function openFile(file: Blob): Promise<Project> {
+// Validate the original file and revision chain before changing the active brief.
+// Keep incomplete answers in the original revisions, never in provider history.
+function reopenIncomplete(p: Project): Project {
+  if (!p.brief?.confirmed_answers.some((a) => incomplete(a.answer))) return p;
+  const b = structuredClone(p.brief);
+  const notes = { ...p.notes };
+  const reopened = new Set<string>();
+  const gaps = new Set<string>();
+  for (const q of b.clarification_questions) {
+    if (!incomplete(q.user_answer)) continue;
+    if (!(q.id in notes)) notes[q.id] = q.user_answer;
+    reopened.add(q.id);
+    q.related_gap_ids.forEach((id) => gaps.add(id));
+    q.user_answer = null;
+    q.status = "open";
+  }
+  // The API activates the last entry per question. Never silently reactivate
+  // an older decision when the latest one is incomplete.
+  b.confirmed_answers = b.confirmed_answers.filter(
+    (a) => !reopened.has(a.question_id) && !incomplete(a.answer),
+  );
+  if (!reopened.size) return { ...p, brief: b };
+  // Keep overflow evidence archived if the brief is already at the API limit.
+  const restored = p.resolvedGaps
+    .filter((g) => gaps.has(g.id))
+    .slice(0, 100 - b.gaps.length);
+  b.gaps.push(...restored);
+  b.summary.gap_count = b.gaps.length;
+  b.unresolved_questions_count = b.summary.open_questions_count =
+    b.clarification_questions.filter((q) => q.status === "open").length;
+  b.summary.answered_questions_count =
+    b.clarification_questions.length - b.unresolved_questions_count;
+  return record(
+    p,
+    {
+      ...p,
+      brief: b,
+      notes,
+      resolvedGaps: p.resolvedGaps.filter((g) => !restored.includes(g)),
+    },
+    "clarification",
+    "Reopened incomplete answers with unresolved placeholders. Original answers remain in history.",
+  );
+}
+
+export async function openFile(
+  file: Blob,
+  onReopened?: () => void,
+): Promise<Project> {
+  const original = await readProject(file);
+  const project = reopenIncomplete(original);
+  if (project !== original) validate(project);
+  if (project.headRevisionId !== original.headRevisionId) onReopened?.();
+  return project;
+}
+
+async function readProject(file: Blob): Promise<Project> {
   check(file.size <= fileLimit, oversized);
   let value: unknown;
   try {
@@ -600,7 +657,7 @@ export function recordTestResult(p: Project, result: TestResult) {
 }
 
 export function restore(p: Project, eventId: string, uuid: string) {
-  const next = restoreSnapshot(p, eventId, uuid);
+  const next = reopenIncomplete(restoreSnapshot(p, eventId, uuid));
   serialize(next);
   return next;
 }

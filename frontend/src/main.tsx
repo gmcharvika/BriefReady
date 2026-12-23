@@ -160,7 +160,7 @@ function App() {
         : "File operation failed. Try another file.",
     );
   }
-  function replaceWorkspace(value: Project, message: string) {
+  function replaceWorkspace(value: Project, message: string, changed = false) {
     closeFiles();
     const proceed = () => {
       if (current.current !== project)
@@ -168,7 +168,7 @@ function App() {
       setScratch({ input: "", results: [] });
       scenarioSet(undefined);
       resetWorkspace((id) => id + 1);
-      replace(value, false);
+      replace(value, changed);
       go(0);
       E("");
       notify(message);
@@ -183,12 +183,18 @@ function App() {
   }
   async function importProject(file: Blob) {
     try {
-      const opened = await openFile(file);
+      let reopened = false;
+      const opened = await openFile(file, () => {
+        reopened = true;
+      });
       replaceWorkspace(
         opened,
-        opened.history[0]?.source === "import"
-          ? "Project opened. Earlier review decisions are preserved as imported state. Save a new copy to keep history."
-          : "Project opened. Drafts, history and review decisions restored.",
+        reopened
+          ? "Project opened. Incomplete answers were reopened. Review Clarifications and save a new copy. Original answers remain in history."
+          : opened.history[0]?.source === "import"
+            ? "Project opened. Earlier review decisions are preserved as imported state. Save a new copy to keep history."
+            : "Project opened. Drafts, history and review decisions restored.",
+        reopened,
       );
     } catch (err) {
       showFileError(err);
