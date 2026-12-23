@@ -181,6 +181,19 @@ function App() {
       });
     else proceed();
   }
+  async function importProject(file: Blob) {
+    try {
+      const opened = await openFile(file);
+      replaceWorkspace(
+        opened,
+        opened.history[0]?.source === "import"
+          ? "Project opened. Earlier review decisions are preserved as imported state. Save a new copy to keep history."
+          : "Project opened. Drafts, history and review decisions restored.",
+      );
+    } catch (err) {
+      showFileError(err);
+    }
+  }
   function saveFile() {
     try {
       const text = serialize(project);
@@ -408,17 +421,7 @@ function App() {
                 const file = event.target.files?.[0];
                 event.target.value = "";
                 if (!file) return;
-                try {
-                  const opened = await openFile(file);
-                  replaceWorkspace(
-                    opened,
-                    opened.history[0]?.source === "import"
-                      ? "Project opened. Earlier review decisions are preserved as imported state. Save a new copy to keep history."
-                      : "Project opened. Drafts, history and review decisions restored.",
-                  );
-                } catch (err) {
-                  showFileError(err);
-                }
+                await importProject(file);
               }}
             />
             <p>
@@ -579,6 +582,7 @@ function App() {
                 })
               }
               set={D}
+              openWorked={importProject}
               sample={(newDraft) => {
                 const loadSample = () => {
                   D(newDraft);
@@ -803,7 +807,14 @@ function App() {
           <h2 id="confirm-title">Confirm changes</h2>
           <p>{prompt.message}</p>
           <div className="actions">
-            <button onClick={() => ask(undefined)}>Cancel</button>
+            <button
+              onClick={(event) => {
+                event.currentTarget.closest("dialog")?.close();
+                ask(undefined);
+              }}
+            >
+              Cancel
+            </button>
             <button
               className="primary"
               onClick={() => {

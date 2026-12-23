@@ -122,6 +122,7 @@ export async function checkExperience(p) {
   await noMatch.press("ArrowDown");
   assert.equal(await noMatch.getAttribute("aria-activedescendant"), "hit-1");
   await noMatch.press("Escape");
+  await p.getByRole("button", { name: "Browse Examples" }).click();
   await p.getByRole("button", { name: /Campus library/ }).click();
   const input = p.getByLabel("Project description", { exact: true });
   await input.fill((await input.inputValue()) + " ");

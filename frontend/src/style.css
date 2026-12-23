@@ -242,7 +242,7 @@ p {
   gap: clamp(26px, 4vw, 70px);
   align-items: start;
 }
-.editor label + label {
+.editor .description-field {
   margin-top: 26px;
 }
 label {
@@ -288,38 +288,6 @@ footer {
 }
 .mode select {
   margin-top: 15px;
-}
-.example {
-  border: 0;
-  border-radius: 0;
-  border-top: 1px solid var(--line);
-  background: transparent;
-  width: 100%;
-  text-align: left;
-  justify-content: flex-start;
-  padding: 15px 0;
-  gap: 12px;
-}
-.example i {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 7px;
-  background: #e0e7cf;
-}
-.example:nth-of-type(2) i {
-  background: #f1dcd0;
-}
-.example:nth-of-type(3) i {
-  background: #e3dfeb;
-}
-.example > svg {
-  margin-left: auto;
-  transition: transform 0.2s;
-}
-.example:hover > svg {
-  transform: translate(2px, -2px);
 }
 .alert,
 .warn {

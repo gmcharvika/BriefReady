@@ -14,6 +14,7 @@ export async function checkCases(p, capture) {
   }
   await nav("Test Case Studio");
   await click("Go to workspace");
+  await p.getByRole("button", { name: "Browse Examples" }).click();
   await p.getByRole("button", { name: /Campus library/ }).click();
   await click("Analyze Requirements");
   await p.getByText(/5 extracted/).waitFor();

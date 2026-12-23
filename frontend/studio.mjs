@@ -20,6 +20,7 @@ export async function checkStudio(p, capture) {
   const menu = () => p.locator(".project summary").click();
   await nav("Acceptance criteria");
   await click("Go to workspace");
+  await p.getByRole("button", { name: "Browse Examples" }).click();
   await p.getByRole("button", { name: /Campus library/ }).click();
   await click("Analyze Requirements");
   await p.getByText(/5 extracted/).waitFor();

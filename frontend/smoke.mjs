@@ -77,6 +77,7 @@ async function checkBrowser() {
     const content = await readFile(await (await saved).path(), "utf8");
     assert(!content.includes("x".repeat(43)));
     const button = (name) => page.getByRole("button", { name, exact: true });
+    await page.getByRole("button", { name: "Browse Examples" }).click();
     await page.getByRole("button", { name: "Campus library" }).click();
     await button("Analyze Requirements").click();
     await page.getByText("5 extracted", { exact: false }).first().waitFor();
@@ -262,6 +263,13 @@ async function checkBrowser() {
   offline = false;
   await btn("Reconnect").click();
   await see("API connected");
+  if (process.argv.includes("--samples")) {
+    const { checkSamples } = await import("./samples.mjs");
+    await checkSamples(p);
+    assert.equal(attempted, 0);
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (mockLive) {
     const { checkMockLive } = await import("./mock-live.mjs");
     await checkMockLive(p);
@@ -401,6 +409,7 @@ async function checkBrowser() {
   assert(
     await btn("Quality cockpit").evaluate((b) => b === document.activeElement),
   );
+  await p.getByRole("button", { name: "Browse Examples" }).click();
   await btn("Campus library").click();
   await btn("Analyze Requirements").click();
   await see("5 extracted");

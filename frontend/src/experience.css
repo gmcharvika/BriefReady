@@ -142,10 +142,121 @@
 .processing button {
   margin-left: auto;
 }
-.content .example-hint {
-  margin: 4px 0 12px;
+.description-heading,
+.sample-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.browse-examples,
+.try-example {
+  font-size: 13px;
+  gap: 6px;
+  padding: 7px 10px;
+  color: #465c2a;
+}
+.browse-examples svg,
+.try-example svg {
+  width: 16px;
+  height: 16px;
+}
+.direct-input footer {
+  padding: 6px 0;
+}
+.try-example {
+  background: #e8ecdd;
+  border-color: transparent;
+}
+.sample-browser {
+  width: min(540px, 94vw);
+  max-width: 94vw;
+  max-height: 90dvh;
+  border-radius: 18px;
+  padding: clamp(16px, 3vw, 28px);
+  overscroll-behavior: contain;
+}
+.sample-browser svg {
+  animation: none;
+  margin: 0;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.sample-heading h2 {
+  margin: 0;
+}
+.sample-heading button {
+  padding: 10px;
+}
+.sample-browser h3 {
+  margin: 20px 0 6px;
+}
+.sample-browser p {
   font-size: 14px;
-  color: var(--muted);
+  margin: 0 0 12px;
+}
+.sample-row {
+  width: 100%;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  padding: 12px 4px;
+  text-align: left;
+  justify-content: space-between;
+  font-size: 15px;
+}
+.sample-row small {
+  display: block;
+  font-weight: 430;
+  margin-top: 2px;
+}
+.sample-row svg {
+  color: #465c2a;
+}
+@media (min-width: 931px) {
+  .direct-input .paper textarea {
+    min-height: clamp(130px, 100dvh - 556px, 410px);
+  }
+  .direct-input .actions {
+    flex-wrap: nowrap;
+  }
+  .direct-input .primary {
+    flex: none;
+  }
+}
+@media (min-width: 931px) and (max-height: 800px) {
+  .direct-heading {
+    margin-bottom: 16px;
+  }
+  .direct-input .description-field {
+    margin-top: 14px;
+  }
+  .direct-input .paper {
+    margin-bottom: 14px;
+  }
+}
+@media (max-width: 730px) {
+  .browse-examples,
+  .try-example {
+    min-height: 40px;
+  }
+  .direct-input .description-field {
+    margin-top: 16px;
+  }
+  .direct-input .paper textarea {
+    min-height: 155px;
+  }
+  .direct-input .actions {
+    gap: 8px;
+  }
+}
+@media (max-width: 360px) {
+  .browse-examples svg {
+    display: none;
+  }
 }
 .palette {
   width: min(620px, 94vw);

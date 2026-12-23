@@ -1,11 +1,12 @@
+import { useRef } from "react";
 import {
   ArrowUpRight,
   ArrowRight,
-  BookOpen,
-  CalendarDays,
-  ShoppingBag,
   SlidersHorizontal,
+  X,
+  BookOpen,
 } from "lucide-react";
+import { littleOven, samples, type Example } from "./samples";
 import { modes, type Mode } from "./api";
 import { Progress, Questions, AnswerList, Reconcile } from "./Discovery";
 import {
@@ -17,26 +18,6 @@ import {
 } from "./intake";
 import { DocumentInput } from "./DocumentInput";
 import type { Draft, Discovery, DocumentDraft } from "./projectTypes";
-const examples = [
-  {
-    name: "Campus library",
-    icon: BookOpen,
-    kind: "Education",
-    text: "Students should be able to search the library catalogue and reserve available books. Librarians must be able to manage returns. The search should be fast. Student records must be secure. The service must handle 500 concurrent users during exams.",
-  },
-  {
-    name: "Clinic scheduler",
-    icon: CalendarDays,
-    kind: "Healthcare",
-    text: "Patients can book or reschedule appointments with a doctor. Send a reminder 24 hours before each visit. Access to patient notes must be secure. The booking page should be easy to use on mobile devices.",
-  },
-  {
-    name: "Local marketplace",
-    icon: ShoppingBag,
-    kind: "Commerce",
-    text: "Local makers can publish products and track orders. Buyers must receive an email after payment. The store should be scalable and reliable. Pages must load in under two seconds on a mobile connection.",
-  },
-];
 export function Workspace({
   draft,
   discovery,
@@ -46,6 +27,7 @@ export function Workspace({
   confirm,
   set,
   sample,
+  openWorked,
   live,
   ready,
   analyze,
@@ -58,6 +40,7 @@ export function Workspace({
   confirm: (message: string, proceed: () => void) => void;
   setDiscovery: (d: Discovery) => void;
   sample: (d: Draft) => void;
+  openWorked: (file: Blob) => void;
   set: (d: Draft) => void;
   live: boolean;
   ready: boolean;
@@ -65,6 +48,15 @@ export function Workspace({
   existing: boolean;
 }) {
   const { name, mode } = draft;
+  const browser = useRef<HTMLDialogElement>(null);
+  function load(example: Example) {
+    browser.current?.close();
+    sample({
+      name: example.name,
+      text: example.text,
+      mode: example.mode ?? mode,
+    });
+  }
   const doc = documentDraft?.active ? documentDraft : null;
   const guide = discovery?.active ? discovery : null;
   const text = guide ? reviewText(guide) : draft.text;
@@ -76,7 +68,7 @@ export function Workspace({
     !unresolved;
   return (
     <>
-      <header>
+      <header className={!guide && !doc ? "direct-heading" : undefined}>
         <h1>Project workspace</h1>
         <div
           className="intake-switch"
@@ -128,8 +120,8 @@ export function Workspace({
         )}
         {!guide && !doc && (
           <p>
-            Name your project and describe what people need to do. Try an
-            editable example or switch methods without losing your text.
+            Name your project and describe what people need to do in your own
+            words.
           </p>
         )}
       </header>
@@ -137,7 +129,7 @@ export function Workspace({
         <Questions d={guide} set={setDiscovery} />
       ) : (
         <form
-          className="columns"
+          className={guide || doc ? "columns" : "columns direct-input"}
           onSubmit={(e) => {
             e.preventDefault();
             if (valid && ready && (mode !== "live" || live) && !guide && !doc)
@@ -172,10 +164,25 @@ export function Workspace({
                   onChange={(e) => set({ ...draft, name: e.target.value })}
                 />
               </label>
-              <label>
-                Project description
+              <div className="description-field">
+                <div className="description-heading">
+                  <label htmlFor="project-description">
+                    Project description
+                  </label>
+                  {!guide && (
+                    <button
+                      type="button"
+                      className="browse-examples"
+                      aria-haspopup="dialog"
+                      onClick={() => browser.current?.showModal()}
+                    >
+                      <BookOpen aria-hidden="true" /> Browse Examples
+                    </button>
+                  )}
+                </div>
                 <div className="paper">
                   <textarea
+                    id="project-description"
                     value={text}
                     required
                     maxLength={12000}
@@ -198,21 +205,31 @@ export function Workspace({
                     }}
                   />
                   <footer>
-                    <span>
-                      {text && text.trim().length < 10
-                        ? "Enter at least 10 characters"
-                        : guide
-                          ? guide.edit
+                    {!guide && (
+                      <button
+                        type="button"
+                        className="try-example"
+                        onClick={() => load(littleOven)}
+                      >
+                        Try {littleOven.name}{" "}
+                        <ArrowUpRight aria-hidden="true" />
+                      </button>
+                    )}
+                    {(guide || (text && text.trim().length < 10)) && (
+                      <span>
+                        {text && text.trim().length < 10
+                          ? "Enter at least 10 characters"
+                          : guide?.edit
                             ? "Edited description"
                             : text
                               ? "From your answers"
-                              : "No answers yet. Add text or edit a step."
-                          : "Plain text"}
-                    </span>
+                              : "No answers yet. Add text or edit a step."}
+                      </span>
+                    )}
                     <span>{text.length.toLocaleString("en-US")} / 12,000</span>
                   </footer>
                 </div>
-              </label>
+              </div>
               <div className="actions">
                 <span id="intake-status" role="status">
                   {!ready
@@ -283,35 +300,63 @@ export function Workspace({
               </div>
             ) : guide ? (
               <AnswerList d={guide} set={setDiscovery} />
-            ) : (
-              <>
-                <h3>Try a sample project</h3>
-                <p className="example-hint">
-                  Load an example to edit before analysis.
-                </p>
-                {examples.map((x) => (
-                  <button
-                    type="button"
-                    key={x.name}
-                    className="example"
-                    onClick={() => {
-                      sample({ mode, name: x.name, text: x.text });
-                    }}
-                  >
-                    <i>
-                      <x.icon />
-                    </i>
-                    <span>
-                      {x.name}
-                      <sub>{x.kind}</sub>
-                    </span>
-                    <ArrowUpRight />
-                  </button>
-                ))}
-              </>
-            )}
+            ) : null}
           </aside>
         </form>
+      )}
+      {!guide && !doc && (
+        <dialog
+          ref={browser}
+          className="sample-browser"
+          aria-labelledby="sample-title"
+        >
+          <div className="sample-heading">
+            <h2 id="sample-title">Browse Examples</h2>
+            <button
+              type="button"
+              aria-label="Close examples"
+              onClick={() => browser.current?.close()}
+            >
+              <X aria-hidden="true" />
+            </button>
+          </div>
+          <h3>Editable examples</h3>
+          <p>Load a description, edit it, then choose when to analyze it.</p>
+          {samples.editable.map((item) => (
+            <button
+              type="button"
+              className="sample-row"
+              key={item.id}
+              onClick={() => load(item)}
+            >
+              <span>
+                {item.name}
+                <small>{item.description}</small>
+              </span>
+              <ArrowUpRight aria-hidden="true" />
+            </button>
+          ))}
+          <h3>Worked project</h3>
+          {samples.worked.map((item) => (
+            <button
+              type="button"
+              className="sample-row"
+              key={item.id}
+              onClick={() => {
+                browser.current?.close();
+                openWorked(
+                  new Blob([item.contents], { type: "application/json" }),
+                );
+              }}
+            >
+              <span>
+                {item.name}
+                <small>{item.description}</small>
+              </span>
+              <ArrowUpRight aria-hidden="true" />
+            </button>
+          ))}
+        </dialog>
       )}
     </>
   );

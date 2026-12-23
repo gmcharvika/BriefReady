@@ -25,6 +25,7 @@ export async function checkAnalyzer(p, capture) {
   }
   await nav();
   await click("Go to workspace");
+  await p.getByRole("button", { name: "Browse Examples" }).click();
   await p.getByRole("button", { name: /Campus library/ }).click();
   await click("Analyze Requirements");
   await p.getByText(/5 extracted/).waitFor();
