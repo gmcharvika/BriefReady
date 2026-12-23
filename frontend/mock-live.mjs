@@ -30,7 +30,21 @@ export async function checkMockLive(page) {
     return brief;
   }
 
-  await page.locator(".mode select").selectOption("live");
+  const original = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mode = page.locator(".editor .mode select");
+  await mode.selectOption("live");
+  const box = await mode.boundingBox();
+  assert(
+    box.y + box.height <=
+      (
+        await page
+          .getByRole("button", { name: "Analyze Requirements" })
+          .boundingBox()
+      ).y,
+  );
+  await page.setViewportSize(original);
+  assert.equal(await page.locator(".mode select").inputValue(), "live");
   await page.locator(".editor input").fill("Synthetic library");
   await page.locator(".editor textarea").fill(description);
   await click("Analyze Requirements");
@@ -46,7 +60,8 @@ export async function checkMockLive(page) {
     const dialog = page.getByRole("dialog");
     await dialog.getByText(/sends the project/).waitFor();
     const response = page.waitForResponse(
-      (r) => r.url().endsWith("/api/analyze") && r.request().method() === "POST",
+      (r) =>
+        r.url().endsWith("/api/analyze") && r.request().method() === "POST",
     );
     await dialog.getByText("Continue").click({ clickCount: 2 });
     const res = await response;
@@ -60,6 +75,10 @@ export async function checkMockLive(page) {
   await page.locator(".editor textarea").fill(description);
   await click("Analyze Requirements");
   const first = await confirm("/api/analyze");
+  assert.match(
+    await page.locator(".track").innerText(),
+    /ML vs Gemini[\s\S]*Matching labels do not prove accuracy/,
+  );
   assert.deepEqual(
     first.requirements.map((r) => r.ml_prediction.predicted_label),
     ["L", "F"],

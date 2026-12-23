@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Compass, Search, X, ArrowRight } from "lucide-react";
+import {
+  BookOpen,
+  Compass,
+  ChevronDown,
+  Check,
+  Search,
+  X,
+  ArrowRight,
+} from "lucide-react";
 import type { Project } from "./projectTypes";
 import {
   glossary,
@@ -8,6 +16,90 @@ import {
   recommendation,
   type Hit,
 } from "./experience";
+const preference = "briefready.experience.v1";
+
+export function useGuidedExperience() {
+  const [guide, setGuide] = useState(() => {
+    try {
+      return localStorage.getItem(preference) === "guided";
+    } catch {
+      return false;
+    }
+  });
+  function toggle() {
+    setGuide(!guide);
+    try {
+      localStorage.setItem(preference, guide ? "professional" : "guided");
+    } catch {
+      // The React preference still works for this visit.
+    }
+  }
+  return { guide, toggle };
+}
+
+function ExperienceSelector({
+  guide,
+  toggle,
+}: {
+  guide: boolean;
+  toggle: () => void;
+}) {
+  const choices = useRef<HTMLDetailsElement>(null);
+  function close() {
+    const menu = choices.current!;
+    menu.open = false;
+    menu.querySelector("summary")?.focus({ preventScroll: true });
+  }
+  return (
+    <details
+      ref={choices}
+      className="experience-picker"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          event.currentTarget.open = false;
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && event.currentTarget.open) {
+          event.stopPropagation();
+          close();
+        }
+      }}
+    >
+      <summary
+        className={guide ? "guided" : undefined}
+        aria-label={guide ? "Experience: Guided" : "Experience: Professional"}
+      >
+        <Compass aria-hidden="true" /> {guide ? "Guided" : "Professional"}{" "}
+        <ChevronDown aria-hidden="true" />
+      </summary>
+      <div role="group" aria-label="Experience">
+        {[false, true].map((guided) => (
+          <button
+            key={String(guided)}
+            type="button"
+            aria-pressed={guide === guided}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              close();
+              if (guide !== guided) toggle();
+            }}
+          >
+            <span>
+              {guided ? "Guided" : "Professional"}
+              <small>
+                {guided
+                  ? "See plain-language explanations and next steps."
+                  : "Keep technical terms and concise guidance."}
+              </small>
+            </span>
+            {guide === guided && <Check aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 type Go = (page: number, target?: string) => void;
 export function Help({
   project,
@@ -51,14 +143,7 @@ export function Help({
         <Search />
         Search <kbd>⌘ / Ctrl K</kbd>
       </button>
-      <button
-        aria-pressed={guide}
-        title="Show a short tip on each page"
-        onClick={toggle}
-      >
-        <Compass />
-        Guide mode
-      </button>
+      <ExperienceSelector guide={guide} toggle={toggle} />
       <button title="Look up a term" onClick={() => set("terms")}>
         <BookOpen />
         Glossary
@@ -107,7 +192,7 @@ function Palette({
             ...[
               "Save project",
               "Open project",
-              guide ? "Hide guide mode" : "Show guide mode",
+              guide ? "Switch to Professional" : "Switch to Guided",
               "Open glossary",
             ].map((label, i) => ({
               label,
@@ -286,7 +371,7 @@ export function Guide({
   const next = useMemo(
     () =>
       project.brief && (guide || page === 0)
-        ? recommendation(project)
+        ? recommendation(project, guide)
         : undefined,
     [project.brief, project.history, project.notes, page, guide],
   );
@@ -300,7 +385,9 @@ export function Guide({
             ? "Choose a text-based file. Review the extracted text and remove sensitive information before you confirm."
             : page === 0 && project.discovery?.active
               ? "Choose only what you know. Skip uncertain details, then edit the description before analysis."
-              : tips[page]}
+              : page === 1 && next?.page === 1
+                ? "A requirement describes what the product must do or how well it must work. Check pending rows against the source. You can open Clarifications whenever you need more detail."
+                : tips[page]}
         </span>
       )}
       {next && next.page !== page && (

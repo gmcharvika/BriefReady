@@ -161,6 +161,10 @@ small {
   font-size: 14px;
   margin: 14px 0 8px;
 }
+.track small {
+  display: block;
+  line-height: 1.4;
+}
 progress {
   flex: 1;
   min-width: 45px;

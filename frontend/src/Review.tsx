@@ -83,6 +83,7 @@ const suggestion = (r: Requirement) =>
 const differs = (r: Requirement) =>
   !!suggestion(r) && suggestion(r) !== r.ml_prediction.predicted_label;
 export function Review({
+  guided,
   initialId,
   brief: b,
   model: m,
@@ -99,6 +100,7 @@ export function Review({
   note,
   save,
 }: {
+  guided: boolean;
   initialId: string;
   brief: Brief;
   model: Pick<Model, "class_labels" | "class_names">;
@@ -131,7 +133,7 @@ export function Review({
     Corrected: (r) => !!r.user_corrected_category,
     Approved: (r) => approved.includes(r.id),
     Pending: (r) => !reviewed.includes(r.id),
-    "Open questions": (r) =>
+    "With open questions": (r) =>
       b.clarification_questions.some(
         (q) => q.status === "open" && q.related_requirement_ids.includes(r.id),
       ),
@@ -174,21 +176,35 @@ export function Review({
             {n} functional · {all.length - n} non-functional
           </span>
         </div>
+        {guided && (
+          <p className="plain-help">
+            <b>Functional</b> describes what the system does.{" "}
+            <b>Non-functional</b> describes qualities or constraints, such as
+            speed or security.
+          </p>
+        )}
         {comparable.length > 0 && (
           <div className="track">
             <progress
               aria-label="Matching categories"
+              aria-describedby="agreement-note"
               value={matched}
               max={comparable.length}
             />
-            {b.mode === "offline_demo" ? "ML vs demo" : "ML vs Gemini"} ·{" "}
-            {Math.round((100 * matched) / comparable.length)}% matched
+            <span>
+              {b.mode === "offline_demo" ? "ML vs demo" : "ML vs Gemini"} ·{" "}
+              {Math.round((100 * matched) / comparable.length)}% matched
+              <small id="agreement-note">
+                Matching labels do not prove accuracy or indicate human
+                approval.
+              </small>
+            </span>
           </div>
         )}
         <div className="actions">
           <span>
-            {reviewed.length} reviewed (including {approved.length} approved) ·{" "}
-            {all.length - reviewed.length} pending review
+            {reviewed.length} reviewed by people (including {approved.length}{" "}
+            approved) · {all.length - reviewed.length} pending review
           </span>
           <button onClick={next}>
             Clarifications <ArrowRight />
@@ -231,8 +247,8 @@ export function Review({
             <div className="row">
               <span>ID</span>
               <span>Requirement</span>
-              <span>ML / suggestion</span>
-              <span>Review</span>
+              <span>ML prediction / suggestion</span>
+              <span>Match / review</span>
             </div>
             {!rows.length && <p>No matches. Change the filters or search.</p>}
             {rows.map((x) => (
@@ -250,7 +266,7 @@ export function Review({
                     <span className="warn">{code(suggestion(x)!)}</span>
                   )}
                   {x.user_corrected_category && (
-                    <sub>Corrected → {x.user_corrected_category}</sub>
+                    <sub>User correction → {x.user_corrected_category}</sub>
                   )}
                 </span>
                 <span>
@@ -305,6 +321,20 @@ export function Review({
                 {code(suggestion(r)!)}
               </div>
             )}
+            {guided && (
+              <p className="plain-help">
+                The trained ML model predicts a category from the wording.{" "}
+                {r.gemini_suggested_category
+                  ? "Gemini gives a separate AI suggestion. "
+                  : r.demo_suggested_category
+                    ? "The demo suggestion is simulated. "
+                    : ""}
+                {suggestion(r) &&
+                  (differs(r)
+                    ? "The labels differ. Check which fits the source."
+                    : "Matching labels can still be wrong.")}
+              </p>
+            )}
             {r.user_corrected_category && (
               <div className="pair">
                 User correction · {r.effective_category_name}
@@ -314,6 +344,12 @@ export function Review({
             {displayIds.get(r.id) !== r.id && <sub>Source ID {r.id}</sub>}
             <details open>
               <summary>Source evidence</summary>
+              {guided && (
+                <p className="plain-help">
+                  This source excerpt shows the original wording behind the
+                  requirement.
+                </p>
+              )}
               <blockquote>{r.source_excerpt}</blockquote>
             </details>
             {b.clarification_questions
@@ -374,6 +410,12 @@ export function Review({
             >
               <label>
                 Correct category
+                {guided && (
+                  <span className="plain-help">
+                    Choose a better label if needed. Your correction keeps the
+                    original prediction visible.
+                  </span>
+                )}
                 <select
                   name="code"
                   value={pending.code}
@@ -417,10 +459,20 @@ export function Review({
                   : "Approve requirement"}
               </button>
             </div>
-            <sub>
-              Save the project to keep review decisions for this version.
-              Matching labels do not measure accuracy.
-            </sub>
+            {guided ? (
+              <p className="plain-help">
+                {approved.includes(r.id)
+                  ? "Approved means a person accepted this version."
+                  : reviewed.includes(r.id)
+                    ? "Reviewed means checked. Approve only if you accept this version."
+                    : "Pending means nobody has recorded a review yet. Mark reviewed when you have checked it. Approve only if you accept this version."}{" "}
+                Save the project to keep decisions.
+              </p>
+            ) : (
+              <sub>
+                Save the project to keep review decisions for this version.
+              </sub>
+            )}
           </aside>
         )}
       </div>

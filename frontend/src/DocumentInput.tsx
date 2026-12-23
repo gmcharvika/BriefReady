@@ -7,6 +7,7 @@ import type { DocumentPreview, Draft } from "./projectTypes";
 import "./documentInput.css";
 
 export function DocumentInput({
+  modeSelector,
   draft,
   set,
   preview,
@@ -15,6 +16,7 @@ export function DocumentInput({
   ready,
   confirm,
 }: {
+  modeSelector: React.ReactNode;
   draft: Draft;
   set: (d: Draft) => void;
   preview: DocumentPreview | null;
@@ -248,6 +250,7 @@ export function DocumentInput({
               <summary>View original extraction</summary>
               <pre>{source.original}</pre>
             </details>
+            {modeSelector}
             <div className="actions">
               {edited && (
                 <button

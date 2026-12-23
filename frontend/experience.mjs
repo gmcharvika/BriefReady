@@ -102,7 +102,11 @@ export async function checkExperience(p) {
     await click("Save project");
     return JSON.parse(await readFile(await (await wait).path(), "utf8"));
   }
-  await click("Guide mode");
+  await p.locator(".experience-picker summary").click();
+  await p
+    .locator(".experience-picker")
+    .getByRole("button", { name: /^Guided / })
+    .click();
   await p.locator(".guidance-strip").waitFor();
   assert.equal(
     await p.locator(".nav-groups button").count(),
@@ -136,7 +140,15 @@ export async function checkExperience(p) {
     buffer: Buffer.from(adapter.serialize(sample)),
   });
   await p.getByText(/Project opened/).waitFor();
-  await p.locator(".guidance-strip button").click();
+  const next = p.locator(".guidance-strip button");
+  const pending = sample.identities.find((i) => i.review === "pending");
+  assert((await next.innerText()).includes("Review " + pending.displayId));
+  await next.click();
+  assert(
+    (await p.locator(".inspector h2").innerText()).includes(pending.displayId),
+  );
+  assert.equal(await p.locator(".guidance-strip button").count(), 0);
+  await nav("Clarifications");
   await p.getByRole("region", { name: "Q-001" }).waitFor();
   for (const [text, view] of [
     ["REQ-002", "Requirements"],
@@ -156,7 +168,11 @@ export async function checkExperience(p) {
       assert((await p.locator(".inspector").innerText()).includes(text));
   }
   assert.deepEqual(await save(), sample);
-  await click("Guide mode");
+  await p.locator(".experience-picker summary").click();
+  await p
+    .locator(".experience-picker")
+    .getByRole("button", { name: /^Professional / })
+    .click();
   assert.equal(await p.locator(".guidance-strip").count(), 0);
   await p.emulateMedia({ reducedMotion: "reduce" });
   const issues = new Set();

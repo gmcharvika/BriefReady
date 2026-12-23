@@ -3,13 +3,65 @@ import type { Project } from "./projectTypes";
 import { guidance, priorities, incomplete } from "./guidance";
 import "./questions.css";
 
+function RelatedEvidence({
+  children,
+  count,
+}: {
+  children: React.ReactNode;
+  count: number;
+}) {
+  if (count <= 2) return <>{children}</>;
+  return (
+    <details>
+      <summary>Review related requirements ({count})</summary>
+      {children}
+    </details>
+  );
+}
+
+const constraintTerms = [
+  [/\bsecurity\b/i, "Security", "Who can see or change information?"],
+  [/\bperformance\b/i, "Performance", "How quickly should an action finish?"],
+  [/\bavailability\b/i, "Availability", "When must the service be working?"],
+  [
+    /\bregulatory\b/i,
+    "Regulatory constraints",
+    "What official rules apply, if any?",
+  ],
+] as const;
+
+function ConstraintHelp({
+  question,
+  bakery,
+}: {
+  question: string;
+  bakery: boolean;
+}) {
+  const terms = constraintTerms.filter(([match]) => match.test(question));
+  if (!terms.length) return null;
+  return (
+    <div className="plain-help">
+      {terms.map(([, term, meaning]) => (
+        <div key={term}>
+          <strong>{term}</strong> &mdash; {meaning}
+        </div>
+      ))}
+      {bakery && /\bsecurity\b/i.test(question) && (
+        <p>Example only: Who should be able to read a customer's cake order?</p>
+      )}
+    </div>
+  );
+}
+
 export function Questions({
+  guided,
   initialTarget,
   project,
   inspect,
   set,
   save,
 }: {
+  guided: boolean;
   initialTarget: string;
   project: Project;
   inspect: (uuid: string, cockpit: boolean) => void;
@@ -157,27 +209,46 @@ export function Questions({
                   </div>
                   <h3>{q.question}</h3>
                   <p>{q.reason || impact}</p>
+                  {guided && q.reason?.includes("NFR") && (
+                    <p className="plain-help">
+                      NFR means non-functional requirement, a quality or limit
+                      the system must meet.
+                    </p>
+                  )}
+                  {guided && (
+                    <ConstraintHelp
+                      question={q.question}
+                      bakery={
+                        /\bbakery\b/i.test(b.original_description) &&
+                        /\bcakes?\b/i.test(b.original_description)
+                      }
+                    />
+                  )}
                   <p className="why">
                     <strong>Why {level.toLowerCase()}?</strong> {why}
                   </p>
-                  {related.map((x) => (
-                    <blockquote key={x.subject.uuid}>
-                      {x.r.text}
-                      {x.displayId !== x.r.id && (
-                        <p>Source ID {x.r.id} in this analysis</p>
-                      )}
-                      <div className="question-links">
-                        <button onClick={() => inspect(x.subject.uuid, false)}>
-                          View {x.displayId}
-                        </button>
-                        <button onClick={() => inspect(x.subject.uuid, true)}>
-                          Quality for {x.displayId} (
-                          {x.findings.filter((f) => !f.dismissed).length}{" "}
-                          active)
-                        </button>
-                      </div>
-                    </blockquote>
-                  ))}
+                  <RelatedEvidence count={related.length}>
+                    {related.map((x) => (
+                      <blockquote key={x.subject.uuid}>
+                        {x.r.text}
+                        {x.displayId !== x.r.id && (
+                          <p>Source ID {x.r.id} in this analysis</p>
+                        )}
+                        <div className="question-links">
+                          <button
+                            onClick={() => inspect(x.subject.uuid, false)}
+                          >
+                            View {x.displayId}
+                          </button>
+                          <button onClick={() => inspect(x.subject.uuid, true)}>
+                            Quality for {x.displayId} (
+                            {x.findings.filter((f) => !f.dismissed).length}{" "}
+                            active)
+                          </button>
+                        </div>
+                      </blockquote>
+                    ))}
+                  </RelatedEvidence>
                   {!!downstream.length && (
                     <details>
                       <summary>
@@ -226,6 +297,12 @@ export function Questions({
                     <>
                       <div className="answer-idea">
                         <strong>Suggested starting point</strong>
+                        {guided && (
+                          <p className="plain-help">
+                            Check this suggestion against your needs. Edit it
+                            before submitting if anything is missing or wrong.
+                          </p>
+                        )}
                         <p>{suggestion}</p>
                         <button
                           disabled={!!notes[q.id]?.trim()}

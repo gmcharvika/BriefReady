@@ -1,13 +1,14 @@
-import { useRef } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import {
-  ArrowUpRight,
+  FilePenLine,
+  FolderOpen,
   ArrowRight,
   SlidersHorizontal,
   X,
   BookOpen,
 } from "lucide-react";
 import { littleOven, samples, type Example } from "./samples";
-import { modes, type Mode } from "./api";
+import { modes, type Mode, type Health } from "./api";
 import { Progress, Questions, AnswerList, Reconcile } from "./Discovery";
 import {
   startDiscovery,
@@ -18,7 +19,15 @@ import {
 } from "./intake";
 import { DocumentInput } from "./DocumentInput";
 import type { Draft, Discovery, DocumentDraft } from "./projectTypes";
+const stacked = window.matchMedia("(max-width: 730px)");
+function watchLayout(update: () => void) {
+  stacked.addEventListener("change", update);
+  return () => stacked.removeEventListener("change", update);
+}
+
 export function Workspace({
+  guided,
+  health,
   draft,
   discovery,
   setDiscovery,
@@ -33,6 +42,8 @@ export function Workspace({
   analyze,
   existing,
 }: {
+  guided: boolean;
+  health?: Health;
   draft: Draft;
   discovery: Discovery | null;
   documentDraft: DocumentDraft | null;
@@ -48,6 +59,7 @@ export function Workspace({
   existing: boolean;
 }) {
   const { name, mode } = draft;
+  const narrow = useSyncExternalStore(watchLayout, () => stacked.matches);
   const browser = useRef<HTMLDialogElement>(null);
   function load(example: Example) {
     browser.current?.close();
@@ -59,6 +71,74 @@ export function Workspace({
   }
   const doc = documentDraft?.active ? documentDraft : null;
   const guide = discovery?.active ? discovery : null;
+  const inline = narrow && (!doc || !!doc.preview);
+  const modeSelector = (
+    <div className="mode">
+      <label>
+        <SlidersHorizontal /> Analysis mode
+        <select
+          value={mode}
+          onChange={(e) => set({ ...draft, mode: e.target.value as Mode })}
+        >
+          {(Object.keys(modes) as Mode[]).map((m) => (
+            <option key={m} disabled={m === "live" && !live} value={m}>
+              {modes[m]}
+              {m === "live" && !live ? " · unavailable" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      {guided ? (
+        <>
+          <p>
+            {mode === "demo"
+              ? "Offline Demo uses predefined rules to find requirements and questions. A trained machine learning (ML) model predicts categories."
+              : mode === "ml_only"
+                ? "ML Only predicts a category for each sentence using the trained model. It does not ask follow-up questions."
+                : "Live AI sends project text to Google after you confirm. Gemini suggests requirements and categories for you to review."}
+          </p>
+          <details className="mode-guide">
+            <summary>Compare modes</summary>
+            {mode !== "demo" && (
+              <p>
+                <b>Offline Demo</b> uses rules to extract requirements and ML to
+                classify them.
+              </p>
+            )}
+            {mode !== "ml_only" && (
+              <p>
+                <b>ML Only</b> classifies sentences without questions.
+              </p>
+            )}
+            {mode !== "live" && (
+              <p>
+                <b>Live AI</b> sends project text to Google for Gemini
+                suggestions after confirmation.
+              </p>
+            )}
+          </details>
+        </>
+      ) : (
+        <p>
+          {mode === "demo"
+            ? "The demo simulates finding requirements with fixed rules. A trained model sorts them."
+            : mode === "ml_only"
+              ? "A machine learning model sorts each sentence. No follow-up questions."
+              : "Project text and refinements will be sent to Gemini."}
+        </p>
+      )}
+      {health && (guided || mode === "live") && (
+        <p className="service-state">
+          {ready ? "ML ready. " : "ML unavailable. "}
+          {!health.live_gemini_enabled
+            ? "Live AI disabled."
+            : !health.gemini_configured
+              ? "Gemini is not configured."
+              : "Gemini configured. Availability is only known when you submit."}
+        </p>
+      )}
+    </div>
+  );
   const text = guide ? reviewText(guide) : draft.text;
   const unresolved = guide && needsReview(guide);
   const valid =
@@ -118,7 +198,7 @@ export function Workspace({
             when you confirm analysis.
           </p>
         )}
-        {!guide && !doc && (
+        {!guided && !guide && !doc && (
           <p>
             Name your project and describe what people need to do in your own
             words.
@@ -138,6 +218,7 @@ export function Workspace({
         >
           {doc ? (
             <DocumentInput
+              modeSelector={inline && modeSelector}
               draft={draft}
               set={set}
               preview={doc.preview}
@@ -211,8 +292,7 @@ export function Workspace({
                         className="try-example"
                         onClick={() => load(littleOven)}
                       >
-                        Try {littleOven.name}{" "}
-                        <ArrowUpRight aria-hidden="true" />
+                        Try {littleOven.name} <FilePenLine aria-hidden="true" />
                       </button>
                     )}
                     {(guide || (text && text.trim().length < 10)) && (
@@ -230,10 +310,13 @@ export function Workspace({
                   </footer>
                 </div>
               </div>
+              {inline && modeSelector}
               <div className="actions">
                 <span id="intake-status" role="status">
                   {!ready
-                    ? "Connect to the analysis service to continue."
+                    ? health
+                      ? "The ML model is unavailable."
+                      : "Connect to the analysis service to continue."
                     : !name.trim()
                       ? "Enter a project name to continue."
                       : !text.trim()
@@ -242,7 +325,9 @@ export function Workspace({
                           ? "Review your edited description before analysis."
                           : existing
                             ? "A new analysis replaces the current brief."
-                            : "Save project from Project files · No autosave"}
+                            : guided
+                              ? "Ready to analyze."
+                              : "Save project from Project files · No autosave"}
                 </span>
                 <button
                   aria-describedby="intake-status"
@@ -257,31 +342,13 @@ export function Workspace({
             </section>
           )}
           <aside>
-            <div className="mode">
-              <label>
-                <SlidersHorizontal /> Analysis mode
-                <select
-                  value={mode}
-                  onChange={(e) =>
-                    set({ ...draft, mode: e.target.value as Mode })
-                  }
-                >
-                  {(Object.keys(modes) as Mode[]).map((m) => (
-                    <option key={m} disabled={m === "live" && !live} value={m}>
-                      {modes[m]}
-                      {m === "live" && !live ? " · unavailable" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p>
-                {mode === "demo"
-                  ? "The demo simulates finding requirements with fixed rules. A trained model sorts them."
-                  : mode === "ml_only"
-                    ? "A machine learning model sorts each sentence. No follow-up questions."
-                    : "Project text and refinements will be sent to Gemini."}
+            {!inline && modeSelector}
+            {guided && !doc && (
+              <p className="plain-help">
+                Use <b>Project files</b> then <b>Save project</b> to download an
+                editable copy. Changes are not saved automatically.
               </p>
-            </div>
+            )}
             {doc ? (
               <div className="document-tips">
                 <h3>Before you analyze</h3>
@@ -333,7 +400,7 @@ export function Workspace({
                 {item.name}
                 <small>{item.description}</small>
               </span>
-              <ArrowUpRight aria-hidden="true" />
+              <FilePenLine aria-hidden="true" />
             </button>
           ))}
           <h3>Worked project</h3>
@@ -353,7 +420,7 @@ export function Workspace({
                 {item.name}
                 <small>{item.description}</small>
               </span>
-              <ArrowUpRight aria-hidden="true" />
+              <FolderOpen aria-hidden="true" />
             </button>
           ))}
         </dialog>

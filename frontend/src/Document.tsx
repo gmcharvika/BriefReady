@@ -13,10 +13,12 @@ import { checkSafeText } from "./project";
 import { Printer } from "lucide-react";
 import "./report.css";
 export function Document({
+  guided,
   project,
   configure,
   go,
 }: {
+  guided: boolean;
   project: Project;
   configure: (s: ReportSettings) => void;
   go: (i: number) => void;
@@ -53,8 +55,9 @@ export function Document({
       <div className="tools srs-settings">
         <h2>Prepare a specification</h2>
         <p>
-          Choose the content for this revision. Save your project to keep these
-          settings.
+          {guided
+            ? "Draft includes work awaiting review. Approved content limits requirements to versions a person has approved."
+            : "Choose the content for this revision. Save your project to keep these settings."}
         </p>
         <div className="map-tools">
           {(["title", "author", "version"] as const).map((field, i) => (
@@ -81,6 +84,14 @@ export function Document({
             </select>
           </label>
         </div>
+        {guided && (
+          <p className="plain-help">
+            Requirements awaiting approval:{" "}
+            {project.identities.filter((i) => i.review !== "approved").length}.{" "}
+            Unresolved questions:{" "}
+            {project.brief?.unresolved_questions_count ?? 0}.
+          </p>
+        )}
         <details>
           <summary>
             Report sections ({config.sections.length} of {keys.length})

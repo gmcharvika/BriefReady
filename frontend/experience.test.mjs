@@ -13,6 +13,11 @@ export function checkExperience(project) {
   const before = api.serialize(p);
   const hits = api.searchIndex(p);
   assert.equal(api.recommendation(p).page, 2);
+  assert.equal(api.recommendation(p, true).page, 1);
+  assert.equal(
+    api.recommendation(p, true).target,
+    p.identities.find((i) => i.review === "pending").apiId,
+  );
   for (const kind of [
     "Criterion",
     "Test",
@@ -39,6 +44,10 @@ export function checkExperience(project) {
     deferred,
   );
   assert.equal(api.recommendation(reviewed).page, 8);
+  assert.equal(
+    api.recommendation({ ...reviewed, notes: p.notes }, true).page,
+    2,
+  );
   console.log(
     "PASS: navigation completeness, guide coverage, search entities, recommendation state, deferred questions and read-only behavior",
   );

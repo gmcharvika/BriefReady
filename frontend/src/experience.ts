@@ -25,21 +25,50 @@ export const groups: [string, number[]][] = [
   ["Model tools", [6, 4]],
 ];
 export const tips = [
-  "Name the project and describe who needs to do what. Edit a sample, answer the guided questions or import a document. Analysis starts only when you choose it.",
-  "Select a statement and compare its wording with the source. Marking it reviewed records that you checked it. Approval is a separate decision.",
-  "Start with a high-priority question. Edit a suggestion or write your own answer. Decide later keeps it open. Only submitted answers update the brief.",
-  "Choose the report audience and sections, then inspect the preview. Save the project separately if you want to keep editing.",
+  "Describe who will use the product and what they need to do. Analyze Requirements turns your description into statements you can check.",
+  "A requirement describes what your product must do or how well it must work. Check each one against your original idea.",
+  "Clarifications fill in missing details or clear up wording that could mean several things. Answer what you know.",
+  "Preview your SRS (Software Requirements Specification) before exporting a copy to share. Save the project separately to keep editing.",
   "Start with the category breakdown. Counts show how much evidence was available. Results on a separate test set describe past model performance.",
   "Select an entry to compare revisions. Restoring creates a new revision that needs review. Your previous versions remain in the timeline.",
   "Enter one statement per line. Try examples and edit the wording to see how predictions change. These predictions stay outside your project.",
-  "Select a count to inspect the matching statements. A flag is a prompt to investigate. Dismiss it only if it does not apply to this revision.",
-  "Choose one requirement. Describe when it applies and what someone should observe. Use a number only when the source gives one.",
+  "Select a count to find unclear wording or missing details. Check each flag before deciding whether to dismiss it.",
+  "An acceptance criterion tells you how to check a requirement. Describe when it applies and what someone should observe.",
   "Select a card or use the list. If A needs B, create the link from A to B. Confirm links after checking both statements.",
-  "Select a requirement and compare a possible change. Follow the highlighted paths before deciding whether to apply new wording.",
+  "Preview a change and follow the highlighted links to see what else it could affect. A preview leaves the brief unchanged.",
   "Choose a criterion, then describe a starting situation, an action and the expected outcome. Approving the design does not run the test.",
   "Follow a row from its source to its test. Select a link to inspect it. On a small screen scroll the table sideways to see more columns.",
 ];
 export const glossary = [
+  [
+    "Source excerpt",
+    "The original passage linked to a requirement. If the wording changes, compare the revision with that evidence.",
+  ],
+  [
+    "ML prediction",
+    "A trained machine learning model predicts a category from the wording. Its decision margin is a score, not a probability of being correct.",
+  ],
+  [
+    "Agreement",
+    "Matching categories mean two methods chose the same label. Both can be wrong. Check the source before approving.",
+  ],
+  [
+    "Review and approval",
+    "Pending means nobody has recorded a review of this version. Reviewed means checked. Approved means a person accepted it.",
+  ],
+  [
+    "Offline Demo",
+    "Predefined rules extract statements and questions. The trained ML model classifies statements. A demo suggestion is simulated, not a Gemini response.",
+  ],
+  [
+    "ML Only",
+    "The local model classifies sentences without generating clarification questions.",
+  ],
+  [
+    "Live AI",
+    "After confirmation, project text goes to Google for Gemini suggestions. Configuration does not guarantee that Gemini can respond.",
+  ],
+
   [
     "Requirement",
     "A specific capability or condition the product must satisfy.",
@@ -128,15 +157,15 @@ export const glossary = [
   ],
 ];
 export type Destination = { label: string; page: number; target?: string };
-export function recommendation(p: Project): Destination {
+export function recommendation(p: Project, guided = false): Destination {
   if (!p.brief) return { label: "Describe your project", page: 0 };
   const m = matrixData(p);
   const open = m.questions.find(
     ({ q }) => q.status === "open" && p.notes[q.id] !== null,
   );
-  if (open)
-    return { label: "Resolve " + open.q.id, page: 2, target: "/" + open.q.id };
   const pending = m.rows.find((r) => r.n.review === "pending");
+  if (open && (!guided || !pending))
+    return { label: "Resolve " + open.q.id, page: 2, target: "/" + open.q.id };
   if (pending)
     return {
       label: "Review " + pending.n.displayId,

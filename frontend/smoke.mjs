@@ -42,6 +42,7 @@ server.run()
   ],
   { env, stdio: ["pipe", "inherit", "inherit"] },
 );
+const stopped = new Promise((resolve) => backend.once("close", resolve));
 let browser, server;
 async function checkBrowser() {
   const api = "http://127.0.0.1:18751";
@@ -53,6 +54,7 @@ async function checkBrowser() {
         .catch(() => false)
     )
       break;
+    if (i === 79) throw Error("API health check timed out");
     await sleep(250);
   }
   if (hosted) {
@@ -70,7 +72,10 @@ async function checkBrowser() {
       if (code === "wrong")
         await page.getByText("Check your code", { exact: false }).waitFor();
     }
-    await page.getByText("API connected", { exact: false }).first().waitFor();
+    await page
+      .getByText("Backend connected", { exact: false })
+      .first()
+      .waitFor();
     await page.locator(".project summary").click();
     const saved = page.waitForEvent("download");
     await page.getByRole("button", { name: "Save project" }).click();
@@ -200,7 +205,12 @@ async function checkBrowser() {
       if (request.method() === "POST") submissions++;
     };
     page.on("request", count);
-    await checkDocuments(page, () => submissions, () => {}, true);
+    await checkDocuments(
+      page,
+      () => submissions,
+      () => {},
+      true,
+    );
     page.off("request", count);
     assert.equal(submissions, 0);
     const { checkClassifier } = await import("./classifier.mjs");
@@ -262,10 +272,24 @@ async function checkBrowser() {
   await see("Cannot connect");
   offline = false;
   await btn("Reconnect").click();
-  await see("API connected");
+  await see("Backend connected");
+  if (process.argv.includes("--modes")) {
+    const { checkModes } = await import("./modes.mjs");
+    await checkModes(p, () => attempted);
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes("--samples")) {
     const { checkSamples } = await import("./samples.mjs");
-    await checkSamples(p);
+    try {
+      await checkSamples(p);
+    } catch (error) {
+      console.error("Sample regression", p.viewportSize(), {
+        attempted,
+        errors,
+      });
+      throw error;
+    }
     assert.equal(attempted, 0);
     assert.deepEqual(errors, []);
     return;
@@ -595,4 +619,6 @@ try {
   await browser?.close();
   await server?.close();
   backend.stdin.end();
+  await stopped;
 }
+assert.equal(backend.exitCode, 0, "API shutdown");

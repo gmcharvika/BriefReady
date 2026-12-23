@@ -57,7 +57,7 @@ import "./atelier.css";
 import "./discovery.css";
 
 import "./experience.css";
-import { Help, Guide } from "./Assistance";
+import { Help, Guide, useGuidedExperience } from "./Assistance";
 import { pages, groups } from "./experience";
 const icons = [
   House,
@@ -75,7 +75,7 @@ const icons = [
   TableProperties,
 ];
 function App() {
-  const [guide, enableGuide] = useState(false);
+  const { guide, toggle } = useGuidedExperience();
   const [visit, revisit] = useState(0);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [locked, lock] = useState(false);
@@ -234,19 +234,30 @@ function App() {
   }
   useEffect(() => {
     const c = new AbortController();
-    Promise.all([api.health(c.signal), api.model(c.signal)])
+    Promise.all([
+      api.health(c.signal),
+      api.model(c.signal).catch((err) => {
+        if (err instanceof AccessRequired) throw err;
+        return undefined;
+      }),
+    ])
       .then(([h, m]) => {
         if (!c.signal.aborted) {
           setDisconnected(false);
           H(h);
           L(m);
-          if (!h.model_loaded) E("Model unavailable.");
+          if (!h.model_loaded || !m)
+            E(
+              "Backend connected. The ML model or its metadata is unavailable.",
+            );
         }
       })
       .catch((err) => {
         if (c.signal.aborted) return;
         if (err instanceof AccessRequired) lock(true);
         else {
+          H(undefined);
+          L(undefined);
           setDisconnected(true);
           E(
             import.meta.env.PROD &&
@@ -470,7 +481,7 @@ function App() {
           </span>
           <Help
             guide={guide}
-            toggle={() => enableGuide(!guide)}
+            toggle={toggle}
             project={project}
             go={go}
             save={saveFile}
@@ -493,11 +504,13 @@ function App() {
               )}
             </div>
           ) : (
-            <span className={ready ? "online" : ""}>
-              {ready
-                ? "API connected"
-                : error || disconnected
-                  ? "API unavailable"
+            <span role="status" className={health ? "online" : ""}>
+              {health
+                ? ready
+                  ? "Backend connected"
+                  : "Backend connected - ML unavailable"
+                : disconnected
+                  ? "Backend unavailable"
                   : "Connecting…"}
             </span>
           )}
@@ -560,6 +573,8 @@ function App() {
           {page === 0 && brief && <Readiness project={project} go={go} />}
           {page === 0 && (
             <Workspace
+              health={health}
+              guided={guide}
               key={workspaceId}
               draft={draft}
               documentDraft={project.document}
@@ -622,6 +637,7 @@ function App() {
             )}
           {brief && page === 1 && (
             <Review
+              guided={guide}
               initialId={target}
               brief={brief}
               model={
@@ -660,6 +676,7 @@ function App() {
           )}
           {brief && page === 2 && (
             <Questions
+              guided={guide}
               initialTarget={target}
               project={project}
               inspect={(uuid, cockpit) => {
@@ -676,6 +693,7 @@ function App() {
           )}
           {brief && page === 3 && (
             <Document
+              guided={guide}
               project={project}
               configure={(report) => change({ report })}
               go={go}
