@@ -472,6 +472,7 @@ export function Studio({
                     )}
                     <div className="ac-actions">
                       <button
+                        data-walk="criterion"
                         className="primary"
                         onClick={() =>
                           edit({

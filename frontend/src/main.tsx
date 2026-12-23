@@ -58,6 +58,8 @@ import "./discovery.css";
 
 import "./experience.css";
 import { Help, Guide, useGuidedExperience } from "./Assistance";
+import { Walkthrough, practiceTarget } from "./Walkthrough";
+import { littleOven } from "./samples";
 import { pages, groups } from "./experience";
 const icons = [
   House,
@@ -103,6 +105,9 @@ function App() {
   const approved = identities
     .filter((i) => i.review === "approved")
     .map((i) => i.apiId);
+  const [step, setStep] = useState<number | null>(null);
+  const resume = useRef<() => void>(() => {});
+  const practicing = step !== null;
   const [notice, setNotice] = useState("");
   function replace(value: Project, changed: boolean) {
     current.current = value;
@@ -127,14 +132,14 @@ function App() {
     }
   }
   useEffect(() => {
-    if (!dirty && !scenario) return;
+    if (!dirty && !scenario && !practicing) return;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, scenario]);
+  }, [dirty, scenario, practicing]);
   const [health, H] = useState<Health>(),
     [model, L] = useState<Model>();
   const [error, E] = useState(""),
@@ -160,6 +165,38 @@ function App() {
         : "File operation failed. Try another file.",
     );
   }
+  function startPractice() {
+    // Only launched from direct input. Keep the original immutable state in
+    // this closure so practice edits and restarts never touch the workspace.
+    if (!practicing) {
+      const scroll = window.scrollY;
+      resume.current = () => {
+        setStep(null);
+        replace(project, dirty);
+        setScratch(scratch);
+        scenarioSet(scenario);
+        go(0);
+        setNotice(notice);
+        notify(fileMessage);
+        E(error);
+        requestAnimationFrame(() => {
+          main.current
+            ?.querySelector<HTMLButtonElement>("[data-start-walk]")
+            ?.focus({ preventScroll: true });
+          window.scrollTo(0, scroll);
+        });
+      };
+    }
+    replace(emptyProject(), false);
+    setScratch({ input: "", results: [] });
+    scenarioSet(undefined);
+    go(0);
+    setStep(0);
+  }
+  function leavePractice() {
+    resume.current();
+    resume.current = () => {};
+  }
   function replaceWorkspace(value: Project, message: string, changed = false) {
     closeFiles();
     const proceed = () => {
@@ -182,6 +219,7 @@ function App() {
     else proceed();
   }
   async function importProject(file: Blob) {
+    if (practicing) return E("Exit the walkthrough before opening a project.");
     try {
       let reopened = false;
       const opened = await openFile(file, () => {
@@ -278,6 +316,13 @@ function App() {
   }, [attempt]);
   async function send(data: Analyze | Clarify, confirmed = false) {
     if (controller.current) return;
+    if (
+      practicing &&
+      (data.mode !== "demo" || data.project_description !== littleOven.text)
+    ) {
+      E("The walkthrough only uses Little Oven in Offline Demo.");
+      return;
+    }
     if (!ready) {
       E(
         "Reconnect to the API to submit changes. You can still save your project.",
@@ -326,6 +371,11 @@ function App() {
       const updated = accept(current.current, project, data, result);
       change(updated);
       if (!update) {
+        if (practicing) {
+          setStep(3);
+          go(1, practiceTarget(updated, 1));
+          return;
+        }
         go(1);
         setNotice(
           "Analysis complete. Select a statement to check its wording and category.",
@@ -357,8 +407,21 @@ function App() {
   const mode = page === 0 ? draft.mode : brief ? modeOf(brief) : "demo";
   return (
     <div
-      className="shell"
+      className={practicing ? "shell practicing" : "shell"}
       onKeyDown={(e) => {
+        if (
+          practicing &&
+          e.key === "Escape" &&
+          !menu &&
+          !e.defaultPrevented &&
+          !document.querySelector("dialog[open]") &&
+          e.target instanceof Element &&
+          !e.target.closest("details")
+        ) {
+          document
+            .querySelector<HTMLElement>(".walk-card")
+            ?.focus({ preventScroll: true });
+        }
         if (
           e.key === "Escape" &&
           menu &&
@@ -418,6 +481,7 @@ function App() {
               <ChevronRight />
             </summary>
             <button
+              disabled={practicing}
               onClick={() =>
                 replaceWorkspace(emptyProject(), "New project started.")
               }
@@ -425,7 +489,10 @@ function App() {
               New project
             </button>
             <button onClick={saveFile}>Save project</button>
-            <button onClick={() => picker.current?.click()}>
+            <button
+              disabled={practicing}
+              onClick={() => picker.current?.click()}
+            >
               Open project
             </button>
             <input
@@ -491,7 +558,11 @@ function App() {
             project={project}
             go={go}
             save={saveFile}
-            open={() => picker.current?.click()}
+            open={() =>
+              practicing
+                ? E("Exit the walkthrough before opening a project.")
+                : picker.current?.click()
+            }
           />
           {page > 0 && page < 4 ? (
             <div className="actions">
@@ -579,6 +650,8 @@ function App() {
           {page === 0 && brief && <Readiness project={project} go={go} />}
           {page === 0 && (
             <Workspace
+              practicing={practicing}
+              startPractice={startPractice}
               health={health}
               guided={guide}
               key={workspaceId}
@@ -621,7 +694,7 @@ function App() {
                     proceed: loadSample,
                   });
               }}
-              live={live}
+              live={live && !practicing}
               ready={ready}
               existing={!!brief}
               analyze={(text) => send({ project_description: text, mode })}
@@ -783,6 +856,23 @@ function App() {
           )}
         </div>
       </main>
+      {step !== null && (
+        <Walkthrough
+          step={step}
+          page={page}
+          project={project}
+          ready={ready}
+          move={(index, pageId) => {
+            setStep(index);
+            if (pageId === page && step !== index) return;
+            const id = practiceTarget(project, pageId);
+            go(pageId, id);
+            if (pageId === page && !id) revisit((v) => v + 1);
+          }}
+          exit={leavePractice}
+          restart={startPractice}
+        />
+      )}
       {locked && (
         <dialog
           aria-labelledby="demo-title"

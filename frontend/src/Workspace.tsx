@@ -26,6 +26,8 @@ function watchLayout(update: () => void) {
 }
 
 export function Workspace({
+  practicing,
+  startPractice,
   guided,
   health,
   draft,
@@ -42,6 +44,8 @@ export function Workspace({
   analyze,
   existing,
 }: {
+  practicing: boolean;
+  startPractice: () => void;
   guided: boolean;
   health?: Health;
   draft: Draft;
@@ -73,10 +77,11 @@ export function Workspace({
   const guide = discovery?.active ? discovery : null;
   const inline = narrow && (!doc || !!doc.preview);
   const modeSelector = (
-    <div className="mode">
+    <div className="mode" data-walk="mode">
       <label>
         <SlidersHorizontal /> Analysis mode
         <select
+          disabled={practicing}
           value={mode}
           onChange={(e) => set({ ...draft, mode: e.target.value as Mode })}
         >
@@ -149,56 +154,68 @@ export function Workspace({
   return (
     <>
       <header className={!guide && !doc ? "direct-heading" : undefined}>
-        <h1>Project workspace</h1>
-        <div
-          className="intake-switch"
-          role="group"
-          aria-label="Description method"
-        >
-          <button
-            type="button"
-            aria-pressed={!guide && !doc}
-            onClick={() =>
-              doc
-                ? setDocument({ ...doc, active: false })
-                : guide && setDiscovery({ ...guide, active: false })
-            }
+        {!guide && !doc && !practicing ? (
+          <div className="walk-entry">
+            <h1>Project workspace</h1>
+            <button data-start-walk onClick={startPractice}>
+              <BookOpen aria-hidden="true" />
+              Start Walkthrough
+            </button>
+          </div>
+        ) : (
+          <h1>{practicing ? "Little Oven practice" : "Project workspace"}</h1>
+        )}
+        {!practicing && (
+          <div
+            className="intake-switch"
+            role="group"
+            aria-label="Description method"
           >
-            Direct input
-          </button>
-          <button
-            type="button"
-            aria-pressed={!!guide}
-            onClick={() =>
-              !guide &&
-              setDiscovery(
-                discovery ? { ...discovery, active: true } : startDiscovery(),
-              )
-            }
-          >
-            Guided discovery
-          </button>
-          <button
-            type="button"
-            aria-pressed={!!doc}
-            onClick={() =>
-              !doc &&
-              setDocument({
-                active: true,
-                preview: documentDraft?.preview ?? null,
-              })
-            }
-          >
-            Import document
-          </button>
-        </div>
+            <button
+              type="button"
+              aria-pressed={!guide && !doc}
+              onClick={() =>
+                doc
+                  ? setDocument({ ...doc, active: false })
+                  : guide && setDiscovery({ ...guide, active: false })
+              }
+            >
+              Direct input
+            </button>
+            <button
+              type="button"
+              aria-pressed={!!guide}
+              onClick={() =>
+                !guide &&
+                setDiscovery(
+                  discovery ? { ...discovery, active: true } : startDiscovery(),
+                )
+              }
+            >
+              Guided discovery
+            </button>
+            <button
+              type="button"
+              aria-pressed={!!doc}
+              onClick={() =>
+                !doc &&
+                setDocument({
+                  active: true,
+                  preview: documentDraft?.preview ?? null,
+                })
+              }
+            >
+              Import document
+            </button>
+          </div>
+        )}
         {doc && (
           <p>
             Text extraction runs in your browser. Only the reviewed text is sent
             when you confirm analysis.
           </p>
         )}
-        {!guided && !guide && !doc && (
+        {!practicing && !guided && !guide && !doc && (
           <p>
             Name your project and describe what people need to do in your own
             words.
@@ -240,6 +257,7 @@ export function Workspace({
                 <input
                   required
                   maxLength={100}
+                  readOnly={practicing}
                   value={name}
                   placeholder="e.g. Campus library portal"
                   onChange={(e) => set({ ...draft, name: e.target.value })}
@@ -250,7 +268,7 @@ export function Workspace({
                   <label htmlFor="project-description">
                     Project description
                   </label>
-                  {!guide && (
+                  {!guide && !practicing && (
                     <button
                       type="button"
                       className="browse-examples"
@@ -263,6 +281,8 @@ export function Workspace({
                 </div>
                 <div className="paper">
                   <textarea
+                    data-walk="description"
+                    readOnly={practicing}
                     id="project-description"
                     value={text}
                     required
@@ -289,6 +309,8 @@ export function Workspace({
                     {!guide && (
                       <button
                         type="button"
+                        data-walk="sample"
+                        disabled={practicing && !!text}
                         className="try-example"
                         onClick={() => load(littleOven)}
                       >
@@ -330,11 +352,17 @@ export function Workspace({
                               : "Save project from Project files · No autosave"}
                 </span>
                 <button
+                  data-walk="analyze"
                   aria-describedby="intake-status"
                   type={guide ? "button" : "submit"}
                   onClick={guide ? () => analyze(text) : undefined}
                   className="primary"
-                  disabled={!valid || !ready || (mode === "live" && !live)}
+                  disabled={
+                    !valid ||
+                    !ready ||
+                    (practicing && existing) ||
+                    (mode === "live" && !live)
+                  }
                 >
                   Analyze Requirements <ArrowRight />
                 </button>

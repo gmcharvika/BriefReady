@@ -322,7 +322,7 @@ export function TestStudio({ project, initial, go, update }: Props) {
         Project coverage counts requirements with at least one approved
         criterion and a current approved test for every approved criterion.
       </p>
-      <div className="ac-source">
+      <div data-walk="test" className="ac-source">
         <label>
           Scenario source
           <select

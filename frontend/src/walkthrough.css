@@ -1,0 +1,137 @@
+.walk-entry,
+.walk-head,
+.walk-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.walk-entry {
+  justify-content: space-between;
+}
+.walk-entry button {
+  background: #ebeedf;
+  border-color: #d7ddc9;
+  font-weight: 600;
+  padding: 9px 13px;
+}
+.walk-card svg,
+.walk-entry svg {
+  width: 17px;
+  height: 17px;
+}
+@media screen {
+  html:has(.practicing) {
+    scroll-padding-block: 80px var(--walk-height);
+  }
+  .practicing main {
+    padding-bottom: max(45dvh, var(--walk-height));
+  }
+  .walk-highlight,
+  .practicing [data-walk="submit"]:focus {
+    outline: 3px solid #64832c;
+    outline-offset: 4px;
+    box-shadow: 0 0 0 7px #bfea6438;
+    border-radius: 7px;
+  }
+  .walk-highlight:focus-visible {
+    outline-color: var(--ink);
+  }
+}
+.walk-card {
+  position: fixed;
+  bottom: 16px;
+  left: calc(50% + 110px);
+  transform: translateX(-50%);
+  width: min(430px, calc(100% - 24px));
+  max-height: 45dvh;
+  overflow: auto;
+  z-index: 3;
+  border: 1px solid #c3c7af;
+  border-top: 4px solid var(--lime);
+  box-shadow: 0 6px 32px #27242d29;
+  border-radius: 14px;
+  padding: 12px 18px 16px;
+  background: var(--paper);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.walk-head strong {
+  margin-right: auto;
+  color: #4b6321;
+}
+.walk-card h2 {
+  font-size: 21px;
+  margin: 5px 0;
+}
+.walk-card p {
+  margin: 4px 0 12px;
+}
+.walk-card button {
+  padding: 7px 11px;
+  gap: 5px;
+  font-weight: 600;
+  min-height: 36px;
+}
+.walk-head button,
+.walk-controls button:nth-child(2) {
+  border-color: transparent;
+  background: transparent;
+}
+.walk-controls button:last-child {
+  margin-left: auto;
+}
+.walk-head button {
+  padding: 4px 6px;
+  font-size: 13px;
+}
+@media (min-width: 931px) {
+  .walk-card.beside-review {
+    left: max(248px, 21vw);
+    transform: none;
+    width: min(430px, calc(100vw - 620px));
+  }
+}
+@media (min-width: 761px) and (max-width: 930px) {
+  .walk-card.beside-review {
+    left: 18px;
+    transform: none;
+    width: 360px;
+  }
+}
+@media (max-width: 930px) {
+  .walk-card {
+    left: 50%;
+    bottom: 8px;
+  }
+  .practicing:has(nav.open) .walk-card {
+    visibility: hidden;
+  }
+}
+@media (max-width: 500px) {
+  .walk-entry {
+    gap: 0;
+    margin-bottom: 15px;
+  }
+  .walk-card {
+    padding: 6px 12px 12px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .walk-card button {
+    padding: 6px 8px;
+  }
+  .walk-card h2 {
+    font-size: 18px;
+    margin: 2px 0;
+  }
+  .walk-controls {
+    gap: 4px;
+  }
+}
+@media print {
+  .walk-card,
+  .walk-entry button {
+    display: none;
+  }
+}

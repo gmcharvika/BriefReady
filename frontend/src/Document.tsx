@@ -129,7 +129,7 @@ export function Document({
             <button onClick={() => go(2)}>Open questions</button>
           </div>
         </div>
-        <div className="map-buttons">
+        <div data-walk="exports" className="map-buttons">
           <button className="primary" onClick={() => window.print()}>
             <Printer />
             Print / PDF
@@ -168,7 +168,7 @@ export function Document({
         )}
       </div>
       <article aria-label="Specification preview">
-        <header className="srs-cover">
+        <header data-walk="preview" className="srs-cover">
           <small>{s.cover[0]}</small>
           <h1>{s.title}</h1>
           {s.cover.slice(2).map((line, i) => (

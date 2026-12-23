@@ -273,6 +273,12 @@ async function checkBrowser() {
   offline = false;
   await btn("Reconnect").click();
   await see("Backend connected");
+  if (process.argv.includes("--walkthrough")) {
+    const { checkWalkthrough } = await import("./walkthrough.mjs");
+    await checkWalkthrough(p);
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes("--modes")) {
     const { checkModes } = await import("./modes.mjs");
     await checkModes(p, () => attempted);

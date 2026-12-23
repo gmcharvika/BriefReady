@@ -195,7 +195,12 @@ export function Questions({
                 downstream,
                 suggestion,
               }) => (
-                <section className="question" key={q.id} aria-label={q.id}>
+                <section
+                  data-walk="question"
+                  className="question"
+                  key={q.id}
+                  aria-label={q.id}
+                >
                   <div className="question-meta">
                     <b data-priority={level}>{level}</b>
                     <small>
@@ -314,6 +319,7 @@ export function Questions({
                       <label>
                         {q.user_answer ? "Revise answer" : "Your answer"}
                         <textarea
+                          data-walk="answer"
                           aria-label={
                             (q.user_answer
                               ? "Revise answer "
@@ -372,6 +378,7 @@ export function Questions({
                 count > 50 ||
                 count + b.confirmed_answers.length > 100
               }
+              data-walk="submit"
               onClick={save}
             >
               Submit answers ({count})

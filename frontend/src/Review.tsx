@@ -297,6 +297,7 @@ export function Review({
         </div>
         {r && (
           <aside
+            data-walk="prediction"
             className="inspector"
             key={r.id + r.effective_category + (r.user_correction_reason ?? "")}
           >
@@ -417,6 +418,7 @@ export function Review({
                   </span>
                 )}
                 <select
+                  data-walk="correct"
                   name="code"
                   value={pending.code}
                   onChange={(e) =>
@@ -447,6 +449,7 @@ export function Review({
             </form>
             <div className="actions">
               <button
+                data-walk="review"
                 disabled={approved.includes(r.id)}
                 onClick={() => mark(r.id)}
               >
