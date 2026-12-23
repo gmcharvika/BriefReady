@@ -2,6 +2,9 @@
 import json
 from types import SimpleNamespace
 
+from google.genai import errors
+import httpx2
+
 from briefready.api.app import create_app
 from briefready.config import Settings
 from briefready.schemas import ClarifyRequest
@@ -77,6 +80,12 @@ def mock_app():
             assert len(answers) <= 1
             result = refinement(answers[0]["answer"] if answers else None)
         else:
+            if "Simulate provider unavailability" in contents:
+                raise errors.ServerError(503, {"error": {"status": "UNAVAILABLE"}})
+            if "Simulate transport timeout" in contents:
+                raise httpx2.ReadTimeout("Synthetic read timeout")
+            if "Simulate quota exhaustion" in contents:
+                raise errors.ClientError(429, {"error": {"status": "RESOURCE_EXHAUSTED"}})
             assert DESCRIPTION in contents
             result = extraction()
         return SimpleNamespace(text=json.dumps(result))

@@ -301,11 +301,11 @@ async function checkBrowser() {
       ).length,
     );
     await checkHistory(p, snapshot, original);
-    assert.equal(attempted, 4);
-    assert.equal(posts, 4);
+    assert.equal(attempted, 7);
+    assert.equal(posts, 7);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: Live AI controls with injected local provider, 1 analysis and 3 clarification submissions",
+      "PASS: Mocked 503, timeout and quota messages, recovery, 1 successful analysis and 3 clarification submissions",
     );
     return;
   }

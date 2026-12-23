@@ -35,6 +35,29 @@ export async function checkMockLive(page) {
   await page.locator(".editor textarea").fill(description);
   await click("Analyze Requirements");
   await click("Cancel");
+  for (const [scenario, status, message] of [
+    ["provider unavailability", 503, "Gemini is temporarily unavailable."],
+    ["transport timeout", 504, "The Gemini request timed out."],
+    ["quota exhaustion", 429, "Gemini's rate limit or quota was reached."],
+  ]) {
+    const input = "Simulate " + scenario;
+    await page.locator(".editor textarea").fill(input);
+    await click("Analyze Requirements");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText(/sends the project/).waitFor();
+    const response = page.waitForResponse(
+      (r) => r.url().endsWith("/api/analyze") && r.request().method() === "POST",
+    );
+    await dialog.getByText("Continue").click({ clickCount: 2 });
+    const res = await response;
+    assert.equal(res.status(), status);
+    const body = await res.json();
+    assert(body.message.startsWith(message + " No automatic retry was made."));
+    assert(body.message.includes("offline mode"));
+    await page.getByText(body.message, { exact: true }).first().waitFor();
+    assert.equal(await page.locator(".editor textarea").inputValue(), input);
+  }
+  await page.locator(".editor textarea").fill(description);
   await click("Analyze Requirements");
   const first = await confirm("/api/analyze");
   assert.deepEqual(

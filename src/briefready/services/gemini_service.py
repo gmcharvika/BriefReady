@@ -17,6 +17,7 @@ from typing import Any
 
 from google import genai
 from google.genai import errors, types
+import httpx2
 from pydantic import ValidationError
 
 from ..config import Settings
@@ -64,9 +65,27 @@ class GeminiQuotaError(GeminiProviderError):
     retryable = True
 
 
+class GeminiUnavailableError(GeminiProviderError):
+    error_code = "GEMINI_UNAVAILABLE"
+    http_status = 503
+    retryable = True
+
+
+class GeminiTimeoutError(GeminiProviderError):
+    error_code = "GEMINI_TIMEOUT"
+    http_status = 504
+    retryable = True
+
+    def __init__(self, *, details: dict[str, Any] | None = None) -> None:
+        super().__init__(
+            "The Gemini request timed out. No automatic retry was made. "
+            "Try again later or use offline mode.",
+            details=details,
+        )
+
+
 class GeminiNetworkError(GeminiProviderError):
     error_code = "GEMINI_NETWORK_ERROR"
-    http_status = 504
     retryable = True
 
 
@@ -272,14 +291,18 @@ class GeminiRequirementService:
             )
         if code == 429 or status.upper() == "RESOURCE_EXHAUSTED":
             return GeminiQuotaError(
-                "Gemini API free-tier quota or rate limit exceeded. No automatic retries were performed.",
+                "Gemini's rate limit or quota was reached. No automatic retry was made. "
+                "Check your quota or use offline mode.",
                 details=details,
             )
-        if code in {408, 503, 504}:
-            return GeminiNetworkError(
-                "Gemini API timed out or is temporarily unavailable.",
+        if code == 503:
+            return GeminiUnavailableError(
+                "Gemini is temporarily unavailable. No automatic retry was made. "
+                "Try again later or use offline mode.",
                 details=details,
             )
+        if code in {408, 504}:
+            return GeminiTimeoutError(details=details)
         return GeminiProviderError(
             "Gemini could not process this request. Try offline mode.",
             details=details,
@@ -320,8 +343,10 @@ class GeminiRequirementService:
             raise
         except errors.APIError as exc:
             raise self._translate_api_error(exc) from None
-        except OSError as exc:
-            raise GeminiNetworkError("Network error while contacting Gemini API.") from exc
+        except (httpx2.TimeoutException, TimeoutError):
+            raise GeminiTimeoutError() from None
+        except (httpx2.NetworkError, OSError):
+            raise GeminiNetworkError("Network error while contacting Gemini API.") from None
         except Exception as exc:
             raise GeminiProviderError(
                 "Unexpected error calling Gemini API.",

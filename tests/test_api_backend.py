@@ -8,6 +8,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 from google.genai import errors
+import httpx2
 import pytest
 
 from briefready.api.app import create_app
@@ -358,7 +359,7 @@ class TestHybridVerificationAndGeminiMocking:
             json={"project_description": "The system shall allow user login.", "mode": "live"},
         )
         assert res_n.status_code == 504
-        assert res_n.json()["error_code"] == "GEMINI_NETWORK_ERROR"
+        assert res_n.json()["error_code"] == "GEMINI_TIMEOUT"
         assert FAKE_SECRET not in res_n.text
 
 
@@ -632,11 +633,9 @@ def test_prompt_limit_precedes_provider_call(shared_classifier):
     assert not fake.models.calls
 
 
-@pytest.mark.parametrize("status", [200, 307, 400, 429, 503])
+@pytest.mark.parametrize("status", [200, 307, 400, 408, 429, 503, 504])
 def test_serialized_gemini_analysis(shared_classifier, monkeypatch, status):
     """Exercise the installed SDK down to HTTP serialization with a synthetic response."""
-    import httpx2
-
     client, _ = _make_client(shared_classifier)
     service = client.app.state.gemini_service
     sdk = service._get_client()
@@ -647,7 +646,10 @@ def test_serialized_gemini_analysis(shared_classifier, monkeypatch, status):
         "id": "R1", "text": text, "source_excerpt": text, "suggested_category": "F"
     }]}
     error = {"error": {
-        "code": status, "status": "INVALID_ARGUMENT",
+        "code": status, "status": {
+            408: "DEADLINE_EXCEEDED", 429: "RESOURCE_EXHAUSTED",
+            503: "UNAVAILABLE", 504: "DEADLINE_EXCEEDED",
+        }.get(status, "INVALID_ARGUMENT"),
         "message": f"Unknown name 'additional_properties': {FAKE_SECRET} {text}",
         "details": [{"fieldViolations": [{
             "field": "generation_config.response_schema.properties[0]",
@@ -692,8 +694,18 @@ def test_serialized_gemini_analysis(shared_classifier, monkeypatch, status):
         assert response.status_code == 200
         assert response.json()["requirements"][0]["gemini_suggested_category"] == "F"
     else:
-        assert response.status_code == {429: 429, 503: 504}.get(status, 502)
+        assert response.status_code == {408: 504, 429: 429, 503: 503, 504: 504}.get(status, 502)
         assert text not in response.text and "private project" not in response.text
+    if status in {408, 429, 503, 504}:
+        data = response.json()
+        assert data["error_code"] == {
+            429: "GEMINI_QUOTA_EXCEEDED", 503: "GEMINI_UNAVAILABLE",
+        }.get(status, "GEMINI_TIMEOUT")
+        assert data["retryable"] is True
+        assert data["details"]["provider_http_status"] == status
+        assert data["details"]["provider_status"] == error["error"]["status"]
+        assert "free-tier" not in data["message"]
+        assert ("timed out" in data["message"]) == (status in {408, 504})
     if status == 400:
         assert response.json()["error_code"] == "GEMINI_ERROR"
         assert response.json()["details"] == {
@@ -701,6 +713,34 @@ def test_serialized_gemini_analysis(shared_classifier, monkeypatch, status):
             "referenced_fields": ["additionalProperties", "responseSchema"],
             "diagnostic_signals": ["UNKNOWN_FIELD"],
         }
+
+
+@pytest.mark.parametrize("failure", [
+    httpx2.ReadTimeout, httpx2.ConnectTimeout, httpx2.WriteTimeout, httpx2.PoolTimeout,
+    httpx2.ConnectError,
+])
+def test_sdk_transport_failure_and_offline_recovery(shared_classifier, monkeypatch, failure):
+    client, _ = _make_client(shared_classifier)
+    sdk = client.app.state.gemini_service._get_client()
+    attempts = []
+
+    def intercept(request):
+        attempts.append(request)
+        raise failure(FAKE_SECRET, request=request)
+
+    monkeypatch.setattr(sdk._api_client._httpx_client, "_send_single_request", intercept)
+    try:
+        response = client.post("/api/analyze", json={"mode": "live", "project_description": DESCRIPTION})
+        offline = client.post("/api/analyze", json={"mode": "demo", "project_description": DESCRIPTION})
+    finally:
+        sdk.close()
+    assert len(attempts) == 1
+    timeout = issubclass(failure, httpx2.TimeoutException)
+    assert response.status_code == (504 if timeout else 502)
+    assert response.json()["error_code"] == ("GEMINI_TIMEOUT" if timeout else "GEMINI_NETWORK_ERROR")
+    assert response.json()["retryable"] is True
+    assert FAKE_SECRET not in response.text
+    assert offline.status_code == 200 and offline.json()["is_simulated"]
 
 
 def test_unknown_provider_fields_are_not_forwarded(shared_classifier):
