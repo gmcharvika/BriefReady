@@ -88,7 +88,7 @@ async function request<T>(
 ): Promise<T> {
   const res = await fetch(base + path, {
     redirect: "error",
-    credentials: "omit",
+    credentials: base ? "omit" : "same-origin",
     headers: {
       ...(data ? { "Content-Type": "application/json" } : {}),
       ...(!base && demoCode ? { Authorization: "Bearer " + demoCode } : {}),

@@ -60,6 +60,15 @@ async function checkBrowser() {
   if (hosted) {
     browser = await chromium.launch({ channel: "chrome", headless: true });
     const page = await browser.newPage();
+    await page.context().addCookies([{ name: "preview_test", value: "present", url: api, httpOnly: true }]);
+    const protectedPaths = new Set();
+    page.on("request", async (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname === "/health" || pathname === "/api/analyze") {
+        assert((await request.headerValue("cookie"))?.includes("preview_test=present"));
+        protectedPaths.add(pathname);
+      }
+    });
     await page.route("**/*", (route) =>
       new URL(route.request().url()).origin === api
         ? route.continue()
@@ -86,6 +95,7 @@ async function checkBrowser() {
     await page.getByRole("button", { name: "Campus library" }).click();
     await button("Analyze Requirements").click();
     await page.getByText("5 extracted", { exact: false }).first().waitFor();
+    assert.deepEqual(protectedPaths, new Set(["/health", "/api/analyze"]));
     async function projectDownload() {
       await page.locator(".project summary").click();
       const event = page.waitForEvent("download");

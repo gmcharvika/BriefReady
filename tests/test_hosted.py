@@ -56,6 +56,28 @@ def test_offline_only(client, monkeypatch):
         assert client.post("/api/clarify", json=dict(update, mode=mode)).status_code == 200
 
 
+def test_public_production_quota(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(access, "reserve", lambda key: calls.append(key) or len(calls) <= 5)
+    monkeypatch.setenv("BRIEFREADY_PUBLIC", "1")
+    monkeypatch.setenv("VERCEL_ENV", "preview")
+    assert client.get("/health").status_code == 401
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    monkeypatch.delenv("DEMO_ACCESS_SHA256")
+    edge = "x-vercel-forwarded-for"
+    for headers in ({"x-forwarded-for": "192.0.2.2"}, {edge: "invalid"}, {edge: "1.1.1.1, 1.2.3.4"}):
+        assert client.get("/health", headers=headers).status_code == 503
+    assert not calls
+    for ip in ("192.0.2.2", "::ffff:c000:202", "192.0.2.3", "2001:db8::1", "2001:db8::2"):
+        response = client.get("/health", headers={edge: ip, "x-forwarded-for": "203.0.113.1"})
+        assert response.status_code == 200 and not response.json()["live_gemini_enabled"]
+        assert ip not in calls[-1] and len(calls[-1]) == 64
+    assert calls[0] == calls[1] != calls[2] and calls[3] == calls[4]
+    assert client.get("/health", headers={edge: "192.0.2.2"}).status_code == 429
+    monkeypatch.delenv("UPSTASH_REDIS_REST_TOKEN")
+    assert client.get("/health", headers={edge: "192.0.2.2"}).status_code == 503
+
+
 def test_shared_quota(client, monkeypatch):
     commands = []
 

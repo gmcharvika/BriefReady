@@ -1,5 +1,35 @@
 # BriefReady private demo runbook
 
+## Stage 19B public production exception
+
+Only the dedicated Hobby project `briefready-charv-preview` is intended for
+anonymous use. Keep Vercel Standard Protection on for previews. Use the stable
+production domain `briefready-charv-preview.vercel.app`. The private setup below
+still applies to previews. Never import private project files for public testing.
+
+- Use an isolated copy from checkpoint `6a7ccca` with the Stage 19 same-origin
+  cookie fix and Stage 19B access middleware. Include the model and metadata,
+  evaluation JSON and library example. Exclude secrets, local workspaces,
+  screenshots, datasets, notebooks and development environments.
+- In the deployment copy, copy requirements-runtime.txt over requirements.txt
+  to avoid nested include parsing. Set installCommand to an empty string to
+  avoid a duplicate Python install. Keep the existing frontend build, set the
+  function region to bom1, and also exclude .venv/** and node_modules/**.
+- Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN as Production
+  Secrets. Supply BRIEFREADY_PUBLIC=1 only on the production deployment.
+  Require Vercel system variables. Omit demo digests and all Gemini credentials
+  from Production. Hosted mode forces Offline Demo and local ML.
+- Each API request uses the Vercel edge address. Redis receives a keyed
+  identifier for one IPv4 address or IPv6 /64. Shared networks share the
+  20 requests per minute allowance. The 60 requests per minute and 500 per
+  24 hours global counters also include private previews using this database.
+  Missing address or quota service fails closed. Monitor the free allowance.
+- Verify unauthenticated health, model info, sample analysis and quota response
+  on the production alias. To withdraw access, restore the placeholder and
+  restrict or remove any remaining public aliases.
+
+## Private preview and legacy setup
+
 Configuration only. These steps create remote resources and require separate owner authorization. Use synthetic projects. The static site, including Model Lab evaluation data, is public to anyone who can reach the site. The API requires a personal bearer code. This provides revocable invitations without user accounts. Anyone with a copy of a code shares its rights and quota.
 
 ## Prepare the private repository

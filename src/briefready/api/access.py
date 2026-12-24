@@ -1,6 +1,7 @@
-"""Private demo API. Only static assets may bypass authentication."""
+"""Shared API quotas for private demos and opt-in anonymous Vercel production."""
 import hashlib
 import hmac
+import ipaddress
 import os
 import re
 
@@ -63,13 +64,33 @@ async def demo_access(request: Request, call_next):
     path = request.scope["path"]
     if path in ("/", "/mark.svg", "/favicon.ico") or path.startswith("/assets/"):
         return await call_next(request)
-    digests = os.getenv("DEMO_ACCESS_SHA256", "").split(",")
-    if not all(re.fullmatch("[a-f0-9]{64}", d) for d in digests):
-        return deny(503, "DEMO_UNAVAILABLE", "Demo access is unavailable.")
-    match = re.fullmatch(r"Bearer ([A-Za-z0-9_-]{43})", request.headers.get("authorization", ""))
-    digest = hashlib.sha256(match[1].encode()).hexdigest() if match else ""
-    if not any(hmac.compare_digest(digest, d) for d in digests):
-        return deny(401, "DEMO_ACCESS_REQUIRED", "Enter a valid demo code.")
+    public = (
+        os.getenv("VERCEL") == "1" and os.getenv("VERCEL_ENV") == "production"
+        and os.getenv("BRIEFREADY_PUBLIC") == "1"
+    )
+    if public:
+        # Trust only Vercel's edge header. Group IPv6 privacy addresses by /64.
+        addresses = request.headers.getlist("x-vercel-forwarded-for")
+        token = os.getenv("UPSTASH_REDIS_REST_TOKEN")
+        if not token or len(addresses) != 1 or "%" in addresses[0]:
+            return deny(503, "DEMO_UNAVAILABLE", "Quota check unavailable.")
+        try:
+            address = ipaddress.ip_address(addresses[0].strip())
+        except ValueError:
+            return deny(503, "DEMO_UNAVAILABLE", "Quota check unavailable.")
+        if isinstance(address, ipaddress.IPv6Address):
+            address = address.ipv4_mapped or address
+        prefix = address.packed[:8]
+        identity = hmac.new(token.encode(), b"briefready:ip:" + prefix, "sha256").hexdigest()
+    else:
+        digests = os.getenv("DEMO_ACCESS_SHA256", "").split(",")
+        if not all(re.fullmatch("[a-f0-9]{64}", d) for d in digests):
+            return deny(503, "DEMO_UNAVAILABLE", "Demo access is unavailable.")
+        match = re.fullmatch(r"Bearer ([A-Za-z0-9_-]{43})", request.headers.get("authorization", ""))
+        digest = hashlib.sha256(match[1].encode()).hexdigest() if match else ""
+        if not any(hmac.compare_digest(digest, d) for d in digests):
+            return deny(401, "DEMO_ACCESS_REQUIRED", "Enter a valid demo code.")
+        identity = hashlib.sha256(digest.encode()).hexdigest()
     if request.headers.get("sec-fetch-site") == "cross-site":
         return deny(403, "ORIGIN_DENIED", "Use the demo site directly.")
     if request.method == "POST":
@@ -79,7 +100,7 @@ async def demo_access(request: Request, call_next):
         if not re.fullmatch("[0-9]{1,8}", length) or int(length) > 512 * 1024:
             return deny(413, "INPUT_TOO_LARGE", "Request exceeds 512 KiB.")
     try:
-        allowed = await run_in_threadpool(reserve, hashlib.sha256(digest.encode()).hexdigest())
+        allowed = await run_in_threadpool(reserve, identity)
     except (requests.RequestException, ValueError, OSError):
         return deny(503, "DEMO_UNAVAILABLE", "Demo quota check unavailable.")
     if not allowed:
