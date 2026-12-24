@@ -87,6 +87,25 @@ domain API operation.
 completed with a [sample library project](examples/library.briefready.json).
 Keep remote release on hold pending separate approval and the open checks below.
 
+**16B paused at `4a56886` on `upgrade/briefready-v2`.** The Little Oven
+comparison is local only. Preserve the ignored `frontend/screenshots/stage16b/`
+folder on this machine. It contains the exact input and manual baseline
+(`baseline.json`), `offline-replay.json`, the `browser.mjs` and `gate.py`
+harness, and synthetic transport evidence in `mock.json`, `quota.json` and
+`redirect.json`. These files are outside Git and will not follow a fresh clone.
+
+The saved pipeline matched Stage 16A. Offline replay reproduced seven Functional
+requirements, zero disagreements and one question. All seven were ML-only
+and need review. Agreement does not measure accuracy. Live mode was disabled.
+Mock SDK checks for success, HTTP 429 and HTTP 307 each recorded one transport
+attempt. No live call was made. No billing or free quota was verified.
+
+**Next after explicit resumption** Complete the isolated offline and mock
+browser rehearsal with permission for local Windows socket creation. Verify
+confirmation, duplicate submission blocking and cleanup. Keep live access
+blocked pending separate explicit approval for one analysis of the exact
+baseline, with no retries, redirects, paid fallback or live clarifications.
+
 ## Product plan
 
 1. **Classification.** Compare improved ML classifiers on project-disjoint
