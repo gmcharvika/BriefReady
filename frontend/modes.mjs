@@ -232,6 +232,7 @@ export async function checkModes(p, posts) {
   await nav("Clarifications");
   await compare(2);
   const answer = p.locator(".question textarea").first();
+  await p.locator(".question").first().locator(".insert-idea summary").click();
   await btn("Use suggestion").click();
   const partial = (await answer.inputValue()).replace(
     /\u27e6percentage\u27e7/,

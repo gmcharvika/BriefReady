@@ -49,8 +49,9 @@ export const samples = {
     },
     {
       id: "hackhub",
-      name: "HackHub ? College Hackathon Management",
-      description: "Open or reset the worked example. Eight local predictions, prepared questions and simulated reviews.",
+      name: "HackHub — College Hackathon Management",
+      description:
+        "Open or reset the worked example. Eight local predictions, prepared questions and simulated reviews.",
       contents: hackhub,
     },
   ],

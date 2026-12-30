@@ -1,3 +1,4 @@
+import { Suggestion, preparedAnswer } from "./Suggestion";
 import { useWords } from "./language";
 import { useMemo, useState } from "react";
 import type { Project } from "./projectTypes";
@@ -315,28 +316,22 @@ export function Questions({
                     </button>
                   ) : (
                     <>
-                      <div className="answer-idea">
-                        <strong>{w("Suggested starting point")}</strong>
-                        {guided && (
-                          <p className="plain-help">
-                            Check this suggestion against your needs. Edit it
-                            before submitting if anything is missing or wrong.
-                          </p>
-                        )}
+                      <Suggestion
+                        label={
+                          preparedAnswer(q.question)
+                            ? "Prepared example"
+                            : "Rule-based"
+                        }
+                        disabled={!!notes[q.id]?.trim()}
+                        use={() =>
+                          draft(q.id, preparedAnswer(q.question) ?? suggestion)
+                        }
+                      >
                         {notificationQuestion(q.question) && (
-                          <p>
-                            Example options only: SMS, email or WhatsApp. Choose
-                            the method you actually want.
-                          </p>
+                          <p>For example, SMS, email or WhatsApp.</p>
                         )}
-                        <p>{suggestion}</p>
-                        <button
-                          disabled={!!notes[q.id]?.trim()}
-                          onClick={() => draft(q.id, suggestion)}
-                        >
-                          {w("Use suggestion")}
-                        </button>
-                      </div>
+                        <p>{preparedAnswer(q.question) ?? suggestion}</p>
+                      </Suggestion>
                       <label>
                         {q.user_answer ? w("Revise answer") : "Your answer"}
                         <textarea
@@ -404,7 +399,7 @@ export function Questions({
             <p>
               {guided
                 ? "Type your answer or edit the example. Submit to include it in the document. Clear the draft to leave a question for later."
-                : "Type your own answer or edit a suggestion. Clear a draft before choosing Decide later. Deferred questions stay open. Only submitted answers enter the brief."}
+                : "Edit any suggestion before submitting. Clear a draft to decide later."}
             </p>
             {b.mode === "live_gemini" && (
               <p>

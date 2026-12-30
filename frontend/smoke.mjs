@@ -138,6 +138,7 @@ async function checkBrowser() {
       .filter({ hasText: "Clarifications" })
       .click();
     const entry = page.getByRole("region", { name: "Q-001" });
+  await entry.locator(".insert-idea summary").click();
     await entry.getByRole("button", { name: "Use suggestion" }).click();
     const suggestionDraft = await projectDownload();
     assert.match(suggestionDraft.notes["Q-001"], /time and unit/);
@@ -252,7 +253,11 @@ async function checkBrowser() {
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("dialog", (d) => d.accept());
-  if (process.argv.includes("--navigation")) return (await import("./navigation.mjs")).checkNavigation(p);
+  if (process.argv.includes("--navigation")) {
+    await (await import("./navigation.mjs")).checkNavigation(p);
+    assert.deepEqual(errors, []);
+    return;
+  }
   let offline = true,
     attempted = 0,
     posts = 0,
@@ -284,6 +289,11 @@ async function checkBrowser() {
   offline = false;
   await btn("Reconnect").click();
   await see("Backend connected");
+  if(process.argv.includes("--hackhub")){
+    await (await import("./hackhub.mjs")).rehearse(p);
+    assert.deepEqual(errors,[]);
+    return;
+  }
   if (process.argv.includes("--stage18")) {
     const { checkRecording } = await import("./stage18.mjs");
     await checkRecording(p);

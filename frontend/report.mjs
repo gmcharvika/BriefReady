@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { ZipReader, Uint8ArrayReader, TextWriter } from "@zip.js/zip.js";
 import { adapter as api, populated } from "./test-adapter.mjs";
 
-async function wordText(p, bytes) {
+export async function wordText(p, bytes) {
   const reader = new ZipReader(new Uint8ArrayReader(bytes));
   try {
     const entries = await reader.getEntries();

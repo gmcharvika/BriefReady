@@ -1,3 +1,4 @@
+import { Suggestion } from "./Suggestion";
 import { useWords } from "./language";
 import { useState, useEffect, useMemo, useRef } from "react";
 import type { Project, TestCase } from "./projectTypes";
@@ -96,6 +97,7 @@ function Editor({
   }
   return (
     <dialog
+      data-unsaved={dirty}
       ref={dialog}
       className="ac-dialog tc-editor"
       aria-labelledby="case-title"
@@ -227,6 +229,15 @@ export function TestStudio({ project, initial, go, update }: Props) {
   const suggestion =
     selected &&
     suggestCase(selected.c.content, selected.version.requirement.text);
+  const negative =
+    selected?.c.content.condition === "A team of five students registers.";
+  const steps = negative
+    ? {
+        given: "A team contains five members.",
+        when: "They submit their registration.",
+        then: "The system rejects the registration and displays the four-member team size limit.",
+      }
+    : suggestion?.steps;
   const visible = tests.filter(
     (t) =>
       (!scope || t.requirements.some((r) => r.uuid === scope)) &&
@@ -350,6 +361,28 @@ export function TestStudio({ project, initial, go, update }: Props) {
           </select>
         </label>
         {selected && <p>{describeAC(selected.c.content)}</p>}
+        {steps && selected && (
+          <Suggestion
+            key={selected.key}
+            label={negative ? "Prepared example" : "Rule-based"}
+            use={() =>
+              edit({
+                steps,
+                suggested: negative ? "Negative" : suggestion?.label,
+                root,
+                criterion: selected.c.uuid,
+              })
+            }
+          >
+            <p>
+              Given {steps.given}
+              <br />
+              When {steps.when}
+              <br />
+              Then {steps.then}
+            </p>
+          </Suggestion>
+        )}
         {!suggestion && (
           <p>
             Complete the criterion or shorten its wording to generate a

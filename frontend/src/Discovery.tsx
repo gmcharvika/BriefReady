@@ -1,3 +1,4 @@
+import { Suggestion } from "./Suggestion";
 import { useEffect, useRef } from "react";
 import {
   ArrowLeft,
@@ -76,6 +77,20 @@ function Question({ topic, d, set }: Props & { topic: Topic }) {
           onChange={(e) => update({ custom: e.target.value })}
         />
       </label>
+      {topic === "purpose" && (
+        <Suggestion
+          disabled={!!answer.custom}
+          use={() =>
+            update({
+              custom:
+                "Help college teams register, submit projects and receive feedback from judges.",
+            })
+          }
+        >
+          Help college teams register, submit projects and receive feedback from
+          judges.
+        </Suggestion>
+      )}
       <div className="guide-help">
         <details>
           <summary aria-label={"Help and example for " + prompt.label}>

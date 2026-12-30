@@ -1,3 +1,4 @@
+import { Suggestion } from "./Suggestion";
 import { useWords } from "./language";
 import { useMemo, useState, useRef, useEffect } from "react";
 import { List, Network, Plus } from "lucide-react";
@@ -31,7 +32,7 @@ function Editor({
   old?: Link;
   source: string;
   close: () => void;
-  commit: (ids: string[], value: Relationship) => void;
+  commit: (ids: string[], value: Relationship, suggested: boolean) => void;
 }) {
   const w = useWords();
   const ref = useRef<HTMLDialogElement>(null);
@@ -40,10 +41,19 @@ function Editor({
   const [kind, type] = useState<Relationship["relation"]>(
     old?.content.relation ?? "depends-on",
   );
+  const [suggested, setSuggested] = useState(false);
   const [reason, write] = useState(old?.content.rationale ?? "");
   const [error, fail] = useState("");
   const [discard, ask] = useState(false);
   const [checked, verify] = useState(false);
+  const secure = graph.nodes.find(
+    (n) => n.r.text === "Project submissions must be secure.",
+  );
+  const upload = graph.nodes.find((n) =>
+    n.r.text.startsWith("Only confirmed teams can upload"),
+  );
+  const reasonExample =
+    "Confidentiality refines the upload workflow by restricting access to stored projects.";
   const dirty =
     start !== (old?.requirements[0].uuid ?? source) ||
     end !== (old?.requirements[1].uuid ?? "") ||
@@ -90,6 +100,7 @@ function Editor({
   }
   return (
     <dialog
+      data-unsaved={dirty}
       className="link-editor"
       ref={ref}
       aria-labelledby="link-title"
@@ -136,11 +147,15 @@ function Editor({
                 "This relationship already exists. Review or edit its existing record.",
               );
             try {
-              commit([start, end], {
-                kind: "relationship",
-                relation: kind,
-                rationale: reason.trim(),
-              });
+              commit(
+                [start, end],
+                {
+                  kind: "relationship",
+                  relation: kind,
+                  rationale: reason.trim(),
+                },
+                suggested,
+              );
             } catch (e) {
               fail(
                 e instanceof Error ? e.message : "Unable to save this link.",
@@ -148,6 +163,21 @@ function Editor({
             }
           }}
         >
+          {!old && secure && upload && !dirty && (
+            <Suggestion
+              use={() => {
+                setSuggested(true);
+                from(secure.uuid);
+                to(upload.uuid);
+                type("refines");
+                write(reasonExample);
+              }}
+            >
+              <p>
+                {secure.displayId} refines {upload.displayId}. {reasonExample}
+              </p>
+            </Suggestion>
+          )}
           <p>
             Save a pending link for review. Only confirmed links affect
             dependency traversal. Editing a confirmed link withdraws its
@@ -312,11 +342,11 @@ export function RequirementMap({
       byId.get(b.uuid)!.displayId
     );
   }
-  function submit(ids: string[], content: Relationship) {
+  function submit(ids: string[], content: Relationship, suggested: boolean) {
     const old = editor?.old;
     const data = {
       content,
-      origin: "user" as const,
+      origin: suggested ? ("suggestion" as const) : ("user" as const),
       requirements: ids.map((uuid) => ({
         uuid,
         versionId: byId.get(uuid)!.versionId,

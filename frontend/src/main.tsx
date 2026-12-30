@@ -274,10 +274,37 @@ function App() {
   const [target, focusRequirement] = useState("");
   const position = flow.filter((i) => brief || i === 0 || i > 3);
   const offset = position.indexOf(page);
+  const entry = useRef(0);
+  const returning = useRef(false);
   const restoreRoute = useEffectEvent(() => {
     const index = routes.indexOf(location.hash);
     const next = position.includes(index) ? index : 0;
     const saved = history.state;
+    if (returning.current) {
+      returning.current = false;
+      return;
+    }
+    // A same-document history traversal does not fire beforeunload.
+    const destination = Number.isInteger(saved?.entry)
+      ? saved.entry
+      : entry.current + 1;
+    if (
+      next !== page &&
+      document.querySelector('dialog[open][data-unsaved="true"]') &&
+      !window.confirm("Discard unsaved editor changes and leave this screen?")
+    ) {
+      if (entry.current !== destination) {
+        returning.current = true;
+        history.go(entry.current - destination);
+      } else
+        history.replaceState(
+          { entry: entry.current, workspace: workspaceId, target },
+          "",
+          routes[page],
+        );
+      return;
+    }
+    entry.current = destination;
     go(
       next,
       saved?.workspace === workspaceId && typeof saved.target === "string"
@@ -285,6 +312,12 @@ function App() {
         : "",
       true,
     );
+    if (index > 0 && next === 0)
+      notify(
+        "Open a saved project or analyze a description to view " +
+          pages[index] +
+          ".",
+      );
   });
   useEffect(() => {
     const restore = () => restoreRoute();
@@ -293,7 +326,12 @@ function App() {
     return () => window.removeEventListener("popstate", restore);
   }, []);
   function go(i: number, targetId = "", restoring = false) {
-    const state = { workspace: workspaceId, target: targetId };
+    if (!restoring && location.hash !== routes[i]) entry.current++;
+    const state = {
+      entry: entry.current,
+      workspace: workspaceId,
+      target: targetId,
+    };
     if (!restoring && location.hash !== routes[i])
       history.pushState(state, "", routes[i]);
     else if (restoring || targetId || i === 0)
@@ -770,7 +808,10 @@ function App() {
               guided={guide}
               initialId={target}
               remember={(id) =>
-                history.replaceState({ workspace: workspaceId, target: id }, "")
+                history.replaceState(
+                  { entry: entry.current, workspace: workspaceId, target: id },
+                  "",
+                )
               }
               brief={brief}
               model={
@@ -917,18 +958,18 @@ function App() {
             />
           )}
           {!practicing && (
-            <nav aria-label="Workflow" className="workflow">
+            <div role="group" aria-label="Workflow" className="workflow">
               {offset > 0 && (
                 <button onClick={() => go(position[offset - 1])}>
-                  Previous ? {w(pages[position[offset - 1]])}
+                  Previous · {w(pages[position[offset - 1]])}
                 </button>
               )}
               {offset + 1 < position.length && (brief || page !== 0) && (
                 <button onClick={() => go(position[offset + 1])}>
-                  Next ? {w(pages[position[offset + 1]])}
+                  Next · {w(pages[position[offset + 1]])}
                 </button>
               )}
-            </nav>
+            </div>
           )}
         </div>
       </main>

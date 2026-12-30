@@ -46,6 +46,21 @@ export async function checkNavigation(p) {
     await p.goForward();
     await check(name.toLowerCase().replaceAll(" ", "-"));
   }
+  await nav("Acceptance criteria");
+  await p
+    .getByRole("combobox", { name: "Requirement", exact: true })
+    .selectOption({ index: 1 });
+  await p.getByRole("button", { name: "Generate draft" }).click();
+  const field = p.locator("dialog[open] textarea").first();
+  await field.fill("Unsaved criterion");
+  p.removeAllListeners("dialog");
+  p.once("dialog", (d) => d.dismiss());
+  await p.goBack();
+  await p.waitForURL("**/#/acceptance-criteria");
+  assert.equal(await field.inputValue(), "Unsaved criterion");
+  p.on("dialog", (d) => d.accept());
+  await p.goBack();
+  await check("model-lab");
   await p.reload();
   await check("model-lab");
   console.log("PASS Edge navigation, draft, duplicate prevention, refresh");

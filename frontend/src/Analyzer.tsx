@@ -1,3 +1,4 @@
+import { Suggestion } from "./Suggestion";
 import { useWords } from "./language";
 import { useMemo, useState } from "react";
 import type { Project, Impact, Pin } from "./projectTypes";
@@ -90,6 +91,12 @@ export function Analyzer({
   const { operation, text, why } = value;
   const wording = operation === "wording";
   const proposed = operation === "deletion" ? "Remove " + node.displayId : text;
+  const example = saved.find(
+    (s) =>
+      s.requirements[0].uuid === id &&
+      s.content.operation === "wording" &&
+      s.requirements[0].versionId === node.versionId,
+  );
   const ready = old && !old.stale && !draft && wording;
   function reset(root: string, id = "") {
     select({ root, id });
@@ -212,6 +219,28 @@ export function Analyzer({
           )}
         </aside>
       )}
+      {example && !old && !draft && (
+        <Suggestion
+          label={
+            example.stale
+              ? "Earlier proposal · review required"
+              : "Saved proposal"
+          }
+          use={() =>
+            edit({
+              operation: "wording",
+              text: example.content.proposed,
+              why: example.content.rationale,
+              id: example.uuid,
+            })
+          }
+        >
+          <p>
+            {example.content.proposed} {example.content.rationale}
+          </p>
+          Preview only. Reset edits to leave the saved proposal unchanged.
+        </Suggestion>
+      )}
       <div className="impact-pair">
         <article>
           <strong>
@@ -250,7 +279,7 @@ export function Analyzer({
           {old ? "Save revision" : "Save proposal"}
         </button>
         {draft && (
-          <button onClick={() => reset(id, old?.uuid)}>Reset edits</button>
+          <button onClick={() => reset(id, selection.id)}>Reset edits</button>
         )}
         {old && (
           <button

@@ -1,3 +1,4 @@
+import { Suggestion } from "./Suggestion";
 import { useWords } from "./language";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, ClipboardCheck } from "lucide-react";
@@ -76,6 +77,7 @@ function Editor({
   }
   return (
     <dialog
+      data-unsaved={changed}
       ref={dialog}
       className="ac-dialog"
       aria-labelledby="ac-title"
@@ -312,6 +314,33 @@ export function Studio({
         : stale.some((c) => c.requirements.some((r) => r.uuid === a.uuid))),
   );
   const current = options.find((a) => a.uuid === selected) ?? options[0];
+  const reminder =
+    current?.requirement.text ===
+    "Participants should receive deadline reminders.";
+  const confirmation =
+    current?.requirement.text ===
+    "Eligible teams receive a registration confirmation.";
+  const suggestedAnswer = current?.questions.find(
+    (q) =>
+      q.status === "answered" &&
+      q.question === "When should reminders be sent?",
+  );
+  const prepared =
+    reminder || confirmation
+      ? {
+          ...blankCriterion(),
+          condition: reminder
+            ? "A participant is registered and submissions are still open."
+            : "An eligible team completes registration.",
+          expected: reminder
+            ? suggestedAnswer
+              ? "Send a deadline reminder. Timing: " +
+                suggestedAnswer.user_answer
+              : "Send the participant a reminder 30 minutes before submissions close."
+            : "The team receives a registration confirmation.",
+          answerIds: suggestedAnswer ? [suggestedAnswer.id] : [],
+        }
+      : null;
   const focusId = initialId.split("/")[1];
   const list = current
     ? forRequirement(current.uuid).sort(
@@ -428,7 +457,13 @@ export function Studio({
                 {w("Requirement")}
                 <select
                   value={current.uuid}
-                  onChange={(e) => reset(e.target.value)}
+                  onChange={(e) => {
+                    reset(e.target.value);
+                    history.replaceState(
+                      { ...history.state, target: e.target.value },
+                      "",
+                    );
+                  }}
                 >
                   {options.map((a) => (
                     <option key={a.uuid} value={a.uuid}>
@@ -476,6 +511,22 @@ export function Studio({
                             ?.user_answer
                         }
                       </p>
+                    )}
+                    {prepared && (
+                      <Suggestion
+                        key={current.uuid}
+                        use={() =>
+                          edit({
+                            ids: [current.uuid],
+                            content: prepared,
+                            generated: true,
+                          })
+                        }
+                      >
+                        <p>
+                          {prepared.condition} {prepared.expected}
+                        </p>
+                      </Suggestion>
                     )}
                     <div className="ac-actions">
                       <button

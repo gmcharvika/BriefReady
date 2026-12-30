@@ -19,6 +19,7 @@ export async function checkGuidance(page, capture, displayId = "REQ-003") {
   await priority.selectOption("Low");
   await page.getByText("No questions match these filters.").waitFor();
   await page.getByRole("button", { name: "Clear filters" }).click();
+  await first.locator(".insert-idea summary").click();
   await first.getByRole("button", { name: "Use suggestion" }).press("Enter");
   assert.match(await field.inputValue(), /time and unit/);
   assert(await submit.isDisabled());
