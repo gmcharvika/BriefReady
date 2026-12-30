@@ -1,3 +1,6 @@
+REPORT_EVIDENCE*
+REPORT_TERMINAL_EVIDENCE*
+stage16b-final.local/
 .env*
 **/.env*
 .venv/

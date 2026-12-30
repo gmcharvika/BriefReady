@@ -3,7 +3,7 @@ WORKDIR /app
 COPY frontend/package*.json frontend/
 RUN npm --prefix frontend ci
 COPY reports/model_evaluation.json reports/
-COPY examples/library.briefready.json examples/
+COPY examples/library.briefready.json examples/hackhub.briefready.json examples/
 COPY frontend/ frontend/
 RUN npm --prefix frontend run build
 

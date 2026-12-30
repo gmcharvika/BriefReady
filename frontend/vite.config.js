@@ -9,6 +9,7 @@ export default defineConfig({
         resolve("."),
         resolve("../reports/model_evaluation.json"),
         resolve("../examples/library.briefready.json"),
+        resolve("../examples/hackhub.briefready.json"),
       ],
     },
   },

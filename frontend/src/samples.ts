@@ -1,3 +1,4 @@
+import hackhub from "../../examples/hackhub.briefready.json?raw";
 import library from "../../examples/library.briefready.json?raw";
 import type { Mode } from "./api";
 
@@ -45,6 +46,12 @@ export const samples = {
       description:
         "Explore reviewed requirements, acceptance criteria and test cases.",
       contents: library,
+    },
+    {
+      id: "hackhub",
+      name: "HackHub ? College Hackathon Management",
+      description: "Open or reset the worked example. Eight local predictions, prepared questions and simulated reviews.",
+      contents: hackhub,
     },
   ],
 };

@@ -96,6 +96,7 @@ export async function checkSamples(page) {
         "Clinic scheduler",
         "Local marketplace",
         "Northbridge Library",
+        "HackHub",
       ]) {
         const row = dialog.getByRole("button", {
           name: new RegExp("^" + title),
@@ -120,7 +121,7 @@ export async function checkSamples(page) {
       }
       const end = await dialog.evaluate((el) => el.scrollTop);
       assert(end > start);
-      console.log("All five options reachable, dialog scroll (px)", start, end);
+      console.log("All six options reachable, dialog scroll (px)", start, end);
     }
     await page.keyboard.press("Escape");
     await focused(browse);
