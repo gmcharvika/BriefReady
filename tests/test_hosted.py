@@ -1,5 +1,6 @@
 """Run through scripts/test_offline.py. No network or deployment secrets."""
 import hashlib
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -127,3 +128,84 @@ def test_classifier_access_and_quota(client, monkeypatch):
     assert len(calls) == 2 and calls[0] == calls[1]
     monkeypatch.setattr(access, "reserve", lambda _: (_ for _ in ()).throw(ValueError()))
     assert client.post(url, json=payload, headers=AUTH).status_code == 503
+
+
+def test_hosted_live_ai_opt_in_and_dedicated_quota(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    monkeypatch.setenv("BRIEFREADY_PUBLIC", "1")
+    monkeypatch.setenv("UPSTASH_REDIS_REST_URL", "https://offline.upstash.io")
+    monkeypatch.setenv("UPSTASH_REDIS_REST_TOKEN", "dummy")
+    monkeypatch.setenv("LIVE_GEMINI_ENABLED", "true")
+    monkeypatch.setenv("GEMINI_API_KEY", "AIzaSyFAKE_TEST_KEY_0000")
+
+    live_calls = []
+
+    def fake_reserve(identity, *, live=False):
+        if live:
+            live_calls.append(identity)
+            return len(live_calls) <= 1
+        return True
+
+    monkeypatch.setattr(access, "reserve", fake_reserve)
+    headers = {"x-vercel-forwarded-for": "192.0.2.10"}
+
+    with TestClient(create_app(hosted=True)) as hosted_client:
+        health = hosted_client.get("/health", headers=headers)
+        assert health.status_code == 200
+        h = health.json()
+        assert h["live_gemini_enabled"] is True
+        assert h["gemini_configured"] is True
+        assert h["demo_mode_default"] is True
+        assert "AIzaSyFAKE" not in health.text
+
+        mock_json = json.dumps({
+            "requirements": [{
+                "id": "REQ-001",
+                "text": "Students can register online.",
+                "source_excerpt": "Students can register online.",
+                "suggested_category": "F",
+                "extraction_rationale": "Core registration feature.",
+                "status": "confirmed",
+            }],
+            "gaps": [],
+            "clarification_questions": [],
+        })
+        monkeypatch.setattr(
+            hosted_client.app.state.gemini_service,
+            "_get_client",
+            lambda: SimpleNamespace(
+                models=SimpleNamespace(
+                    generate_content=lambda **kw: SimpleNamespace(text=mock_json)
+                )
+            ),
+        )
+
+        payload = {"project_description": "Students can register online for the hackathon."}
+        ok_live = hosted_client.post("/api/analyze", json=dict(payload, mode="live"), headers=headers)
+        assert ok_live.status_code == 200
+        assert ok_live.json()["mode"] == "live_gemini"
+        assert ok_live.json()["is_simulated"] is False
+
+        # Second live call hits dedicated Live AI quota (429), while demo & ml_only remain available.
+        capped = hosted_client.post("/api/analyze", json=dict(payload, mode="live"), headers=headers)
+        assert capped.status_code == 429
+        assert capped.json()["error_code"] == "LIVE_QUOTA_EXCEEDED"
+        assert capped.json()["ml_only_available"] is True
+
+        demo_ok = hosted_client.post("/api/analyze", json=dict(payload, mode="demo"), headers=headers)
+        assert demo_ok.status_code == 200
+        ml_ok = hosted_client.post("/api/analyze", json=dict(payload, mode="ml_only"), headers=headers)
+        assert ml_ok.status_code == 200
+
+        # Non-live quota failure in live mode fails closed with graceful fallback metadata.
+        def broken_reserve(identity, *, live=False):
+            if live:
+                raise ValueError("redis down")
+            return True
+
+        monkeypatch.setattr(access, "reserve", broken_reserve)
+        unavailable = hosted_client.post("/api/analyze", json=dict(payload, mode="live"), headers=headers)
+        assert unavailable.status_code == 503
+        assert unavailable.json()["error_code"] == "LIVE_QUOTA_UNAVAILABLE"
+        assert unavailable.json()["ml_only_available"] is True
