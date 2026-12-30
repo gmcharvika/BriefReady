@@ -7,6 +7,17 @@ Never promote, alias or deploy V2 to briefready-charv-preview. The Stage 19B
 section below describes V1 only. Its Redis, deployment and environment stay
 separate. The stable source tag is briefready-v1-stable at 6f67ddb.
 
+### Release identifiers
+
+- V2 domain reserved for promotion: https://briefready-charv-v2.vercel.app/
+- V2 project `prj_0m4Tx5lOXDTVWmokIVhS8psn6Kdk`, Mumbai deployment
+  `dpl_7rAJW1hroGAr2Fhg12rLzh3MPHm4`, application source `d53395e`.
+- V1 https://briefready-charv-preview.vercel.app/ remains on
+  `dpl_BHS7Es8HPdNmFU55oFptLbT32Bsz`. This is a separate site, never a
+  deployment target for V2. The fallback for reviewers is to use that URL.
+- [Classroom rehearsal](STAGE21A_DEMO.md) describes the offline route.
+  Its Stage 21A hosting notes predate this independent release.
+
 ### Administrator controls
 
 Open [V2 environment variables](https://vercel.com/gmcharvikas-projects/briefready-charv-v2/settings/environment-variables).
