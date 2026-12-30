@@ -281,7 +281,9 @@ async function checkBrowser() {
     }
     return route.continue();
   });
-  const btn = (name) => p.getByRole("button", { name });
+  const btn = (name) => p.getByRole("button", {
+    name, exact: ["Workspace","Model lab","Quality cockpit","Project history"].includes(name)
+  });
   const see = async (text) =>
     p.getByText(text, { exact: false }).first().waitFor();
   await p.goto("http://127.0.0.1:18752", { waitUntil: "domcontentloaded" });
