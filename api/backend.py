@@ -1,4 +1,4 @@
-"""Shared offline-only Vercel and Render entry point."""
+"""Shared offline-by-default Vercel and Render entry point."""
 import hashlib
 import os
 from pathlib import Path

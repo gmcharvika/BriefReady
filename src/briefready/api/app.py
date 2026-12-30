@@ -86,7 +86,8 @@ def create_app(
             gemini_api_key=api_key if live_enabled else "",
             gemini_model=os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL,
             live_gemini_enabled=live_enabled and bool(api_key),
-            demo_mode=_parse_bool(os.getenv("DEMO_MODE"), default=True),
+            # A missing or malformed setting must not silently opt into generation.
+            demo_mode=os.getenv("DEMO_MODE", "").strip().lower() not in {"0", "false", "no", "off"},
         )
         gemini_service = None
     else:
@@ -129,7 +130,7 @@ def create_app(
 
     application.add_middleware(RequestSizeLimit)
     if hosted:
-        from .access import demo_access
+        from .access import check_live_quota, demo_access
 
         application.middleware("http")(demo_access)
     else:
@@ -225,6 +226,12 @@ def create_app(
             )
         return [clf.predict(statement) for statement in payload.statements]
 
+    def generation_guard(request: Request, payload: AnalyzeRequest) -> JSONResponse | None:
+        # Use the engine's startup settings and validated mode, including null/omitted.
+        if hosted and engine.resolve_mode(payload.mode) == "live":
+            return check_live_quota(request)
+        return None
+
     @application.post(
         "/api/analyze",
         response_model=BriefResponse,
@@ -240,7 +247,7 @@ def create_app(
         },
         tags=["Requirements"],
     )
-    def analyze(payload: AnalyzeRequest) -> BriefResponse | JSONResponse:
+    def analyze(payload: AnalyzeRequest, request: Request) -> BriefResponse | JSONResponse:
         """Extract atomic requirements, classify independently with ML, verify, and surface gaps."""
         if len(payload.project_description) > cfg.max_input_chars:
             return _error_json(
@@ -256,6 +263,9 @@ def create_app(
                 message="The local ML classification pipeline is not loaded.",
                 ml_only_available=False,
             )
+        denied = generation_guard(request, payload)
+        if denied is not None:
+            return denied
         return engine.analyze(
             project_description=payload.project_description,
             requested_mode=payload.mode,
@@ -276,8 +286,11 @@ def create_app(
         },
         tags=["Requirements"],
     )
-    def clarify(payload: ClarifyRequest) -> BriefResponse | JSONResponse:
+    def clarify(payload: ClarifyRequest, request: Request) -> BriefResponse | JSONResponse:
         """Apply user answers and explicit category corrections, updating the brief."""
+        denied = generation_guard(request, payload)
+        if denied is not None:
+            return denied
         return apply_update(payload)
 
     @application.post("/api/clarify/record", response_model=BriefResponse, tags=["Requirements"])

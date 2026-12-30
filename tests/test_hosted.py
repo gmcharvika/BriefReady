@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from google.genai import errors
 
 from briefready.api import access
 from briefready.api.app import create_app
@@ -139,6 +140,7 @@ def test_hosted_live_ai_opt_in_and_dedicated_quota(monkeypatch):
     monkeypatch.setenv("LIVE_GEMINI_ENABLED", "true")
     monkeypatch.setenv("GEMINI_API_KEY", "AIzaSyFAKE_TEST_KEY_0000")
 
+    monkeypatch.setenv("DEMO_MODE", "invalid")  # malformed defaults stay offline
     live_calls = []
 
     def fake_reserve(identity, *, live=False):
@@ -187,18 +189,33 @@ def test_hosted_live_ai_opt_in_and_dedicated_quota(monkeypatch):
         assert ok_live.json()["mode"] == "live_gemini"
         assert ok_live.json()["is_simulated"] is False
 
+        # Recording a human correction preserves provenance without generating.
+        update = dict(payload, requirements=ok_live.json()["requirements"],
+                      brief_id=ok_live.json()["brief_id"], mode="live")
+        record = dict(update, source_model=h["gemini_model"], corrections=[
+            {"requirement_id": "REQ-001", "corrected_category": "F"}
+        ])
+        assert hosted_client.post("/api/clarify/record", json=record, headers=headers).status_code == 200
+        assert len(live_calls) == 1
+
         # Second live call hits dedicated Live AI quota (429), while demo & ml_only remain available.
         capped = hosted_client.post("/api/analyze", json=dict(payload, mode="live"), headers=headers)
         assert capped.status_code == 429
         assert capped.json()["error_code"] == "LIVE_QUOTA_EXCEEDED"
         assert capped.json()["ml_only_available"] is True
 
+        blocked = hosted_client.post("/api/clarify", json=update, headers=headers)
+        assert blocked.status_code == 429 and blocked.json()["error_code"] == "LIVE_QUOTA_EXCEEDED"
+        assert len(live_calls) == 3
+        assert hosted_client.post("/api/analyze", json=payload, headers=headers).json()["mode"] == "offline_demo"
+        assert len(live_calls) == 3
+
         demo_ok = hosted_client.post("/api/analyze", json=dict(payload, mode="demo"), headers=headers)
         assert demo_ok.status_code == 200
         ml_ok = hosted_client.post("/api/analyze", json=dict(payload, mode="ml_only"), headers=headers)
         assert ml_ok.status_code == 200
 
-        # Non-live quota failure in live mode fails closed with graceful fallback metadata.
+        # Dedicated quota failure in live mode fails closed with graceful fallback metadata.
         def broken_reserve(identity, *, live=False):
             if live:
                 raise ValueError("redis down")
@@ -209,3 +226,72 @@ def test_hosted_live_ai_opt_in_and_dedicated_quota(monkeypatch):
         assert unavailable.status_code == 503
         assert unavailable.json()["error_code"] == "LIVE_QUOTA_UNAVAILABLE"
         assert unavailable.json()["ml_only_available"] is True
+
+
+def test_hosted_generation_limits_use_validated_mode(monkeypatch):
+    for name, value in {
+        "VERCEL": "1", "VERCEL_ENV": "production", "BRIEFREADY_PUBLIC": "1",
+        "UPSTASH_REDIS_REST_URL": "https://offline.upstash.io",
+        "UPSTASH_REDIS_REST_TOKEN": "dummy", "LIVE_GEMINI_ENABLED": "true",
+        "GEMINI_API_KEY": "mock-provider-secret", "DEMO_MODE": "false",
+    }.items():
+        monkeypatch.setenv(name, value)
+    for name in ("LIVE_LIMIT_PER_MIN", "LIVE_GLOBAL_PER_MIN", "LIVE_GLOBAL_PER_DAY"):
+        monkeypatch.delenv(name, raising=False)
+    commands = []
+    decisions = {"general": 1, "live": 0}
+
+    def redis(session, url, **kwargs):
+        command = kwargs["json"]
+        live = command[3].startswith("{briefready}:live:user:")
+        assert command[6:] == (["2", "5", "30"] if live else ["20", "60", "500"]) + ["60", "60", "86400"]
+        assert "mock-provider-secret" not in str(command)
+        commands.append("live" if live else "general")
+        return SimpleNamespace(status_code=200, json=lambda: {"result": decisions[commands[-1]]})
+
+    attempts = []
+
+    def exhausted(**kwargs):
+        attempts.append(1)
+        raise errors.APIError(429, {"error": {"status": "RESOURCE_EXHAUSTED",
+                                              "message": "mock-provider-secret"}})
+
+    monkeypatch.setattr(access.requests.Session, "post", redis)
+    with TestClient(create_app(hosted=True)) as client:
+        client.headers.update({"x-vercel-forwarded-for": "192.0.2.1"})
+        monkeypatch.setattr(client.app.state.gemini_service, "_get_client",
+                            lambda: SimpleNamespace(models=SimpleNamespace(generate_content=exhausted)))
+        # Changing process variables cannot desynchronize quota and inference.
+        monkeypatch.setenv("DEMO_MODE", "true")
+        monkeypatch.delenv("GEMINI_API_KEY")
+        data = {"project_description": "Students can register for the hackathon."}
+        brief = client.post("/api/analyze", json=dict(data, mode="demo")).json()
+        update = dict(data, requirements=brief["requirements"], brief_id=brief["brief_id"])
+        for path, body in (("/api/analyze", data), ("/api/clarify", update)):
+            for mode in ({}, {"mode": None}, {"mode": "live"}):
+                commands.clear()
+                result = client.post(path, json={**body, **mode})
+                assert result.status_code == 429 and commands == ["general", "live"]
+            for mode in ("demo", "ml_only"):
+                commands.clear()
+                assert client.post(path, json=dict(body, mode=mode)).status_code == 200
+                assert commands == ["general"]
+        commands.clear()
+        assert client.post("/api/analyze", json=dict(data, mode="invalid")).status_code == 422
+        assert commands == ["general"]
+        oversized = client.post("/api/analyze", content=iter([b" " * 524289]),
+                                headers={"content-type": "application/json"})
+        assert oversized.status_code == 413 and "live" not in commands
+        decisions["general"] = 0
+        assert client.post("/api/analyze", json=data).json()["error_code"] == "DEMO_LIMIT"
+        assert "live" not in commands
+        decisions.update(general=1, live=True)
+        assert client.post("/api/clarify", json=update).status_code == 503
+        assert not attempts
+        decisions["live"] = 1
+        response = client.post("/api/clarify", json=update)
+        assert response.status_code == 429 and response.json()["error_code"] == "GEMINI_QUOTA_EXCEEDED"
+        assert response.json()["ml_only_available"] and "mock-provider-secret" not in response.text
+        assert attempts == [1]
+        assert client.post("/api/analyze", json=dict(data, mode="ml_only")).status_code == 200
+        assert attempts == [1]

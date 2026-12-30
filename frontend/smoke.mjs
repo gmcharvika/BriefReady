@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 const env = { ...process.env, PYTHON_DOTENV_DISABLED: "1" };
-const hosted = process.argv.includes("--hosted");
+const publicTest = process.argv.includes("--public-hosted");
+const hosted = publicTest || process.argv.includes("--hosted");
 const mockLive = process.argv.includes("--mock-live");
 for (const key of Object.keys(env))
   if (/^(GOOGLE|GEMINI|VERTEX|CLOUDSDK)_/i.test(key)) delete env[key];
@@ -22,12 +23,16 @@ sys.addaudithook(offline_guard)
 from briefready.api.app import create_app
 from briefready.config import Settings
 from stage5f_fixture import mock_app
-if sys.argv[1]=="hosted":
+if sys.argv[1] in ("hosted", "public"):
     import os,hashlib
     sys.path.insert(0,"..")
     os.environ.update(SERVE_FRONTEND="1", DEMO_ACCESS_SHA256=hashlib.sha256(b"x"*43).hexdigest())
     from briefready.api import access
-    access.reserve=lambda identity: True
+    if sys.argv[1]=="public":
+        os.environ.update(VERCEL="1", VERCEL_ENV="production", BRIEFREADY_PUBLIC="1",
+                          DEMO_ACCESS_SHA256="", UPSTASH_REDIS_REST_TOKEN="dummy",
+                          LIVE_GEMINI_ENABLED="1", GEMINI_API_KEY="mock-only", DEMO_MODE="true")
+    access.reserve=lambda identity, *, live=False: not live
     from api.backend import app
 else:
     app=mock_app() if sys.argv[1]=="mock" else create_app(Settings(cors_origins=('http://127.0.0.1:18752',)))
@@ -38,7 +43,7 @@ def shutdown():
 threading.Thread(target=shutdown,daemon=True).start()
 server.run()
 `,
-    hosted ? "hosted" : mockLive ? "mock" : "offline",
+    publicTest ? "public" : hosted ? "hosted" : mockLive ? "mock" : "offline",
   ],
   { env, stdio: ["pipe", "inherit", "inherit"] },
 );
@@ -46,11 +51,12 @@ const stopped = new Promise((resolve) => backend.once("close", resolve));
 let browser, server;
 async function checkBrowser() {
   const api = "http://127.0.0.1:18751";
+  const headers = publicTest ? {"x-vercel-forwarded-for":"192.0.2.10"} : {};
   for (let i = 0; i < 80; i++) {
     if (backend.exitCode !== null) throw Error("API startup failed");
     if (
-      await fetch(api + "/health")
-        .then((r) => (hosted ? r.status === 401 : r.ok))
+      await fetch(api + "/health", {headers})
+        .then((r) => (hosted && !publicTest ? r.status === 401 : r.ok))
         .catch(() => false)
     )
       break;
@@ -60,11 +66,11 @@ async function checkBrowser() {
   if (hosted) {
     browser = await chromium.launch({ channel: "chrome", headless: true });
     const page = await browser.newPage();
-    await page.context().addCookies([{ name: "preview_test", value: "present", url: api, httpOnly: true }]);
+    if (!publicTest) await page.context().addCookies([{ name: "preview_test", value: "present", url: api, httpOnly: true }]);
     const protectedPaths = new Set();
     page.on("request", async (request) => {
       const { pathname } = new URL(request.url());
-      if (pathname === "/health" || pathname === "/api/analyze") {
+      if (!publicTest && (pathname === "/health" || pathname === "/api/analyze")) {
         assert((await request.headerValue("cookie"))?.includes("preview_test=present"));
         protectedPaths.add(pathname);
       }
@@ -74,6 +80,33 @@ async function checkBrowser() {
         ? route.continue()
         : route.abort(),
     );
+    if (publicTest) {
+      const errors = [];
+      page.on("pageerror", e=>errors.push(e.message));
+      page.on("dialog", d=>d.accept());
+      await page.setExtraHTTPHeaders(headers);
+      await page.goto(api);
+      await page.getByText("Backend connected", {exact:false}).first().waitFor();
+      assert.equal(await page.getByLabel("Demo code").count(),0);
+      const mode = page.locator(".mode select");
+      assert.equal(await mode.inputValue(),"demo");
+      await mode.selectOption("live");
+      await page.locator(".editor input").fill("Quota test");
+      await page.locator(".editor textarea").fill("Students can register online.");
+      await page.getByRole("button",{name:"Analyze Requirements"}).click();
+      await page.getByRole("dialog").getByText("Continue").click();
+      await page.getByText(/Live AI quota reached/).first().waitFor();
+      await mode.selectOption("ml_only");
+      await page.getByRole("button",{name:"Analyze Requirements"}).click();
+      await page.locator(".rows button").first().waitFor();
+      await page.goBack();
+      await page.reload();
+      await page.getByText("Backend connected",{exact:false}).first().waitFor();
+      await (await import("./hackhub.mjs")).rehearse(page);
+      assert.deepEqual(errors,[]);
+      console.log("PASS: anonymous hosted UI, dedicated quota message and ML Only recovery");
+      return;
+    }
     await page.goto(api);
     for (const code of ["wrong", "x".repeat(43)]) {
       await page.getByLabel("Demo code").fill(code);
