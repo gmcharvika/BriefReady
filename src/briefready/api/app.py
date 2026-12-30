@@ -77,7 +77,17 @@ def create_app(
     """Create and configure the BriefReady FastAPI application."""
     hosted = hosted or "VERCEL" in os.environ or "RENDER" in os.environ
     if hosted:
-        cfg = Settings(cors_origins=())
+        from ..config import DEFAULT_GEMINI_MODEL, _parse_bool
+
+        live_enabled = _parse_bool(os.getenv("LIVE_GEMINI_ENABLED"))
+        api_key = os.getenv("GEMINI_API_KEY", "").strip()
+        cfg = Settings(
+            cors_origins=(),
+            gemini_api_key=api_key if live_enabled else "",
+            gemini_model=os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL,
+            live_gemini_enabled=live_enabled and bool(api_key),
+            demo_mode=_parse_bool(os.getenv("DEMO_MODE"), default=True),
+        )
         gemini_service = None
     else:
         cfg = settings if settings is not None else load_settings()

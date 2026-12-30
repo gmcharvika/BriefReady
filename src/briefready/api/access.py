@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import ipaddress
+import json
 import os
 import re
 
@@ -10,6 +11,7 @@ from fastapi import Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
+from ..config import _parse_bool
 from ..schemas import ErrorResponse
 
 # One atomic decision across workers. Windows start with the first accepted call.
@@ -28,15 +30,30 @@ return 1
 """
 
 
-def reserve(identity: str) -> bool:
+def _positive_int_env(name: str, default: str) -> str:
+    raw = os.getenv(name, default).strip()
+    return raw if re.fullmatch(r"[1-9][0-9]{0,5}", raw) else default
+
+
+def reserve(identity: str, *, live: bool = False) -> bool:
     url = os.getenv("UPSTASH_REDIS_REST_URL", "").rstrip("/")
     token = os.getenv("UPSTASH_REDIS_REST_TOKEN", "")
     if not re.fullmatch(r"https://[a-z0-9-]+[.]upstash[.]io", url) or not token:
         raise ValueError("Quota service unavailable")
+    prefix = "{briefready}:live:" if live else "{briefready}:"
+    limits = (
+        [
+            _positive_int_env("LIVE_LIMIT_PER_MIN", "2"),
+            _positive_int_env("LIVE_GLOBAL_PER_MIN", "5"),
+            _positive_int_env("LIVE_GLOBAL_PER_DAY", "30"),
+        ]
+        if live
+        else ["20", "60", "500"]
+    )
     command = [
-        "EVAL", QUOTA, "3", "{briefready}:user:" + identity,
-        "{briefready}:minute", "{briefready}:day",
-        "20", "60", "500", "60", "60", "86400",
+        "EVAL", QUOTA, "3", prefix + "user:" + identity,
+        prefix + "minute", prefix + "day",
+        *limits, "60", "60", "86400",
     ]
     with requests.Session() as session:
         session.trust_env = False
@@ -54,10 +71,27 @@ def reserve(identity: str) -> bool:
         return result["result"] == 1
 
 
-def deny(status, code, message):
+def deny(status, code, message, *, ml_only_available: bool = False):
     error = ErrorResponse(error_code=code, message=message, retryable=status in (429, 503),
-                          ml_only_available=False, details={})
+                          ml_only_available=ml_only_available, details={})
     return JSONResponse(error.model_dump(), status_code=status, headers={"Cache-Control": "no-store"})
+
+
+def _is_live_request(path: str, body: bytes) -> bool:
+    if path not in ("/api/analyze", "/api/clarify"):
+        return False
+    if not (_parse_bool(os.getenv("LIVE_GEMINI_ENABLED")) and os.getenv("GEMINI_API_KEY", "").strip()):
+        return False
+    try:
+        payload = json.loads(body)
+    except (ValueError, UnicodeDecodeError):
+        return False
+    if not isinstance(payload, dict):
+        return False
+    mode = payload.get("mode")
+    if mode is not None:
+        return mode == "live"
+    return not _parse_bool(os.getenv("DEMO_MODE"), default=True)
 
 
 async def demo_access(request: Request, call_next):
@@ -105,6 +139,23 @@ async def demo_access(request: Request, call_next):
         return deny(503, "DEMO_UNAVAILABLE", "Demo quota check unavailable.")
     if not allowed:
         return deny(429, "DEMO_LIMIT", "Demo quota reached. Please try later.")
+    if request.method == "POST" and _is_live_request(path, await request.body()):
+        try:
+            live_allowed = await run_in_threadpool(reserve, identity, live=True)
+        except (requests.RequestException, ValueError, OSError):
+            return deny(
+                503,
+                "LIVE_QUOTA_UNAVAILABLE",
+                "Live AI quota check unavailable. Switch to Offline Demo or ML Only.",
+                ml_only_available=True,
+            )
+        if not live_allowed:
+            return deny(
+                429,
+                "LIVE_QUOTA_EXCEEDED",
+                "Live AI quota reached. Switch to Offline Demo or ML Only.",
+                ml_only_available=True,
+            )
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
