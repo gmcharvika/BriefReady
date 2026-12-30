@@ -295,3 +295,51 @@ def test_hosted_generation_limits_use_validated_mode(monkeypatch):
         assert attempts == [1]
         assert client.post("/api/analyze", json=dict(data, mode="ml_only")).status_code == 200
         assert attempts == [1]
+
+
+def test_v2_local_limits_require_explicit_project_and_flag(monkeypatch):
+    monkeypatch.setattr(access, "_windows", {})
+    monkeypatch.setattr(access, "reserve", lambda *a, **kw: pytest.fail("unexpected Redis use"))
+    for key in ("UPSTASH_REDIS_REST_TOKEN", "UPSTASH_REDIS_REST_URL", "BRIEFREADY_REDIS_FREE",
+                "LIVE_LIMIT_PER_MIN", "LIVE_GLOBAL_PER_MIN", "LIVE_GLOBAL_PER_DAY"):
+        monkeypatch.delenv(key, raising=False)
+    for key, value in {"VERCEL": "1", "VERCEL_ENV": "production", "BRIEFREADY_PUBLIC": "1",
+                       "VERCEL_PROJECT_ID": access.V2_PROJECT, "LIVE_GEMINI_ENABLED": "true",
+                       "GEMINI_API_KEY": "mock-only", "DEMO_MODE": "true"}.items():
+        monkeypatch.setenv(key, value)
+    with TestClient(create_app(hosted=True)) as client:
+        edge = "x-vercel-forwarded-for"
+        client.headers.update({edge: "192.0.2.1"})
+        assert client.get("/health").status_code == 503
+        monkeypatch.setenv("BRIEFREADY_REDIS_FREE", "1")
+        monkeypatch.setenv("VERCEL_PROJECT_ID", "another-project")
+        assert client.get("/health").status_code == 503
+        monkeypatch.setenv("VERCEL_PROJECT_ID", access.V2_PROJECT)
+        assert client.get("/health").json()["live_gemini_enabled"]
+        data = {"project_description": "Students can submit their final projects."}
+        assert client.post("/api/analyze", json=data).json()["mode"] == "offline_demo"
+        assert client.post("/api/analyze", json=data, headers={"sec-fetch-site": "cross-site"}).status_code == 403
+        assert client.post("/api/analyze", json="x" * 524289).status_code == 413
+        def exhausted(**kwargs):
+            raise errors.APIError(429, {"error": {"status": "RESOURCE_EXHAUSTED"}})
+        monkeypatch.setattr(client.app.state.gemini_service, "_get_client",
+                            lambda: SimpleNamespace(models=SimpleNamespace(generate_content=exhausted)))
+        for ip, expected in [(1, "GEMINI"), (1, "LIVE"), (2, "GEMINI"), (3, "LIVE")]:
+            result = client.post("/api/analyze", json=dict(data, mode="live"),
+                                 headers={edge: f"192.0.2.{ip}"})
+            assert result.status_code == 429
+            assert result.json()["error_code"] == expected + "_QUOTA_EXCEEDED"
+        assert client.post("/api/analyze", json=dict(data, mode="ml_only")).status_code == 200
+        monkeypatch.setenv("VERCEL_ENV", "preview")
+        monkeypatch.delenv("DEMO_ACCESS_SHA256", raising=False)
+        assert client.get("/health").status_code == 503
+
+
+def test_local_daily_limit_and_expiry(monkeypatch):
+    monkeypatch.setattr(access, "_windows", {})
+    monkeypatch.setenv("LIVE_GLOBAL_PER_DAY", "10")
+    for n in range(11):
+        monkeypatch.setattr(access, "monotonic", lambda: n * 61)
+        assert access._local_reserve("abc", live=True) == (n < 10)
+    monkeypatch.setattr(access, "monotonic", lambda: 86401)
+    assert access._local_reserve("abc", live=True)

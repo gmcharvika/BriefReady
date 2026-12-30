@@ -134,6 +134,7 @@ export function Workspace({
               : "Project text and refinements will be sent to Gemini."}
         </p>
       )}
+      {mode === "live" && <p>Keep personal, confidential and sensitive information out of Live AI submissions.</p>}
       {health && (guided || mode === "live") && (
         <p className="service-state">
           {guided

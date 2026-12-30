@@ -421,7 +421,7 @@ function App() {
           " for reference. Unsubmitted answers and corrections will be cleared."
         : "",
       usesAI
-        ? "This sends the project and included review history to Gemini."
+        ? "This sends the project and included review history to Gemini. Do not submit personal, confidential or sensitive information."
         : "",
     ]
       .filter(Boolean)

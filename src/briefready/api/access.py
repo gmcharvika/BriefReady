@@ -4,6 +4,9 @@ import hmac
 import ipaddress
 import os
 import re
+import secrets
+from threading import Lock
+from time import monotonic
 
 import requests
 from fastapi import Request
@@ -31,6 +34,33 @@ return 1
 def _positive_int_env(name: str, default: str) -> str:
     raw = os.getenv(name, default).strip()
     return raw if re.fullmatch(r"[1-9][0-9]{0,5}", raw) else default
+
+
+V2_PROJECT = "prj_0m4Tx5lOXDTVWmokIVhS8psn6Kdk"
+_worker_salt = secrets.token_hex(32)
+_windows = {}
+_lock = Lock()
+
+
+def _local_reserve(identity: str, *, live: bool) -> bool:
+    """Best effort only. Each warm V2 process has its own fixed windows."""
+    limits = (
+        [int(_positive_int_env(key, default)) for key, default in (
+            ("LIVE_LIMIT_PER_MIN", "1"), ("LIVE_GLOBAL_PER_MIN", "2"),
+            ("LIVE_GLOBAL_PER_DAY", "10"),
+        )] if live else [20, 60, 500]
+    )
+    with _lock:
+        now = monotonic()
+        for key in [k for k, (end, _) in _windows.items() if end <= now]:
+            del _windows[key]
+        keys = [(live, identity), (live, "minute"), (live, "day")]
+        if any(_windows.get(k, (0, 0))[1] >= limit for k, limit in zip(keys, limits)):
+            return False
+        for key, duration in zip(keys, (60, 60, 86400)):
+            end, count = _windows.get(key, (now + duration, 0))
+            _windows[key] = (end, count + 1)
+        return True
 
 
 def reserve(identity: str, *, live: bool = False) -> bool:
@@ -78,7 +108,8 @@ def deny(status, code, message, *, ml_only_available: bool = False):
 def check_live_quota(request: Request) -> JSONResponse | None:
     """Called in the sync endpoint worker after validation and the general quota."""
     try:
-        allowed = reserve(request.state.quota_identity, live=True)
+        limiter = _local_reserve if request.state.local_quota else reserve
+        allowed = limiter(request.state.quota_identity, live=True)
     except (requests.RequestException, ValueError, OSError):
         return deny(
             503, "LIVE_QUOTA_UNAVAILABLE",
@@ -102,10 +133,15 @@ async def demo_access(request: Request, call_next):
         os.getenv("VERCEL") == "1" and os.getenv("VERCEL_ENV") == "production"
         and os.getenv("BRIEFREADY_PUBLIC") == "1"
     )
+    local = (
+        public and os.getenv("VERCEL_PROJECT_ID") == V2_PROJECT
+        and os.getenv("BRIEFREADY_REDIS_FREE") == "1"
+    )
+    request.state.local_quota = local
     if public:
         # Trust only Vercel's edge header. Group IPv6 privacy addresses by /64.
         addresses = request.headers.getlist("x-vercel-forwarded-for")
-        token = os.getenv("UPSTASH_REDIS_REST_TOKEN")
+        token = _worker_salt if local else os.getenv("UPSTASH_REDIS_REST_TOKEN")
         if not token or len(addresses) != 1 or "%" in addresses[0]:
             return deny(503, "DEMO_UNAVAILABLE", "Quota check unavailable.")
         try:
@@ -134,7 +170,7 @@ async def demo_access(request: Request, call_next):
         if not re.fullmatch("[0-9]{1,8}", length) or int(length) > 512 * 1024:
             return deny(413, "INPUT_TOO_LARGE", "Request exceeds 512 KiB.")
     try:
-        allowed = await run_in_threadpool(reserve, identity)
+        allowed = _local_reserve(identity, live=False) if local else await run_in_threadpool(reserve, identity)
     except (requests.RequestException, ValueError, OSError):
         return deny(503, "DEMO_UNAVAILABLE", "Demo quota check unavailable.")
     if not allowed:
