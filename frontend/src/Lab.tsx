@@ -47,6 +47,20 @@ export function Lab({ model: m }: { model: Model }) {
         Promise+ · TF-IDF + {m.classifier_class} · {m.class_labels.length}{" "}
         requirement categories
       </p>
+      <details>
+        <summary>How the classifier works</summary>
+        <p>
+          Machine Learning (ML) is part of Artificial Intelligence (AI). This
+          Natural Language Processing (NLP) pipeline uses Term Frequency–Inverse
+          Document Frequency (TF-IDF) to weight words and phrases. A linear
+          Support Vector Machine (SVM) assigns one category. Its margins are not
+          probabilities.
+        </p>
+        <p>
+          Cross-Validation (CV) keeps projects separate. The held-out test
+          measures generalization to unseen projects.
+        </p>
+      </details>
       <h2>{w("Historical held-out test")}</h2>
       <p>
         Only the original saved model was tested on these reserved projects.

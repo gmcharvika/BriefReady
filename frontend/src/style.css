@@ -3,7 +3,7 @@
 }
 :root {
   font:
-    15px/1.55 "DM Sans Variable",
+    16px/1.55 "DM Sans Variable",
     sans-serif;
   color: #24232b;
   background: #f7f4ee;
@@ -11,7 +11,7 @@
   --lime: #bfea64;
   --line: #dcd7cc;
   --paper: #fffdf8;
-  --muted: #66635f;
+  --muted: #524f4b;
 }
 body {
   overflow-wrap: anywhere;
@@ -69,7 +69,9 @@ select {
   display: block;
   width: 100%;
   min-width: 0;
-  font-weight: 430;
+  font-weight: 530;
+  color: #201e25;
+  border-color: #928e83;
   margin-top: 9px;
 }
 textarea {
@@ -214,7 +216,7 @@ header {
 h1,
 h2 {
   font-family: "Newsreader Variable", serif;
-  font-weight: 485;
+  font-weight: 610;
   line-height: 1.07;
   letter-spacing: -0.042em;
 }

@@ -656,4 +656,58 @@ main :focus-visible {
   }
 }
 
-.workflow {display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; margin:24px 0}
+.workflow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  margin: 24px 0;
+}
+
+@media screen {
+  main :is(input, textarea, select) {
+    color: #211f25;
+    font-weight: 550;
+  }
+  main :is(input, textarea)::placeholder {
+    color: #68656b;
+    font-weight: 400;
+    opacity: 1;
+  }
+  main :is(th, td) {
+    line-height: 1.5;
+    font-size: 14px;
+  }
+  main th {
+    font-weight: 750;
+  }
+  .insert-idea {
+    margin: 12px 0;
+    border-left: 3px solid #8cb740;
+    padding: 8px 14px;
+    background: #f2f5e9;
+    color: #25282a;
+  }
+  .insert-idea summary {
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 680;
+  }
+  .insert-idea[open] > div {
+    margin: 10px 0;
+  }
+  .insert-idea button {
+    background: var(--lime);
+    color: var(--ink);
+    border-color: #83a64c;
+  }
+  .workflow button {
+    white-space: normal;
+  }
+}
+@media print {
+  .workflow,
+  .insert-idea {
+    display: none;
+  }
+}

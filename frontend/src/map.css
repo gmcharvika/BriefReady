@@ -136,6 +136,7 @@ button.map-node {
   justify-content: space-between;
 }
 .map-description {
+  font-weight: 570;
   font-size: 14px;
   line-height: 1.35;
   display: -webkit-box;

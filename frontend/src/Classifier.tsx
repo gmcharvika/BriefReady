@@ -16,9 +16,9 @@ import comparison from "./labComparison.json";
 import "./classifier.css";
 
 const sample = [
-  "Students can reserve a book online.",
-  "Search results must appear within two seconds.",
-  "Only administrators can change access permissions.",
+  "Students can register in teams of up to four members.",
+  "Submission confirmation should be fast.",
+  "Project submissions must be secure.",
 ];
 export function Classifier({
   value,
