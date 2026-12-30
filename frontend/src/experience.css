@@ -655,3 +655,5 @@ main :focus-visible {
     min-height: clamp(110px, 100dvh - 645px, 410px);
   }
 }
+
+.workflow {display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; margin:24px 0}

@@ -87,6 +87,7 @@ const differs = (r: Requirement) =>
 export function Review({
   guided,
   initialId,
+  remember,
   brief: b,
   model: m,
   approved,
@@ -104,6 +105,7 @@ export function Review({
 }: {
   guided: boolean;
   initialId: string;
+  remember: (id: string) => void;
   brief: Brief;
   model: Pick<Model, "class_labels" | "class_names">;
   approved: string[];
@@ -294,7 +296,10 @@ export function Review({
                 className="row"
                 key={x.id}
                 aria-pressed={r === x}
-                onClick={() => select(x.id)}
+                onClick={() => {
+                  select(x.id);
+                  remember(x.id);
+                }}
               >
                 <span>{displayIds.get(x.id)}</span>
                 <span>{x.text}</span>

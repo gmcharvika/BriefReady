@@ -241,7 +241,7 @@ async function checkBrowser() {
     server: { host: "127.0.0.1", port: 18752, strictPort: true },
   });
   await server.listen();
-  browser = await chromium.launch({ channel: "chrome", headless: true });
+  browser = await chromium.launch({ channel: process.argv.includes("--navigation") ? "msedge" : "chrome", headless: true });
   const p = await browser.newPage({ viewport: { width: 1366, height: 860 } });
   p.setDefaultTimeout(15000);
   p.setDefaultNavigationTimeout(65000);
@@ -252,6 +252,7 @@ async function checkBrowser() {
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("dialog", (d) => d.accept());
+  if (process.argv.includes("--navigation")) return (await import("./navigation.mjs")).checkNavigation(p);
   let offline = true,
     attempted = 0,
     posts = 0,

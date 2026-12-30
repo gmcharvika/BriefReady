@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffectEvent, useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   House,
@@ -63,6 +63,10 @@ import { littleOven } from "./samples";
 import { Language } from "./language";
 import { plain, professional } from "./vocabulary";
 import { pages, groups } from "./experience";
+const routes = pages.map(
+  (label) => "#/" + label.toLowerCase().replaceAll(" ", "-"),
+);
+const flow = groups.flatMap(([, ids]) => ids);
 const icons = [
   House,
   ListChecks,
@@ -268,7 +272,33 @@ function App() {
     }
   }
   const [target, focusRequirement] = useState("");
-  function go(i: number, targetId = "") {
+  const position = flow.filter((i) => brief || i === 0 || i > 3);
+  const offset = position.indexOf(page);
+  const restoreRoute = useEffectEvent(() => {
+    const index = routes.indexOf(location.hash);
+    const next = position.includes(index) ? index : 0;
+    const saved = history.state;
+    go(
+      next,
+      saved?.workspace === workspaceId && typeof saved.target === "string"
+        ? saved.target
+        : "",
+      true,
+    );
+  });
+  useEffect(() => {
+    const restore = () => restoreRoute();
+    restore();
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
+  function go(i: number, targetId = "", restoring = false) {
+    const state = { workspace: workspaceId, target: targetId };
+    if (!restoring && location.hash !== routes[i])
+      history.pushState(state, "", routes[i]);
+    else if (restoring || targetId || i === 0)
+      history.replaceState(state, "", routes[i]);
+    if (!restoring && i === page && !targetId && i !== 0) return;
     if (targetId) revisit((v) => v + 1);
     focusRequirement(targetId);
     closeFiles();
@@ -739,6 +769,9 @@ function App() {
             <Review
               guided={guide}
               initialId={target}
+              remember={(id) =>
+                history.replaceState({ workspace: workspaceId, target: id }, "")
+              }
               brief={brief}
               model={
                 model ?? {
@@ -882,6 +915,20 @@ function App() {
                 main.current?.focus();
               }}
             />
+          )}
+          {!practicing && (
+            <nav aria-label="Workflow" className="workflow">
+              {offset > 0 && (
+                <button onClick={() => go(position[offset - 1])}>
+                  Previous ? {w(pages[position[offset - 1]])}
+                </button>
+              )}
+              {offset + 1 < position.length && (brief || page !== 0) && (
+                <button onClick={() => go(position[offset + 1])}>
+                  Next ? {w(pages[position[offset + 1]])}
+                </button>
+              )}
+            </nav>
           )}
         </div>
       </main>
